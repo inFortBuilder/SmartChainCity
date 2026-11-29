@@ -10,7 +10,8 @@ import { MemoryWorldStore } from '../src/infra/memory-store.js';
 import { testCity, testLots } from './fixtures.js';
 
 /** Imóveis de um bairro para o mapa desenhar as casas (biblioteca de imóveis). */
-const T0 = new Date('2026-11-29T12:00:00Z'); // gitleaks:allow no segredo abaixo (só no teste)
+const T0 = new Date('2026-11-29T12:00:00Z');
+const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres'; // gitleaks:allow (só no teste)
 const DAY = 24 * 3_600_000;
 
 const house = (lotId: number, over: Partial<Property> = {}): Property => ({
@@ -41,7 +42,7 @@ describe('imóveis do bairro', () => {
     await props.createProperty(obra);
     await props.createProperty(house(12)); // bairro 1
     await props.createProperty(house(7, { status: 'pending' })); // não pago: não aparece
-    const app = await buildApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres' }), store, () => T0, null, null, { store: props, payments: null });
+    const app = await buildApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: SECRET }), store, () => T0, null, null, { store: props, payments: null });
     const r = await app.inject({ url: '/v1/world/cities/teste/districts/0/properties' });
     expect(r.statusCode).toBe(200);
     const list = r.json().properties.sort((a: { lot_id: number }, b: { lot_id: number }) => a.lot_id - b.lot_id);
