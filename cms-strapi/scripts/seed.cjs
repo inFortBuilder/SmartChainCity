@@ -115,6 +115,23 @@ const TYPES = [
     data: (g) => ({ code: g.code, label: g.label, order: g.order, factor: g.factor, jobs: g.jobs, events: g.events, conferir: notes(g) }),
   },
   {
+    uid: 'api::dated-event.dated-event',
+    name: 'eventos de data marcada',
+    list: () => read('datas.json').datas,
+    key: (e) => ({ code: e.code }),
+    data: (e) => ({
+      code: e.code,
+      label: e.label,
+      description: e.description ?? null,
+      startsAt: e.startsAt,
+      endsAt: e.endsAt,
+      factor: e.factor,
+      jobs: e.jobs ?? [],
+      groups: e.groups ?? [],
+      conferir: notes(e),
+    }),
+  },
+  {
     uid: 'api::season.season',
     name: 'temporadas',
     list: () => read('temporadas.json').temporadas,

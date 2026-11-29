@@ -133,6 +133,12 @@ import {
   perks,
   replaceEventGroups,
   replaceSeasons,
+  replaceDatedEvents,
+  datedEventAt,
+  datedEventDto,
+  datedEvents,
+  datedFactor,
+  eventFactor,
   seasonAt,
   weekOf,
 } from './domain/events.js';
@@ -233,7 +239,7 @@ import {
   type HotelDirectory,
   leaveStay,
 } from './domain/housing.js';
-import { fetchCmsEventGroups, fetchCmsFoods, fetchCmsProfessions, fetchCmsSeasons } from './infra/cms-catalog.js';
+import { fetchCmsDatedEvents, fetchCmsEventGroups, fetchCmsFoods, fetchCmsProfessions, fetchCmsSeasons } from './infra/cms-catalog.js';
 import { type Payer, type Shift, type ShiftStore, startShift } from './domain/shift.js';
 import { chargeStay } from './jobs/hospital.js';
 import { completeShifts } from './jobs/shift.js';
@@ -1506,15 +1512,25 @@ export async function buildApp(
 
   // ---------------------------------------------------------------- eventos semanais e GamePass (E3.10)
 
-  // O evento da semana e os próximos 3: o calendário é público.
-  app.get('/v1/events', async () => {
-    const week = weekOf(now());
-    const current = eventAt(now());
+  // O evento da semana e os próximos 3, e os de data marcada (o em curso e os 3 próximos): o calendário é público.
+  // Com ?job=, o fator dos dois juntos para a profissão (o que vale no turno, até ×1,5).
+  app.get('/v1/events', async (request) => {
+    const t = now();
+    const week = weekOf(t);
+    const current = eventAt(t);
+    const { job } = z.object({ job: z.string().max(60).optional() }).parse(request.query);
+    const on = datedEventAt(t);
     return {
       factor: current.factor,
       origin: eventsOrigin().groups,
       current: eventDto(current),
       next: [1, 2, 3].map((n) => eventDto(eventOfWeek(week + n))),
+      dated: {
+        origin: eventsOrigin().dated,
+        current: on ? datedEventDto(on) : null,
+        next: datedEvents().filter((e) => e.startsAt > t).slice(0, 3).map(datedEventDto),
+      },
+      ...(job ? { job: { code: job, weekly: current.jobs.includes(job) ? current.factor : 1, dated: datedFactor(job, t), total: eventFactor(job, t) } } : {}),
     };
   });
 
@@ -1824,12 +1840,18 @@ export async function buildApp(
   /** Grupos de evento e temporadas do GamePass (E3.10). Lista vazia no Strapi não apaga o calendário. */
   const loadEvents = async () => {
     if (!config.CMS_URL) throw new AppError('cms_disabled', 'CMS_URL não está configurado.', 503);
-    const [list, seasons] = await Promise.all([fetchCmsEventGroups(config.CMS_URL), fetchCmsSeasons(config.CMS_URL)]);
+    const [list, seasons, dates] = await Promise.all([
+      fetchCmsEventGroups(config.CMS_URL),
+      fetchCmsSeasons(config.CMS_URL),
+      fetchCmsDatedEvents(config.CMS_URL),
+    ]);
     if (!list.length) throw new Error('Strapi sem grupos de evento publicados');
     if (!seasons.length) throw new Error('Strapi sem temporadas publicadas');
     replaceEventGroups(list, 'cms');
     replaceSeasons(seasons, 'cms', now());
-    return { groups: list.length, seasons: seasons.length };
+    // Eventos de data: a lista vazia vale (a cidade pode não ter nenhum marcado).
+    replaceDatedEvents(dates, 'cms');
+    return { groups: list.length, seasons: seasons.length, dated: dates.length };
   };
   app.decorate('loadEvents', loadEvents);
 
@@ -1838,11 +1860,11 @@ export async function buildApp(
     requireServiceToken(request.headers['x-service-token'], config.INTERNAL_TOKEN);
     // O webhook dispara para todo tipo do catálogo; o game-core usa profissões, alimentos, eventos e temporadas.
     const model = (request.body as { model?: unknown } | undefined)?.model;
-    const used = ['job', 'food', 'event-group', 'season'];
+    const used = ['job', 'food', 'event-group', 'season', 'dated-event'];
     if (typeof model === 'string' && !used.includes(model)) return { ignored: model };
     try {
       if (model === 'food') return { foods: await loadFoods(), origin: foodsOrigin() };
-      if (model === 'event-group' || model === 'season') return { events: await loadEvents(), origin: eventsOrigin() };
+      if (model === 'event-group' || model === 'season' || model === 'dated-event') return { events: await loadEvents(), origin: eventsOrigin() };
       return { professions: await loadCatalog(), origin: catalogOrigin() };
     } catch (error) {
       if (error instanceof AppError) throw error;

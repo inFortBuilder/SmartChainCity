@@ -1,5 +1,5 @@
 import type { Profession, Rarity } from '../domain/catalog.js';
-import { type EventGroup, type Season, parseSeasons } from '../domain/events.js';
+import { type DatedEvent, type EventGroup, type Season, parseDatedEvents, parseSeasons } from '../domain/events.js';
 import type { Food, FoodGroup } from '../domain/foods.js';
 
 /**
@@ -73,6 +73,15 @@ export async function fetchCmsEventGroups(baseUrl: string, fetchFn: typeof fetch
     jobs: Array.isArray(g.jobs) ? g.jobs : [],
     events: Array.isArray(g.events) ? g.events : [],
   }));
+}
+
+/** Eventos de data marcada publicados no Strapi (E3.10). */
+export async function fetchCmsDatedEvents(baseUrl: string, fetchFn: typeof fetch = fetch): Promise<DatedEvent[]> {
+  const url = `${baseUrl.replace(/\/$/, '')}/api/dated-events?pagination[pageSize]=100&sort=startsAt`;
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`Strapi respondeu ${response.status} em /api/dated-events`);
+  const body = (await response.json()) as { data: Parameters<typeof parseDatedEvents>[0] };
+  return parseDatedEvents(body.data);
 }
 
 /** Temporadas do GamePass publicadas no Strapi, com os itens sazonais (E3.10). */

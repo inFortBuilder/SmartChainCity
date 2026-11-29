@@ -1,0 +1,36 @@
+{
+  "fonte": "GDD §8 (eventos da cidade) e o ROADMAP E3.10 (eventos de data marcada: Natal, Carnaval)",
+  "gerado_por": "à mão (E3.10); datas no fuso de Brasília (00:00 BRT = 03:00 UTC), fatores são premissas a calibrar no simulador",
+  "regras": [
+    "Um evento de data por vez: as datas não se sobrepõem",
+    "O fator multiplica o ganho do turno que começa dentro das datas, para as profissões do evento",
+    "As profissões são as de jobs mais as dos grupos (eventos.json); as duas listas vazias valem para todas",
+    "Junto com o evento da semana, o fator dos dois fica em até 1,5"
+  ],
+  "unidades": {
+    "factor": "multiplicador do ganho do turno (1,0 a 2,0)",
+    "startsAt/endsAt": "ISO 8601 em UTC; endsAt fica fora (o evento vale até antes dele)"
+  },
+  "datas": [
+    {
+      "code": "natal-2026",
+      "label": "Natal na cidade",
+      "description": "Luzes na Prefeitura e a cidade em festa: todas as profissões ganham mais no turno.",
+      "startsAt": "2026-12-20T03:00:00.000Z",
+      "endsAt": "2026-12-27T03:00:00.000Z",
+      "factor": 1.1,
+      "jobs": [],
+      "groups": []
+    },
+    {
+      "code": "carnaval-2027",
+      "label": "Carnaval",
+      "description": "Blocos na rua: comida e lazer trabalham dobrado e ganham mais no turno.",
+      "startsAt": "2027-02-06T03:00:00.000Z",
+      "endsAt": "2027-02-11T03:00:00.000Z",
+      "factor": 1.15,
+      "jobs": [],
+      "groups": ["comida", "lazer"]
+    }
+  ]
+}
