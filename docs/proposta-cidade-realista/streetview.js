@@ -224,6 +224,12 @@ export function createStreetView({
   /** Chão andável fora da rua e da calçada (o salão do mercado, mercado-rua.js) e a altura dele. */
   extraWalkable = () => false,
   extraFloor = () => null,
+  /** Ajuste da câmera depois da colisão (dentro de uma casa, imoveis.js): muda `pos` no lugar. */
+  cameraClamp = null,
+  /** Altura do plano do clique para andar (o andar da casa em que o avatar está); null = a rua. */
+  clickY = () => null,
+  /** Caminho do clique de outro jeito (dentro de uma casa, imoveis.js): (de, até) → pontos, ou undefined = o da rua. */
+  findPathOverride = () => undefined,
 }) {
   let index = null;
   let walk = null; // grade da calçada em volta do avatar
@@ -238,7 +244,11 @@ export function createStreetView({
   let rideDist = null;
   const walkTo = (x, z) => {
     const o = avatar.obj.position;
-    const path = findPath(isWalkable, { x: o.x, z: o.z }, { x, z }) ?? [{ x, z }];
+    const from = { x: o.x, z: o.z };
+    const custom = findPathOverride(from, { x, z });
+    const path = custom ?? findPath(isWalkable, from, { x, z }) ?? [{ x, z }];
+    // No caminho de dentro de casa, chega em cada ponto (5 cm) antes de virar: senão corta a quina da porta.
+    avatar.arrive = custom ? 0.05 : 0.3;
     avatar.path = path.slice(1).map((p) => new THREE.Vector3(p.x, o.y, p.z));
     avatar.target = new THREE.Vector3(path[0].x, o.y, path[0].z);
     return path;
@@ -419,7 +429,7 @@ export function createStreetView({
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    ground.constant = -(index?.y ?? 0);
+    ground.constant = -(clickY() ?? index?.y ?? 0);
     return ray.ray.intersectPlane(ground, new THREE.Vector3());
   };
   const ensureIndex = () => {
@@ -604,6 +614,11 @@ export function createStreetView({
     if (isWalkable(o.x + dx, o.z + dz)) { o.x += dx; o.z += dz; return true; }
     if (Math.abs(dx) > 1e-4 && isWalkable(o.x + dx, o.z)) { o.x += dx; return true; }
     if (Math.abs(dz) > 1e-4 && isWalkable(o.x, o.z + dz)) { o.z += dz; return true; }
+    // Parede girada (a casa de um lote, imoveis.js): desliza em diagonal, a 30° e a 60° do rumo.
+    for (const r of [0.52, -0.52, 1.05, -1.05]) {
+      const c = Math.cos(r), s = Math.sin(r), rx = (dx * c - dz * s) * c, rz = (dx * s + dz * c) * c;
+      if (isWalkable(o.x + rx, o.z + rz)) { o.x += rx; o.z += rz; return true; }
+    }
     return false;
   };
 
@@ -642,7 +657,7 @@ export function createStreetView({
     } else if (avatar.target) {
       dirX = avatar.target.x - avatar.obj.position.x;
       dirZ = avatar.target.z - avatar.obj.position.z;
-      if (Math.hypot(dirX, dirZ) < 0.3) {
+      if (Math.hypot(dirX, dirZ) < (avatar.arrive ?? 0.3)) {
         // Chegou no ponto: segue para o próximo do caminho, ou para.
         avatar.target = avatar.path.shift() ?? null;
         dirX = avatar.target ? avatar.target.x - avatar.obj.position.x : 0;
@@ -725,6 +740,7 @@ export function createStreetView({
       }
       if (near < want) camera.position.copy(head).addScaledVector(dir, Math.max(0.6, near - 0.3));
     }
+    cameraClamp?.(camera.position, head);
     if (camera.position.y < index.y + 0.4) camera.position.y = index.y + 0.4;
     camera.lookAt(head);
     controls.target.copy(head);
@@ -797,6 +813,25 @@ export function createStreetView({
       avatar.obj.position.set(x, floorAt(x, z), z);
     },
     riding: () => !!ride,
+    /** Põe o avatar em (x, z), no chão do ponto, parado e virado para `yaw` (entrar e sair de uma casa). */
+    placeAt: (x, z, yaw) => {
+      avatar.obj.position.set(x, floorAt(x, z), z);
+      avatar.target = null;
+      avatar.path = [];
+      jump.air = false;
+      jump.vy = 0;
+      if (yaw !== undefined) {
+        avatar.heading = yaw;
+        avatar.obj.rotation.y = yaw;
+        view.yaw = yaw;
+      }
+    },
+    /** A distância da câmera ao avatar (m); com `d`, troca e devolve a anterior. */
+    cameraDist: (d) => {
+      const before = view.dist;
+      if (d !== undefined) view.dist = d;
+      return before;
+    },
     /** A grade da calçada em uso (testes e medição): células de calçada e o tempo da última montagem. */
     sidewalk: () => (walk ? { cells: walk.sidewalk, triangles: walk.triangles, ms: walk.ms, cx: walk.cx, cz: walk.cz } : null),
     /** Prédios que a câmera e a calçada levam em conta agora. */

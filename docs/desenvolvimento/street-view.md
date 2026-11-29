@@ -605,6 +605,7 @@ Ao abrir, o celular pede um refresh do servidor e se redesenha. Ele só mostra e
   - O script simplifica a malha, passa as texturas para WebP, põe em metros (chão em y = 0, frente em +z) e comprime com meshopt.
   - Roda em duas etapas, cada uma num processo: as texturas pelo sharp e a malha pelo gltf-transform. As duas cópias do sharp no mesmo processo falham.
   - A Casa T1 (`house/House-T1/Untitled.glb`) foi de 83 MB e 1,49 milhão de triângulos para 1,8 MB e 80 mil, com as três texturas (cor, normal e metal/rugosidade) em WebP de 2048 px. Ficou com 7,7 × 12 × 6,8 m.
+- No mapa, a T1 entra 30% maior (`scale: 1.3` na `LIBRARY`): 10 × 15,6 × 8,8 m, com pé-direito de ~3 m no térreo e ~2,6 m em cima. Com os 2,3 m do modelo, o avatar não cabia dentro.
 
 **Onde a casa fica**
 
@@ -615,16 +616,38 @@ Ao abrir, o celular pede um refresh do servidor e se redesenha. Ele só mostra e
 **Navegação**
 
 - Um caminho de entrada de concreto, com 2,4 m de largura, vai da rua até a porta. Dá para andar nele, e o clique para andar também o usa.
-- A 3,5 m da porta aparece "E Casa T1 · lote N · Entrar". O E (ou o botão) chama a visita: o dono, o morador (aluguel) e os convidados entram; o servidor decide.
-- Na volta, o avatar retorna à rua mais perto da porta, a até 60 m.
+- A 3,5 m da porta aparece "E Casa T1 · lote N · Entrar". O E (ou o botão, ou o clique no lote) chama a visita: o dono, o morador (aluguel) e os convidados entram; o servidor decide.
+- Liberada a visita, o avatar entra na própria casa, no mesmo mapa (abaixo). `?casa=escritorio` volta ao interior genérico (`escritorio.html`), que também abre para os imóveis sem modelo.
 
-`?imoveis=0` desliga. `__pittsburg.houses().debug()` mostra as casas, o caminho e a porta mais perto.
+`?imoveis=0` desliga. `__pittsburg.houses().debug()` mostra as casas, o caminho, a porta mais perto e, dentro, o lote, o andar e o ponto de uso.
+
+**Dentro da casa** (`interior-casa.js`)
+
+O modelo é só a casca de fora: não tem lajes, paredes de dentro nem escada. O interior é gerado em código, no espaço do modelo, seguindo as imagens de referência da casa:
+
+| Andar | Esquerda | Meio | Direita |
+| --- | --- | --- | --- |
+| Térreo | sala de estar (dois sofás, mesa de centro, plantas, quadros, estante, poltrona) | entrada com a porta de madeira, a escada logo atrás; lavabo no fundo | garagem (bicicleta, prateleiras, bancada, quadro de ferramentas, portão) |
+| 1º andar | sala de TV (sofá, TV no rack, estantes, poltrona verde) | hall com aparador e quadro; patamar da escada | cozinha (bancada, cooktop, forno, pia, geladeira, armários) e mesa de jantar com 6 cadeiras |
+| 2º andar | suíte (cama de casal, criados-mudos, guarda-roupa, cômoda) | banheiro (box de vidro, vaso, pia com espelho) | escritório (mesa, cadeira, estante, cama de solteiro) |
+
+- **Entrar e sair**: a casca some e o interior aparece no lugar, com a mesma posição, rumo e escala da casa. O avatar aparece logo depois da porta. Perto dela, "E Sair da casa" o põe do lado de fora, na porta, de frente para a rua.
+- **Escada em U**: o primeiro lance sobe da entrada para o fundo (térreo → 1º); o patamar fica no fundo e o segundo lance volta para a frente (1º → 2º). Na escada, o chão sobe em rampa; o andar do avatar sai da altura dele.
+- **Colisão**: uma grade por andar, de 5 cm, com o chão menos as paredes (as portas ficam abertas) e os móveis, já com a folga do raio do avatar. Os vãos da escada têm corrimão de vidro.
+- **Clique para andar**: dentro, o caminho é feito na grade do andar, alinhada com as paredes (a da rua é alinhada com o mundo e, com a casa girada, perdia as portas). Os pontos do caminho ficam a uma célula das bordas, o avatar chega em cada um (5 cm) antes de virar, e o clique num móvel leva ao ponto andável mais perto na mesma altura. O clique na parede não abre a visita de novo.
+- **Câmera**: mais perto (2,6 m) e mais alta; não passa das paredes do andar e fica entre o chão e o forro.
+- **Luz**: uma luz pontual acompanha o avatar dentro (é sempre a mesma, para não recompilar os materiais), e as luminárias do forro são emissivas.
+- **Pontos de uso** (E): comer da geladeira, cozinhar no fogão, dormir 8 h e cochilar 4 h (as camas), tomar banho, escovar os dentes e lavar as mãos (lavabo). Para o dono e o morador, chamam as rotas do game-core (`casa-jogo.js`, as mesmas do interior genérico); o convidado só olha.
+- O andar sobe e desce no street view com o próprio avatar: os ganchos `placeAt`, `cameraDist`, `cameraClamp`, `clickY` e `findPathOverride` do `streetview.js` servem a isso. O passo do avatar também desliza em diagonal (a 30° e 60°) quando a parede é girada.
 
 **Testado** em 2026-11-29, com a conta de teste inquilina da T2 do lote 56385:
 - a casa apareceu no lote, com as texturas e a fachada virada para a rua;
 - o clique levou o avatar pelo caminho (37 m) até a porta, na altura do meio-fio;
-- apareceu "E Casa T2 · lote 56385 · Entrar", e o E abriu o interior como "morador";
-- a volta trouxe o avatar à rua.
+- apareceu "E Casa T2 · lote 56385 · Entrar", e o E entrou na própria casa, no mesmo mapa, como "Em casa (morador)";
+- pela grade, os 9 cômodos e os 9 pontos de uso são alcançáveis a partir da porta;
+- no mapa, o clique levou o avatar a todos os cômodos do térreo, subiu os dois lances (y de 1,4 m para 4,5 m e 7,2 m), passou pela cozinha (geladeira e fogão), pela sala de TV, pela suíte, pelo escritório e pelo banheiro, e desceu;
+- o E em "Escovar os dentes" chegou ao game-core (que respondeu "O avatar já está dormindo.", a regra do servidor para o avatar de teste);
+- "Sair da casa" pôs o avatar na porta, do lado de fora, com a casca de volta e o "Entrar" de novo.
 
 ## Praça da Prefeitura
 

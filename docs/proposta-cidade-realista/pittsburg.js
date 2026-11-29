@@ -32,6 +32,7 @@ import { createWeather } from './clima.js';
 import { createPlazas } from './pracas.js';
 import { createRideApp } from './ewgo.js';
 import { createHouses } from './imoveis.js';
+import { createCasaJogo } from './casa-jogo.js';
 import { createCC0 } from './texturas-cc0.js';
 import { createMercado } from './mercado.js';
 
@@ -297,6 +298,11 @@ const VISIT_ERRORS = {
 
 /** Clique fora da rua no street view: se for um lote perto do avatar, tenta entrar. */
 function clickPlace(p) {
+  // Dentro da casa, o clique fora do chão (parede, móvel) não abre visita: só não anda.
+  if (houses?.inside()) {
+    streetView.say('Não dá para ir até aí.');
+    return true;
+  }
   const i = lotNear(p.x, p.z);
   if (i === null) return false;
   const a = streetView.position();
@@ -304,7 +310,7 @@ function clickPlace(p) {
     streetView.say('Chegue mais perto do imóvel para entrar.');
     return true;
   }
-  enterLot(i);
+  visitLot(i);
   return true;
 }
 
@@ -359,6 +365,48 @@ async function enterLot(i) {
   } catch (error) {
     streetView.say(VISIT_ERRORS[error.code] ?? error.message, 3500);
   }
+}
+/**
+ * Visita ao lote: a casa da biblioteca (imoveis.js) tem o interior no próprio mapa; os outros imóveis abrem o
+ * interior genérico (escritorio.html). ?casa=escritorio usa o genérico para todos.
+ */
+function visitLot(i) {
+  return PARAMS.get('casa') === 'escritorio' || !houses ? enterLot(i) : enterHouse(i);
+}
+/** Entra na casa do lote no próprio mapa (imoveis.js + interior-casa.js), depois de o servidor liberar a visita. */
+let houseGame = null;
+async function enterHouse(i) {
+  if (!streetView?.active()) await walkToLot(i);
+  if (!streetView?.active()) return;
+  if (houses.inside()) return;
+  streetView.say('Batendo na porta…', 0);
+  try {
+    const { role } = await servidor.visit(i);
+    const ok = await houses.goInside(i, { role });
+    if (!ok) return void enterLot(i);
+    streetView.say(role === 'guest' ? 'Você entrou como convidado.' : role === 'tenant' ? 'Em casa (morador).' : 'Em casa.', 2200);
+  } catch (error) {
+    streetView.say(VISIT_ERRORS[error.code] ?? error.message, 3500);
+  }
+}
+/** Os pontos de uso da casa: valem no jogo para o dono e o morador (casa-jogo.js); o convidado só olha. */
+async function useHouse(act, info) {
+  if (info?.role === 'guest') return { ok: false, msg: 'Você é convidado: só o dono e o morador usam a casa.' };
+  if (!houseGame) {
+    houseGame = createCasaJogo();
+    await houseGame.load();
+  }
+  if (!houseGame.ready()) return { ok: false, msg: 'Entre na sua conta para usar a casa.' };
+  const run = {
+    eat: () => houseGame.eat(),
+    cook: () => houseGame.cook(),
+    sleep8: () => houseGame.sleep(8),
+    sleep4: () => houseGame.sleep(4),
+    banho: () => houseGame.chore('banho', 'Banho tomado'),
+    dentes: () => houseGame.chore('dentes', 'Dentes escovados'),
+    maos: () => houseGame.chore('maos', 'Mãos lavadas'),
+  }[act];
+  return run ? run() : null;
 }
 let shownLot = null;
 let servidor = null;
@@ -841,7 +889,7 @@ try {
     loadGlb: (buffer) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, ''),
   });
   // Célula jogável (E1.6): login, avatar, THALER e turno pelos serviços.
-  servidor = createServidor({ THREE, scene, lotRing, loadLotsFor, showLot, walkTo: (i) => walkToLot(i), enterLot: (i) => enterLot(i) });
+  servidor = createServidor({ THREE, scene, lotRing, loadLotsFor, showLot, walkTo: (i) => walkToLot(i), enterLot: (i) => visitLot(i) });
   // Cortinas laterais: o jogo começa aberto; as camadas, fechadas (abrem pela aba na borda).
   createCortinas([
     { name: 'jogo', el: document.querySelector('.servidor'), label: 'Jogo', icon: '🎮', open: true },
@@ -878,7 +926,11 @@ try {
       blockers: () => [...progressive, gestao?.group, streetMarket?.group, ...(streetStores?.groups ?? []), ...(workplaces?.groups ?? []), ...(houses?.blockers() ?? [])],
       // O salão do Mercado da Prefeitura (mercado-rua.js): anda-se dentro dele, na altura do meio-fio.
       extraWalkable: (x, z) => !!streetMarket?.walkable(x, z) || !!streetStores?.walkable(x, z) || !!workplaces?.walkable(x, z) || !!plazas?.walkable(x, z) || !!houses?.walkable(x, z),
-      extraFloor: (x, z) => streetMarket?.floorAt(x, z) ?? streetStores?.floorAt(x, z) ?? workplaces?.floorAt(x, z) ?? plazas?.floorAt(x, z) ?? houses?.floorAt(x, z) ?? null,
+      // A casa vem primeiro: dentro dela, o chão é o do andar (interior-casa.js).
+      extraFloor: (x, z) => houses?.floorAt(x, z) ?? streetMarket?.floorAt(x, z) ?? streetStores?.floorAt(x, z) ?? workplaces?.floorAt(x, z) ?? plazas?.floorAt(x, z) ?? null,
+      cameraClamp: (p, h) => houses?.cameraClamp(p, h),
+      clickY: () => houses?.clickY() ?? null,
+      findPathOverride: (a, b) => houses?.findPath(a, b),
     });
     // Mercado na rua (fase 2): entra-se pela porta, pega-se o pacote na gôndola e paga-se no caixa.
     streetView.isRoad(0, 0); // monta o índice das ruas, para saber a altura do chão
@@ -956,7 +1008,9 @@ try {
         lotRing, lotNear,
         districtOf: (i) => lots?.district?.[i] ?? null,
         fetchDistrict: (d) => servidor.districtProperties(d),
-        onEnter: (i) => void enterLot(i),
+        // Entra na própria casa, no lugar; ?casa=escritorio volta ao interior genérico (escritorio.html).
+        onEnter: (i) => void visitLot(i),
+        onUse: useHouse,
       });
     }
     // Celular (C): carteira, status, GPS, carro, chat e mapa, sem sair da rua.
