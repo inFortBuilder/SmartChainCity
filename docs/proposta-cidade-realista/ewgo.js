@@ -4,19 +4,55 @@
 // 1. Escolhe o destino (os lugares do jogo). A rota sai do mesmo A* do GPS (minimapa.js), pelas ruas, da rua mais
 //    perto do avatar até a rua mais perto do destino. A tarifa é a do game-core (GET /v1/catalog/routine,
 //    `ride_app`): bandeirada mais o preço por km do caminho.
-// 2. "Chamar": um carro preto do EWgo nasce numa rua a uns 70 m e vem buscar, pela faixa da direita (1,8 m do
-//    meio da rota). Até ele chegar, dá para cancelar sem pagar.
+// 2. "Chamar": um carro preto do EWgo nasce numa rua a uns 70 m e vem buscar, pela faixa da direita (laneLine: o
+//    meio da rua medido pelo meio-fio, mais 1/4 da largura). Até ele chegar, dá para cancelar sem pagar.
 // 3. Na chegada, a corrida é paga (POST /v1/avatars/:id/ride-app, pelo ledger); sem a cobrança aceita, o carro
 //    vai embora e ninguém embarca. Pago, o avatar entra (a câmera vai para trás do carro) e o carro leva até o
 //    destino.
 // 4. No destino, o avatar desce na calçada ao lado, e o carro some depois de alguns segundos.
 // O carro do EWgo entra no trânsito como obstáculo (carros.js freia atrás dele).
 //
-// PREMISSAS: 9 m/s (32 km/h); nasce a 50–90 m; chegada a 3 m do ponto; o carro sai depois de 4 s.
+// PREMISSAS: 9 m/s (32 km/h); nasce a 50–90 m; chegada a 3 m do ponto; o carro sai depois de 4 s; faixa a 1/4 da
+// largura (mín. 1,6 m), e rua com mais de 14 m é cruzamento.
 
 import { carMesh } from './carro-jogo.js';
 import { GPS, roadRoute, routeLength } from './minimapa.js';
-import { along, offsetRight } from './vias.js';
+import { reach, rightOf } from './carros.js';
+import { along } from './vias.js';
+
+/**
+ * A rota do GPS na faixa da direita: o A* não segue o meio da rua, então a cada 2 m mede o meio-fio dos dois lados
+ * e põe o carro no meio da rua mais 1/4 da largura para a direita (mín. 1,6 m). No cruzamento (rua larga demais),
+ * mantém o deslocamento de antes; no fim, suaviza a linha.
+ */
+export function laneLine(isRoad, pts, o = { step: 2, share: 0.25, min: 1.6, maxWidth: 14, probe: 12 }) {
+  if (!pts || pts.length < 2) return pts ?? [];
+  // Pontos a cada `step` metros.
+  const dense = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / o.step));
+    for (let k = 0; k < n; k++) dense.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+  }
+  dense.push({ ...pts.at(-1) });
+  let last = null; // {center, lane} do último trecho de rua normal
+  const out = dense.map((p, i) => {
+    const a = dense[Math.max(0, i - 1)], b = dense[Math.min(dense.length - 1, i + 1)];
+    const h = Math.atan2(b.x - a.x, b.z - a.z);
+    const r = rightOf(h);
+    const dR = reach(isRoad, p.x, p.z, r, o.probe), dL = reach(isRoad, p.x, p.z, r + Math.PI, o.probe);
+    const width = dR + dL;
+    if (width <= o.maxWidth && width > 2) last = { center: (dR - dL) / 2, lane: Math.max(o.min, width * o.share) };
+    const shift = last ? Math.min(last.center + last.lane, dR - 0.8) : o.min;
+    return { x: p.x + Math.sin(r) * shift, z: p.z + Math.cos(r) * shift };
+  });
+  // Suaviza (média de 5).
+  return out.map((p, i) => {
+    if (i === 0 || i === out.length - 1) return p;
+    const w = out.slice(Math.max(0, i - 2), i + 3);
+    return { x: w.reduce((s, q) => s + q.x, 0) / w.length, z: w.reduce((s, q) => s + q.z, 0) / w.length };
+  });
+}
 
 export const EWGO = { speed: 9, near: 50, far: 90, lane: 1.8, arrive: 3, leaveAfterS: 4, color: 0x111827, camDist: 9 };
 const FALLBACK = { base_cents: '500', per_km_cents: '200', min_meters: 300, max_meters: 5000 };
@@ -100,7 +136,7 @@ export function createRideApp({ THREE, scene, streetView, servidor, opt = EWGO, 
       const path = routeBetween(from, q.pickup);
       if (!path || path.length < 2) continue;
       trip = q;
-      spawnCar(offsetRight(path, opt.lane));
+      spawnCar(laneLine(isRoad, path));
       state = 'coming';
       message = 'Motorista a caminho';
       stats.calls++;
@@ -135,7 +171,7 @@ export function createRideApp({ THREE, scene, streetView, servidor, opt = EWGO, 
       return;
     }
     // Pago: entra e vai até o destino pela faixa da direita.
-    car.path = offsetRight(trip.route, opt.lane);
+    car.path = laneLine(isRoad, trip.route);
     car.len = lengthOf(car.path);
     car.s = 0;
     place();
