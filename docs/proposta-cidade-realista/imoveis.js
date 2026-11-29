@@ -6,16 +6,18 @@
 //   meshopt). Os modelos ficam fora do git (licença não confirmada); sem o arquivo, a casa não aparece.
 // - A lista dos imóveis vem do world, por bairro (GET /v1/world/cities/:code/districts/:order/properties): o tipo, o
 //   nível e se está pronto. O bairro é o do lote mais perto do avatar; troca quando o avatar muda de bairro.
-// - Cada casa fica no meio do lote, com a frente virada para a rua mais perto, na altura do meio-fio. Se o lote é
-//   pequeno, a casa encolhe para caber (até 80% do lote). Em obra: um tapume laranja no lugar.
+// - Cada casa fica na frente do lote (a 4 m da divisa da frente, o recuo da zona residencial), com a frente virada
+//   para a rua mais perto, na altura do meio-fio. Se o lote é pequeno, a casa encolhe para caber (até 80% do lote).
+//   Em obra: um tapume laranja no lugar.
 // - A casa segura o avatar e a câmera (entra nos `blockers` do street view).
-// - Navegação: perto da porta (a 3,5 m da frente), aparece "E Entrar"; o E (ou o botão) chama a visita do jogo
-//   (quem entra é o dono, o morador e os convidados; o servidor decide).
+// - Navegação: um caminho de entrada (2,4 m de largura, de concreto) vai da rua até a porta, e dá para andar nele
+//   (o clique para andar também usa). Perto da porta (3,5 m), aparece "E Entrar"; o E (ou o botão) chama a visita
+//   do jogo (quem entra é o dono, o morador e os convidados; o servidor decide).
 //
-// PREMISSAS: casas a até 250 m do avatar; a lista do bairro é refeita a cada 60 s; a porta fica 1,2 m à frente da
-// fachada.
+// PREMISSAS: casas a até 250 m do avatar; a lista do bairro é refeita a cada 60 s; recuo de 4 m; a porta fica 1,2 m
+// à frente da fachada; caminho de 2,4 m.
 
-export const HOUSES = { radius: 250, refreshS: 60, fill: 0.8, door: 1.2, reach: 3.5, curb: 0.15 };
+export const HOUSES = { radius: 250, refreshS: 60, fill: 0.8, door: 1.2, reach: 3.5, curb: 0.15, setback: 4, path: 2.4 };
 
 /** Tipo do imóvel → modelo da biblioteca. T2 e T3 usam o da T1 até terem o próprio. */
 export const LIBRARY = {
@@ -37,8 +39,19 @@ export function placeOnLot(ring, road, size, o = HOUSES) {
   const along = (v) => ring.map(([x, z]) => (x - c[0]) * v[0] + (z - c[1]) * v[1]);
   const span = (v) => Math.max(...along(v)) - Math.min(...along(v));
   const scale = Math.min(1, (o.fill * span(p)) / size.width, (o.fill * span(f)) / size.depth);
-  const front = (size.depth / 2) * scale + o.door;
-  return { x: c[0], z: c[1], heading: h, scale, door: { x: c[0] + f[0] * front, z: c[1] + f[1] * front } };
+  // Na frente do lote: a fachada a `setback` m da divisa da frente (o ponto do lote mais para o lado da rua).
+  const half = (size.depth / 2) * scale;
+  const shift = Math.max(0, Math.max(...along(f)) - o.setback - half);
+  const x = c[0] + f[0] * shift, z = c[1] + f[1] * shift;
+  const front = half + o.door;
+  return { x, z, heading: h, scale, door: { x: x + f[0] * front, z: z + f[1] * front } };
+}
+
+/** Distância do ponto ao segmento a–b. */
+export function distToSegment(px, pz, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / l2)) : 0;
+  return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
 }
 
 export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotNear, districtOf, fetchDistrict, onEnter, opt = HOUSES }) {
@@ -52,7 +65,7 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
   let listAt = 0;
   let loading = false;
   let near = null;
-  const stats = { fetched: 0, built: 0, missing: [], enters: 0 };
+  const stats = { fetched: 0, made: 0, missing: [], enters: 0 };
 
   // Aviso "E Entrar" perto da porta.
   const prompt = document.createElement('div');
@@ -90,6 +103,22 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
   }
 
   const tapume = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.8 });
+  const concreto = new THREE.MeshStandardMaterial({ color: 0xcfcac2, roughness: 0.9 });
+
+  /** O caminho de entrada: da frente da fachada até a rua mais perto da porta. */
+  function entryPath(place) {
+    const f = [Math.sin(place.heading), Math.cos(place.heading)];
+    const a = { x: place.door.x - f[0] * opt.door, z: place.door.z - f[1] * opt.door };
+    const b = streetView.nearestRoad(place.door.x, place.door.z, 60);
+    if (!b) return null;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(opt.path, 0.04, len), concreto);
+    mesh.position.set((a.x + b.x) / 2, streetView.groundY() + opt.curb + 0.01, (a.z + b.z) / 2);
+    mesh.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    mesh.receiveShadow = true;
+    mesh.name = 'caminho-entrada';
+    return { a, b, mesh };
+  }
 
   async function build(prop) {
     const ring = lotRing(prop.lot_id);
@@ -115,8 +144,11 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     obj.name = `imovel-${prop.id}`;
     obj.userData = { lotId: prop.lot_id, type: prop.type };
     group.add(obj);
-    stats.built++;
-    return { obj, place, prop };
+    stats.made++;
+    // O caminho da rua até a porta (só na casa pronta).
+    const path = prop.phase === 'ready' && lib ? entryPath(place) : null;
+    if (path) group.add(path.mesh);
+    return { obj, place, prop, path };
   }
 
   async function refresh(a) {
@@ -156,6 +188,7 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
         // Saiu do raio, sumiu ou mudou (ficou pronto, trocou de tipo): tira para refazer.
         if (!p || p.phase !== h.prop.phase || p.type !== h.prop.type) {
           group.remove(h.obj);
+          if (h.path) group.remove(h.path.mesh);
           built.delete(id);
         }
       }
@@ -188,6 +221,16 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     group,
     /** Os objetos que seguram o avatar e a câmera (street view). */
     blockers: () => [...built.values()].map((h) => h.obj),
+    /** Dá para andar no caminho de entrada (street view, `extraWalkable`). */
+    walkable: (x, z) => {
+      for (const h of built.values()) if (h.path && distToSegment(x, z, h.path.a, h.path.b) <= opt.path / 2) return true;
+      return false;
+    },
+    /** O caminho fica na altura do meio-fio. */
+    floorAt: (x, z) => {
+      for (const h of built.values()) if (h.path && distToSegment(x, z, h.path.a, h.path.b) <= opt.path / 2) return streetView.groundY() + opt.curb;
+      return null;
+    },
     update() {
       const on = streetView.active();
       group.visible = on;
@@ -223,7 +266,7 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     debug: () => ({
       district,
       list: list.length,
-      built: [...built.values()].map((h) => ({ id: h.prop.id, lot: h.prop.lot_id, type: h.prop.type, phase: h.prop.phase, x: +h.place.x.toFixed(1), z: +h.place.z.toFixed(1), heading: +h.place.heading.toFixed(2), scale: +h.place.scale.toFixed(2), door: h.place.door })),
+      houses: [...built.values()].map((h) => ({ id: h.prop.id, path: h.path ? Math.round(Math.hypot(h.path.b.x - h.path.a.x, h.path.b.z - h.path.a.z)) : null, lot: h.prop.lot_id, type: h.prop.type, phase: h.prop.phase, x: +h.place.x.toFixed(1), z: +h.place.z.toFixed(1), heading: +h.place.heading.toFixed(2), scale: +h.place.scale.toFixed(2), door: h.place.door })),
       near: near?.prop.lot_id ?? null,
       ...stats,
     }),

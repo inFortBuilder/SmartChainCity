@@ -877,8 +877,8 @@ try {
       // A câmera e a calçada desviam dos prédios: os de LOD (Centro Administrativo, spike) e os da gestão.
       blockers: () => [...progressive, gestao?.group, streetMarket?.group, ...(streetStores?.groups ?? []), ...(workplaces?.groups ?? []), ...(houses?.blockers() ?? [])],
       // O salão do Mercado da Prefeitura (mercado-rua.js): anda-se dentro dele, na altura do meio-fio.
-      extraWalkable: (x, z) => !!streetMarket?.walkable(x, z) || !!streetStores?.walkable(x, z) || !!workplaces?.walkable(x, z) || !!plazas?.walkable(x, z),
-      extraFloor: (x, z) => streetMarket?.floorAt(x, z) ?? streetStores?.floorAt(x, z) ?? workplaces?.floorAt(x, z) ?? plazas?.floorAt(x, z) ?? null,
+      extraWalkable: (x, z) => !!streetMarket?.walkable(x, z) || !!streetStores?.walkable(x, z) || !!workplaces?.walkable(x, z) || !!plazas?.walkable(x, z) || !!houses?.walkable(x, z),
+      extraFloor: (x, z) => streetMarket?.floorAt(x, z) ?? streetStores?.floorAt(x, z) ?? workplaces?.floorAt(x, z) ?? plazas?.floorAt(x, z) ?? houses?.floorAt(x, z) ?? null,
     });
     // Mercado na rua (fase 2): entra-se pela porta, pega-se o pacote na gôndola e paga-se no caixa.
     streetView.isRoad(0, 0); // monta o índice das ruas, para saber a altura do chão
