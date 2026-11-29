@@ -17,7 +17,8 @@
 // - Dentro da casa (interior-casa.js): o E na porta entra na própria casa, no lugar. A casca some, o interior de
 //   três andares aparece, e o avatar anda por ele (escada, cômodos, móveis); a câmera fica mais perto e não sai
 //   das paredes. Os pontos de uso (geladeira, fogão, cama, banho, pia) chamam `onUse`; "Sair da casa" volta à
-//   porta, do lado de fora.
+//   porta, do lado de fora. O E também abre e fecha as portas, as janelas e o portão, senta nos sofás, poltronas e
+//   cadeiras e deita nas camas (andar levanta).
 //
 // PREMISSAS: casas a até 250 m do avatar; a lista do bairro é refeita a cada 60 s; recuo de 4 m; a porta fica 1,2 m
 // à frente da fachada; caminho de 2,4 m.
@@ -271,6 +272,7 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
   function leave() {
     if (!inside) return;
     const { h, cam } = inside;
+    streetView.standUp?.();
     group.remove(interior.root);
     h.obj.visible = true;
     streetView.cameraDist(cam);
@@ -282,8 +284,36 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     streetView.look(h.place.heading, 0.12);
   }
 
+  /** Ponto do modelo (com a altura acima do chão do andar) → mundo; rumo do modelo → rumo no mundo. */
+  const worldAt = (lx, lz, ly) => ({ ...toWorld(lx, lz), y: inside.y0 + ly * inside.s });
+  const worldYaw = (fx, fz) => inside.h.place.heading + Math.atan2(fx, fz);
+
   async function use(s) {
+    if (streetView.pose?.()) return streetView.standUp();
     if (s.act === 'sair') return leave();
+    const { mod } = interior, L = mod.INTERIOR.levels[s.level];
+    if (s.act === 'door' || s.act === 'window' || s.act === 'garage') {
+      // A porta não fecha com o avatar no vão.
+      if (s.act === 'door' && s.ref.open) {
+        const a = streetView.position(), p = toLocal(a.x, a.z);
+        if (interior.doors[s.level][interior.grids[s.level].doorAt(p.x, p.z)] === s.ref) return streetView.say('Saia do vão para fechar a porta.');
+      }
+      s.ref.open = !s.ref.open;
+      return;
+    }
+    const here = streetView.position();
+    const back = { x: here.x, z: here.z };
+    if (s.act === 'sit') {
+      // O clipe de sentar põe o quadril a ~0,45 m; o assento do sofá fica um pouco acima (0,42 do modelo × 1,3).
+      const p = worldAt(s.seat.x, s.seat.z, L + 0.08);
+      streetView.setPose('sit', { ...p, yaw: worldYaw(...s.seat.face), back });
+      return;
+    }
+    if (s.lie) {
+      // Deita (a cabeça para a cabeceira) e, para o dono e o morador, o descanso vale no jogo.
+      const p = worldAt(s.lie.x, s.lie.z, L + s.lie.y + 0.08);
+      streetView.setPose('lie', { ...p, yaw: worldYaw(-s.lie.head[0], -s.lie.head[1]), back });
+    }
     if (!onUse) return;
     const r = await onUse(s.act, inside?.info);
     if (r?.msg) streetView.say(r.msg, 3500);
@@ -310,6 +340,18 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     const p = toLocal(a.x, a.z);
     lamp.position.set(a.x, inside.y0 + (mod.INTERIOR.ceil[inside.level] - 0.35) * inside.s, a.z);
     lamp.intensity = 7;
+    // Portas, janelas e portão andam até o estado pedido.
+    const now = performance.now();
+    interior.animate(Math.min(0.1, (now - (inside.t ?? now)) / 1000));
+    inside.t = now;
+    // Sentado ou deitado: o aviso é para levantar.
+    if (streetView.pose?.()) {
+      spot = null;
+      prompt.hidden = false;
+      const html = `<kbd>E</kbd><span>${streetView.pose() === 'lie' ? 'Deitado' : 'Sentado'}</span><button type="button">Levantar</button>`;
+      if (prompt.innerHTML !== html) prompt.innerHTML = html;
+      return;
+    }
     spot = null;
     let best = mod.INTERIOR.reach;
     for (const s of interior.spots) {
@@ -322,7 +364,9 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
     }
     prompt.hidden = !spot;
     if (spot) {
-      const html = `<kbd>E</kbd><span>${spot.label}</span><button type="button">${spot.act === 'sair' ? 'Sair' : 'Usar'}</button>`;
+      const label = typeof spot.label === 'function' ? spot.label() : spot.label;
+      const verb = { sair: 'Sair', sit: 'Sentar', door: 'Porta', window: 'Janela', garage: 'Portão' }[spot.act] ?? (spot.lie ? 'Deitar' : 'Usar');
+      const html = `<kbd>E</kbd><span>${label}</span><button type="button">${verb}</button>`;
       if (prompt.innerHTML !== html) prompt.innerHTML = html;
     }
   }
@@ -412,13 +456,25 @@ export function createHouses({ THREE, scene, streetView, loadGltf, lotRing, lotN
       const { mod } = interior, l = inside.level, b = toLocal(to.x, to.z);
       // A chegada fica na altura do ponto clicado: o clique num móvel não leva para o vão da escada.
       const y = mod.floorLocal(l, b.x, b.z);
-      const pts = mod.pathLocal(interior.grids[l], toLocal(from.x, from.z), b, (x, z) => Math.abs(mod.floorLocal(l, x, z) - y) < 0.01);
-      return pts ? pts.map((p) => toWorld(p.x, p.z)) : [{ x: to.x, z: to.z }];
+      const a = toLocal(from.x, from.z), grid = interior.grids[l];
+      const pts = mod.pathLocal(grid, a, b, (x, z) => Math.abs(mod.floorLocal(l, x, z) - y) < 0.01);
+      if (!pts) return [{ x: to.x, z: to.z }];
+      // O caminho passa pelas portas fechadas: abre as que estão nele.
+      let p0 = a;
+      for (const p of pts) {
+        const n = Math.ceil(Math.hypot(p.x - p0.x, p.z - p0.z) / 0.02);
+        for (let j = 1; j <= n; j++) {
+          const id = grid.doorAt(p0.x + ((p.x - p0.x) * j) / n, p0.z + ((p.z - p0.z) * j) / n);
+          if (id >= 0) interior.doors[l][id].open = true;
+        }
+        p0 = p;
+      }
+      return pts.map((p) => toWorld(p.x, p.z));
     },
     /** O clique para andar cai no chão do andar em que o avatar está. */
     clickY: () => (inside ? inside.y0 + interior.mod.INTERIOR.levels[inside.level] * inside.s : null),
     debug: () => ({
-      inside: inside ? { lot: inside.h.prop.lot_id, level: inside.level, scale: +inside.s.toFixed(2), spot: spot?.label ?? null } : null,
+      inside: inside ? { lot: inside.h.prop.lot_id, level: inside.level, scale: +inside.s.toFixed(2), spot: (typeof spot?.label === 'function' ? spot.label() : spot?.label) ?? null, pose: streetView.pose?.() ?? null } : null,
       district,
       list: list.length,
       houses: [...built.values()].map((h) => ({ id: h.prop.id, path: h.path ? Math.round(Math.hypot(h.path.b.x - h.path.a.x, h.path.b.z - h.path.a.z)) : null, lot: h.prop.lot_id, type: h.prop.type, phase: h.prop.phase, x: +h.place.x.toFixed(1), z: +h.place.z.toFixed(1), heading: +h.place.heading.toFixed(2), scale: +h.place.scale.toFixed(2), door: h.place.door })),
