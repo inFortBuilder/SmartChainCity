@@ -20,6 +20,10 @@
 // folga do raio do avatar. Nas escadas, a altura do chão sobe em rampa; o andar em que o avatar está sai da
 // altura dele.
 //
+// Portas e janelas abrem e fecham (E perto delas): as portas de dentro giram na dobradiça e começam fechadas (a
+// porta fechada segura o avatar; o clique para andar abre as portas do caminho), as janelas correm de lado e o
+// portão da garagem sobe para o forro. Dá para sentar nos sofás, nas poltronas e nas cadeiras e deitar nas camas.
+//
 // PREMISSAS: alturas dos andares tiradas da fachada (faixas em 2,3 m e 4,3 m); raio do avatar de 0,18 m (no
 // espaço do modelo); a planta é uma só para a T1 (a T2 e a T3 usam o mesmo modelo por enquanto).
 
@@ -118,8 +122,12 @@ export function floorLocal(level, x, z) {
   return INTERIOR.levels[level];
 }
 
-/** Grade de colisão de um andar: 1 onde dá para pisar. `solids` = retângulos dos móveis [x0, z0, x1, z1]. */
-export function buildGrid(level, solids, o = INTERIOR) {
+/**
+ * Grade de colisão de um andar: 1 onde dá para pisar. `solids` = retângulos dos móveis [x0, z0, x1, z1].
+ * `doors` = as portas do andar ({ rect, open }): a célula do vão de uma porta fechada não é andável (`at`), mas
+ * o caminho do clique (`g`) passa por ela, e quem anda abre a porta.
+ */
+export function buildGrid(level, solids, o = INTERIOR, doors = []) {
   const { x0, z0, x1, z1 } = o.bounds;
   const nx = Math.ceil((x1 - x0) / o.cell), nz = Math.ceil((z1 - z0) / o.cell);
   const g = new Uint8Array(nx * nz);
@@ -139,11 +147,28 @@ export function buildGrid(level, solids, o = INTERIOR) {
     }
   }
   for (const [ax, az, bx, bz] of solids) fill([ax - r, az - r, bx + r, bz + r], 0);
+  const door = new Int16Array(nx * nz).fill(-1);
+  doors.forEach((d, id) => {
+    const [ax, az, bx, bz] = d.rect;
+    const i0 = Math.max(0, Math.floor((ax - x0) / o.cell)), i1 = Math.min(nx - 1, Math.ceil((bx - x0) / o.cell) - 1);
+    const k0 = Math.max(0, Math.floor((az - z0) / o.cell)), k1 = Math.min(nz - 1, Math.ceil((bz - z0) / o.cell) - 1);
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) if (g[k * nx + i]) door[k * nx + i] = id;
+  });
+  const cellAt = (x, z) => {
+    const i = Math.floor((x - x0) / o.cell), k = Math.floor((z - z0) / o.cell);
+    return i >= 0 && k >= 0 && i < nx && k < nz ? k * nx + i : -1;
+  };
   return {
     nx, nz, g, x0, z0, cell: o.cell,
     at(x, z) {
-      const i = Math.floor((x - x0) / o.cell), k = Math.floor((z - z0) / o.cell);
-      return i >= 0 && k >= 0 && i < nx && k < nz ? g[k * nx + i] : 0;
+      const c = cellAt(x, z);
+      if (c < 0 || !g[c]) return 0;
+      return door[c] < 0 || doors[door[c]].open ? 1 : 0;
+    },
+    /** A porta no ponto (índice em `doors`), ou -1. */
+    doorAt(x, z) {
+      const c = cellAt(x, z);
+      return c < 0 ? -1 : door[c];
     },
     count: () => g.reduce((s, v) => s + v, 0),
   };
@@ -443,6 +468,10 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
   overlay(2, [-0.7, -2.2, 0.3, 0.95], M.tile, 0.6);
 
   // ---- Paredes com portas e janelas. ----
+  // O que abre e fecha: doors[l] = { rect (vão na grade), pivot, open, target, spots }, windows, garage.
+  const doors = [[], [], []];
+  const windows = [];
+  let garage = null;
   WALLS.forEach((list, l) => {
     const H = o.ceil[l] - o.levels[l];
     for (const w of list) {
@@ -478,12 +507,21 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
         piece(at, a, 0, H);
         if (op.kind === 'door') {
           piece(a, b, 2.0, H); // verga
+          doorLeaf(l, alongX, fixed, a, b);
         } else if (op.kind === 'glass') {
           piece(a, b, 0, op.y0);
           piece(a, b, op.y1, H);
           const len = b - a, mid = (a + b) / 2;
           const g = alongX ? box(l, len, op.y1 - op.y0, 0.02, mid, op.y0, fixed, M.glass) : box(l, 0.02, op.y1 - op.y0, len, fixed, op.y0, mid, M.glass);
           g.renderOrder = 2;
+          // Janela de correr: o vidro anda meia largura para o lado (as estreitas, ao lado da porta, não).
+          if (len >= 0.4) {
+            const inward = alongX ? (fixed > -1.4 ? -1 : 1) : fixed > 0 ? -1 : 1;
+            const p = alongX ? { x: mid, z: fixed + inward * 0.5 } : { x: fixed + inward * 0.5, z: mid };
+            const win = { level: l, mesh: g, axis: alongX ? 'x' : 'z', base: mid, slide: len * 0.48, open: false, k: 0, door: op.y0 < 0.15 };
+            windows.push(win);
+            spots.push({ level: l, ...p, act: 'window', ref: win, label: () => `${win.open ? 'Fechar' : 'Abrir'} ${win.door ? 'a porta de vidro' : 'a janela'}` });
+          }
           // Caixilho.
           if (alongX) box(l, len, 0.04, o.wall + 0.02, mid, op.y0 - 0.02, fixed, M.frame);
           else box(l, o.wall + 0.02, 0.04, len, fixed, op.y0 - 0.02, mid, M.frame);
@@ -496,7 +534,10 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
         } else if (op.kind === 'garage') {
           piece(a, b, 2.05, H);
           const len = b - a, mid = (a + b) / 2;
-          for (let k = 0; k < 8; k++) box(l, len, 0.25, 0.05, mid, k * 0.256, fixed, M.garage, { wall: true });
+          const slats = [];
+          for (let k = 0; k < 8; k++) slats.push(box(l, len, 0.25, 0.05, mid, k * 0.256, fixed, M.garage, { wall: true }));
+          garage = { level: l, slats, fixed, open: false, k: 0 };
+          spots.push({ level: l, x: mid, z: fixed - 0.6, act: 'garage', ref: garage, label: () => (garage.open ? 'Fechar o portão' : 'Abrir o portão') });
         }
         at = b;
       }
@@ -558,12 +599,13 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
 
   // ---- 1º andar. ----
   // Sala de TV.
-  box(1, 2.0, 0.005, 1.5, -2.4, 0, 1.4, M.rug);
+  box(1, 1.8, 0.005, 1.5, -2.55, 0, 1.4, M.rug);
   box(1, 0.45, 0.5, 1.7, -3.3, 0, 1.4, M.darkWood, { solid: true });
   box(1, 0.06, 0.75, 1.35, -3.3, 0.55, 1.4, M.black);
   box(1, 0.065, 0.7, 1.28, -3.29, 0.575, 1.4, M.screen);
-  sofa(1, -1.55, 1.4, -Math.PI / 2, 1.8, M.fabricGray);
-  box(1, 0.6, 0.35, 0.9, -2.45, 0, 1.4, M.lightWood, { solid: true });
+  // O sofá fica a 0,8 m da parede do hall: a passagem da porta para a frente da sala fica livre.
+  sofa(1, -1.75, 1.4, -Math.PI / 2, 1.8, M.fabricGray);
+  box(1, 0.4, 0.35, 0.9, -2.6, 0, 1.4, M.lightWood, { solid: true });
   armchair(1, -2.4, -0.6, 0.3, M.fabricGreen);
   bookshelf(1, 'x', -3.4, -2.5, 2.0, 1.85);
   bookshelf(1, 'z', -5.42, -2.2, 1.5, 1.85);
@@ -585,19 +627,19 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
   box(1, 0.7, 1.9, 0.7, 2.95, 0, -1.9, M.steel, { solid: true });
   box(1, 0.02, 0.5, 0.03, 2.59, 1.1, -1.7, M.black);
   // Mesa de jantar e cadeiras.
-  box(1, 0.85, 0.05, 1.5, 2.2, 0.72, 0.7, M.lightWood);
-  for (const [dx, dz] of [[-0.35, -0.65], [0.35, -0.65], [-0.35, 0.65], [0.35, 0.65]]) cyl(1, 0.03, 0.72, 2.2 + dx, 0, 0.7 + dz, M.darkWood, 6);
-  solids[1].push([2.2 - 0.43, 0.7 - 0.75, 2.2 + 0.43, 0.7 + 0.75]);
+  box(1, 0.75, 0.05, 1.5, 2.3, 0.72, 0.7, M.lightWood);
+  for (const [dx, dz] of [[-0.3, -0.65], [0.3, -0.65], [-0.3, 0.65], [0.3, 0.65]]) cyl(1, 0.03, 0.72, 2.3 + dx, 0, 0.7 + dz, M.darkWood, 6);
+  solids[1].push([2.3 - 0.38, 0.7 - 0.75, 2.3 + 0.38, 0.7 + 0.75]);
   for (const dz of [-0.45, 0.05, 0.55]) {
-    chair(1, 1.62, 0.7 + dz - 0.05, Math.PI / 2);
-    chair(1, 2.78, 0.7 + dz - 0.05, -Math.PI / 2);
+    chair(1, 1.72, 0.7 + dz - 0.05, Math.PI / 2);
+    chair(1, 2.88, 0.7 + dz - 0.05, -Math.PI / 2);
   }
-  pendant(1, 2.2, 0.7);
+  pendant(1, 2.3, 0.7);
   plant(1, 3.05, 2.6, 0.6);
 
   // ---- 2º andar. ----
   // Suíte.
-  bed(2, -2.0, -0.2, 1.6, M.fabricBeige);
+  bed(2, -2.15, -0.2, 1.6, M.fabricBeige, 0, 1.7);
   box(2, 0.4, 0.5, 0.4, -2.85, 0, -1.25, M.darkWood, { solid: true });
   box(2, 0.4, 0.5, 0.4, -2.85, 0, 0.85, M.darkWood, { solid: true });
   sphere(2, 0.1, -2.85, 0.62, -1.25, M.lamp);
@@ -641,14 +683,30 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
   spots.push(
     { level: 1, x: 2.4, z: -1.9, act: 'eat', label: 'Comer da geladeira' },
     { level: 1, x: 2.4, z: -4.6, act: 'cook', label: 'Cozinhar (fogão)' },
-    { level: 2, x: -1.45, z: 0.95, act: 'sleep8', label: 'Dormir 8 h' },
-    { level: 2, x: -1.45, z: -1.35, act: 'sleep4', label: 'Cochilar 4 h' },
-    { level: 2, x: 1.66, z: 0.8, act: 'sleep4', label: 'Cochilar 4 h' },
+    // Camas: deita com os pés em `lie` e a cabeça para a cabeceira (`head`), no colchão (0,5 m).
+    { level: 2, x: -1.45, z: 0.95, act: 'sleep8', label: 'Deitar e dormir 8 h', lie: { x: -1.4, z: 0.2, head: [-1, 0], y: 0.5 } },
+    { level: 2, x: -1.45, z: -1.35, act: 'sleep4', label: 'Deitar e cochilar 4 h', lie: { x: -1.4, z: -0.6, head: [-1, 0], y: 0.5 } },
+    { level: 2, x: 1.66, z: 0.8, act: 'sleep4', label: 'Deitar e cochilar 4 h', lie: { x: 2.23, z: -0.1, head: [0, 1], y: 0.5 } },
     { level: 2, x: -0.15, z: -1.65, act: 'banho', label: 'Tomar banho' },
     { level: 2, x: -0.05, z: -0.05, act: 'dentes', label: 'Escovar os dentes' },
     { level: 0, x: -0.2, z: -4.95, act: 'maos', label: 'Lavar as mãos' },
     { level: 0, x: o.entry.x, z: o.entry.z + 0.15, act: 'sair', label: 'Sair da casa' },
   );
+  // Assentos: onde senta (x, z, de frente para `face`) e de onde chega (o ponto do E, onde levanta).
+  const seat = (level, x, z, face, at, label) => spots.push({ level, x: at[0], z: at[1], act: 'sit', label, seat: { x, z, face } });
+  seat(0, -3.08, 0.7, [1, 0], [-2.45, 0.45], 'Sentar no sofá');
+  seat(0, -3.08, 1.7, [1, 0], [-2.45, 1.95], 'Sentar no sofá');
+  seat(0, -2.6, -0.7, [0, 1], [-2.6, -0.05], 'Sentar no sofá');
+  seat(0, -1.8, -0.7, [0, 1], [-1.8, -0.05], 'Sentar no sofá');
+  seat(0, -2.55, -3.2, [-1, 0], [-2.5, -2.45], 'Sentar na poltrona');
+  seat(1, -1.82, 0.95, [-1, 0], [-1.75, 0.25], 'Sentar no sofá');
+  seat(1, -1.82, 1.85, [-1, 0], [-1.75, 2.55], 'Sentar no sofá');
+  seat(1, -2.4, -0.6, [Math.sin(0.3), Math.cos(0.3)], [-2.2, 0.05], 'Sentar na poltrona');
+  for (const z of [0.2, 0.7, 1.2]) {
+    seat(1, 1.72, z, [1, 0], [1.6, z], 'Sentar à mesa');
+    seat(1, 2.88, z, [-1, 0], [2.97, z], 'Sentar à mesa');
+  }
+  seat(2, 2.0, -1.4, [0, -1], [1.8, -0.9], 'Sentar na cadeira');
 
   root.traverse((m) => {
     if (m.isMesh) {
@@ -657,8 +715,60 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
     }
   });
 
-  const grids = [0, 1, 2].map((l) => buildGrid(l, solids[l], o));
-  return { root, levels, grids, walls, spots, solids };
+  const grids = [0, 1, 2].map((l) => buildGrid(l, solids[l], o, doors[l]));
+
+  /** Abre ou fecha (a porta, a janela, o portão); `open` força o estado. */
+  const toggle = (thing, open = !thing.open) => {
+    thing.open = open;
+  };
+  /** A cada quadro: as portas giram, as janelas correm e o portão sobe, devagar até o estado pedido. */
+  const animate = (dt) => {
+    const step = Math.min(1, dt * 4);
+    for (const d of doors.flat()) {
+      d.k += ((d.open ? 1 : 0) - d.k) * step;
+      d.pivot.rotation.y = d.k * d.swing;
+    }
+    for (const w of windows) {
+      w.k += ((w.open ? 1 : 0) - w.k) * step;
+      w.mesh.position[w.axis] = w.base - w.k * w.slide;
+    }
+    if (garage) {
+      garage.k += ((garage.open ? 1 : 0) - garage.k) * step;
+      garage.slats.forEach((s, i) => {
+        // Fechado: em pé, na parede; aberto: deitado no forro, para dentro da garagem.
+        const yUp = 2.05 + 0.03, zUp = garage.fixed - 0.15 - i * 0.256;
+        const yDown = i * 0.256 + 0.125, zDown = garage.fixed;
+        s.position.y = o.levels[garage.level] + yDown + (yUp - yDown) * garage.k;
+        s.position.z = zDown + (zUp - zDown) * garage.k;
+        s.rotation.x = (garage.k * Math.PI) / 2;
+      });
+    }
+  };
+  return { root, levels, grids, walls, spots, solids, doors, windows, garage: () => garage, toggle, animate };
+
+  /** A folha da porta de dentro: gira na dobradiça (no começo do vão), fechada no início. */
+  function doorLeaf(l, alongX, fixed, a, b) {
+    const len = b - a;
+    const pivot = new THREE.Group();
+    pivot.position.set(alongX ? a : fixed, o.levels[l], alongX ? fixed : a);
+    const leaf = new THREE.Mesh(alongX ? new THREE.BoxGeometry(len - 0.02, 1.98, 0.04) : new THREE.BoxGeometry(0.04, 1.98, len - 0.02), M.door);
+    leaf.position.set(alongX ? len / 2 : 0, 0.99, alongX ? 0 : len / 2);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.steel);
+    knob.position.set(alongX ? len - 0.12 : 0.05, 1.0, alongX ? 0.05 : len - 0.12);
+    const knob2 = knob.clone();
+    knob2.position.set(alongX ? len - 0.12 : -0.05, 1.0, alongX ? -0.05 : len - 0.12);
+    pivot.add(leaf, knob, knob2);
+    levels[l].add(pivot);
+    walls[l].push(leaf);
+    const t = o.wall / 2 + o.radius;
+    const rect = alongX ? [a, fixed - t, b, fixed + t] : [fixed - t, a, fixed + t, b];
+    const d = { level: l, pivot, open: false, k: 0, swing: alongX ? -Math.PI / 2 : Math.PI / 2, rect };
+    doors[l].push(d);
+    const mid = (a + b) / 2, label = () => (d.open ? 'Fechar a porta' : 'Abrir a porta');
+    for (const side of [-1, 1]) {
+      spots.push(alongX ? { level: l, x: mid, z: fixed + side * 0.45, act: 'door', ref: d, label } : { level: l, x: fixed + side * 0.45, z: mid, act: 'door', ref: d, label });
+    }
+  }
 
   // ---------- peças ----------
   function sofa(l, x, z, rot, len, mat) {
@@ -712,14 +822,15 @@ export function buildHouseInterior(THREE, o = INTERIOR) {
     g.rotation.y = rot;
     levels[l].add(g);
   }
-  function bed(l, x, z, width, mat, rot = 0) {
-    // Cabeceira no -x (rot 0) ou no +z (rot π/2); 2 m de comprimento.
-    const along = rot ? [width, 2.0] : [2.0, width];
-    const hx = rot ? 0 : -1.0 + 0.04, hz = rot ? 1.0 - 0.04 : 0;
+  function bed(l, x, z, width, mat, rot = 0, len = 2.0) {
+    // Cabeceira no -x (rot 0) ou no +z (rot π/2); `len` de comprimento.
+    const along = rot ? [width, len] : [len, width];
+    const hx = rot ? 0 : -len / 2 + 0.04, hz = rot ? len / 2 - 0.04 : 0;
     box(l, along[0], 0.3, along[1], x, 0, z, M.darkWood, { solid: true });
     box(l, along[0] - 0.05, 0.2, along[1] - 0.05, x, 0.3, z, M.linen);
-    box(l, rot ? along[0] - 0.05 : 1.2, 0.04, rot ? 1.1 : along[1] - 0.04, rot ? x : x + 0.35, 0.5, rot ? z - 0.35 : z, mat);
-    box(l, rot ? width - 0.2 : 0.4, 0.12, rot ? 0.4 : width - 0.2, rot ? x : x - 0.75, 0.5, rot ? z + 0.7 : z, M.white);
+    // Coberta nos 60% do pé; travesseiro perto da cabeceira.
+    box(l, rot ? along[0] - 0.05 : len * 0.6, 0.04, rot ? len * 0.55 : along[1] - 0.04, rot ? x : x + len * 0.2, 0.5, rot ? z - len * 0.18 : z, mat);
+    box(l, rot ? width - 0.2 : 0.4, 0.12, rot ? 0.4 : width - 0.2, rot ? x : x - len / 2 + 0.3, 0.5, rot ? z + len / 2 - 0.3 : z, M.white);
     box(l, rot ? width : 0.08, 1.0, rot ? 0.08 : width, x + hx, 0, z + hz, M.darkWood);
   }
   function plant(l, x, z, h) {

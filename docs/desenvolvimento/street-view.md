@@ -638,6 +638,9 @@ O modelo é só a casca de fora: não tem lajes, paredes de dentro nem escada. O
 - **Câmera**: mais perto (2,6 m) e mais alta; não passa das paredes do andar e fica entre o chão e o forro.
 - **Luz**: uma luz pontual acompanha o avatar dentro (é sempre a mesma, para não recompilar os materiais), e as luminárias do forro são emissivas.
 - **Pontos de uso** (E): comer da geladeira, cozinhar no fogão, dormir 8 h e cochilar 4 h (as camas), tomar banho, escovar os dentes e lavar as mãos (lavabo). Para o dono e o morador, chamam as rotas do game-core (`casa-jogo.js`, as mesmas do interior genérico); o convidado só olha.
+- **Portas e janelas**: as 10 portas de dentro giram na dobradiça e começam fechadas. A porta fechada segura o avatar, e o E perto dela abre e fecha (não fecha com o avatar no vão). O clique para andar abre sozinho as portas do caminho. As 15 janelas (e as portas de vidro das varandas) correm de lado, e o portão da garagem sobe e deita no forro.
+- **Sentar e deitar**: 15 assentos (os sofás, as poltronas, as 6 cadeiras da mesa e a do escritório) e as 3 camas. O avatar senta com o clipe de sentar da UAL e deita girado 90° no colchão, respirando devagar (a UAL não tem clipe de deitar). Deitar chama o descanso do jogo (dormir ou cochilar) para o dono e o morador. Andar, pular, clicar no chão ou o E levantam, e o avatar volta para onde estava. A câmera vira para ver o avatar de frente (sentado) ou do lado (deitado).
+- **Planta**: todos os 60 pontos de uso (assentos, camas, portas, janelas, cozinha, banheiro) são alcançáveis pelo clique a partir da escada de cada andar; a cama de casal tem 2,2 m e o sofá da sala de TV fica a 0,8 m da parede do hall, para não fechar a passagem.
 - O andar sobe e desce no street view com o próprio avatar: os ganchos `placeAt`, `cameraDist`, `cameraClamp`, `clickY` e `findPathOverride` do `streetview.js` servem a isso. O passo do avatar também desliza em diagonal (a 30° e 60°) quando a parede é girada.
 
 **Testado** em 2026-11-29, com a conta de teste inquilina da T2 do lote 56385:
@@ -648,6 +651,12 @@ O modelo é só a casca de fora: não tem lajes, paredes de dentro nem escada. O
 - no mapa, o clique levou o avatar a todos os cômodos do térreo, subiu os dois lances (y de 1,4 m para 4,5 m e 7,2 m), passou pela cozinha (geladeira e fogão), pela sala de TV, pela suíte, pelo escritório e pelo banheiro, e desceu;
 - o E em "Escovar os dentes" chegou ao game-core (que respondeu "O avatar já está dormindo.", a regra do servidor para o avatar de teste);
 - "Sair da casa" pôs o avatar na porta, do lado de fora, com a casca de volta e o "Entrar" de novo.
+- Portas, janelas e assentos, testados no mesmo dia:
+  - a porta fechada segurou o avatar, e o clique na sala abriu a porta do caminho;
+  - o E sentou no sofá, e o W levantou;
+  - o E abriu a janela e o portão;
+  - a porta da suíte abriu sozinha no caminho;
+  - o E na cama deitou o avatar e chamou o descanso: "Dormindo 8 h…", e depois "O avatar já está dormindo.".
 
 ## Praça da Prefeitura
 

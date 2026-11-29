@@ -199,7 +199,7 @@ const CSS = `
   .cv-msg { max-width: 82%; padding: 6px 8px 4px; border-radius: 9px; font-size: 14px; line-height: 1.3; color: #111; box-shadow: 0 1px .5px rgba(0,0,0,.13); word-wrap: break-word; }
   .cv-msg.deles { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
   .cv-msg.meu { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
-  .cv-msg.aviso { align-self: center; background: #fff8c5; color: #54480c; font-size: 12px; text-align: center; max-width: 90%; }
+  .cv-msg.cv-evento { align-self: center; background: #fff8c5; color: #54480c; font-size: 12px; text-align: center; max-width: 90%; }
   .cv-msg.sistema { align-self: center; background: #e1f2fb; color: #2a5f7a; font-size: 11.5px; box-shadow: none; }
   .cv-msg b { display: block; font-size: 12.5px; color: #0f766e; margin-bottom: 1px; }
   .cv-msg small { display: block; text-align: right; font-size: 10.5px; color: #667781; margin-top: 1px; }
@@ -373,7 +373,7 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
 
   const bubble = (m) => {
     if (m.kind === 'sistema') return `<div class="cv-msg sistema" data-msg="${m.id}">${esc(m.text)}</div>`;
-    if (m.kind === 'evento') return `<div class="cv-msg aviso" data-msg="${m.id}">📣 ${m.name ? `<b>${esc(m.name)}</b>` : ''}${esc(m.text)}<small>${hhmm(m.at)}</small></div>`;
+    if (m.kind === 'evento') return `<div class="cv-msg cv-evento" data-msg="${m.id}">📣 ${m.name ? `<b>${esc(m.name)}</b>` : ''}${esc(m.text)}<small>${hhmm(m.at)}</small></div>`;
     return `<div class="cv-msg ${m.mine ? 'meu' : 'deles'}" data-msg="${m.id}">${m.mine ? '' : `<b>${esc(m.name)}</b>`}${esc(m.text)}<small>${hhmm(m.at)}</small></div>`;
   };
 
@@ -385,7 +385,7 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
     const sub = isB ? (on ? `${chat.online?.() ?? 1} no bairro agora` : 'sem conexão') : 'só a Prefeitura escreve aqui';
     return `<div class="cv-cab"><button type="button" data-voltar-lista aria-label="Conversas">‹</button><span class="cv-foto" style="width:36px;height:36px;font-size:18px">${isB ? '🏘️' : '🏛️'}</span>
         <span class="cv-quem"><b>${isB ? (district != null ? `Bairro ${district + 1}` : 'Bairro') : 'Prefeitura (avisos)'}</b><small>${sub}</small></span></div>
-      <div class="cv-fundo" data-cv-fundo>${list.length ? list.map(bubble).join('') : '<div class="cv-msg sistema">As mensagens do bairro aparecem aqui.</div>'}</div>
+      <div class="cv-fundo" data-cv-fundo>${list.length ? list.map(bubble).join('') : `<div class="cv-msg sistema">${isB ? 'As mensagens do bairro aparecem aqui.' : 'Os avisos da Prefeitura (eventos da cidade) aparecem aqui.'}</div>`}</div>
       ${isB ? `<form class="cv-envio" data-cv-form><input name="texto" maxlength="200" autocomplete="off" placeholder="Mensagem" aria-label="Mensagem para o bairro" />
         <button type="submit" aria-label="Enviar" ${on ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M3 20.5 21 12 3 3.5l.02 6.6L15 12l-11.98 1.9z"/></svg></button></form>` : ''}`;
   }

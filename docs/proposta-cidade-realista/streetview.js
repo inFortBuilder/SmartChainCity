@@ -241,8 +241,28 @@ export function createStreetView({
   /** Vai até (x, z) pelo caminho em volta dos obstáculos; sem caminho, em linha reta. Devolve os pontos. */
   /** No ônibus: devolve {x, z, heading} do ônibus a cada quadro (viagem.js), ou null a pé. */
   let ride = null;
+  /**
+   * Sentado ou deitado (a casa, imoveis.js): { kind: 'sit' | 'lie', back: {x, z}, onEnd }. O avatar fica parado no
+   * lugar; andar (teclado ou clique), pular ou `standUp()` levanta e o põe de volta em `back`.
+   */
+  let pose = null;
+  const endPose = () => {
+    if (!pose) return;
+    const p = pose;
+    pose = null;
+    if (inst) {
+      inst.body.rotation.x = 0;
+      inst.body.position.y = 0;
+      inst.mixer.timeScale = 1;
+      if (p.kind === 'sit') inst.playOnce('sitExit', () => !pose && inst.play('idle'));
+      else inst.play('idle');
+    }
+    avatar.obj.position.set(p.back.x, floorAt(p.back.x, p.back.z), p.back.z);
+    p.onEnd?.();
+  };
   let rideDist = null;
   const walkTo = (x, z) => {
+    endPose();
     const o = avatar.obj.position;
     const from = { x: o.x, z: o.z };
     const custom = findPathOverride(from, { x, z });
@@ -567,6 +587,11 @@ export function createStreetView({
   addEventListener('keydown', (e) => {
     if (!active || e.target.closest?.('input, textarea, select')) return;
     if (e.key === 'Escape') return exit();
+    if (e.key === ' ' && pose) {
+      endPose();
+      e.preventDefault();
+      return;
+    }
     if (e.key === ' ' && !jump.air) {
       jump.vy = JUMP.speed;
       jump.air = true;
@@ -647,7 +672,10 @@ export function createStreetView({
     const run = keys.has('shift');
     let fwd = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
     const side = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    // Sentado ou deitado: qualquer tecla de andar levanta; parado, fica no lugar.
+    if (pose && (fwd || side)) endPose();
     let dirX = 0, dirZ = 0;
+    if (pose) fwd = 0;
     if (fwd || side) {
       avatar.target = null;
       avatar.path = [];
@@ -696,7 +724,9 @@ export function createStreetView({
     if (!walk || Math.hypot(o.x - walk.cx, o.z - walk.cz) > SIDEWALK.rebuildAt) rebuildWalk(o.x, o.z);
     // Chão: rua ou meio-fio; no ar, a gravidade.
     const floor = floorAt(o.x, o.z);
-    if (jump.air) {
+    if (pose) {
+      // fica na altura do assento ou do colchão
+    } else if (jump.air) {
       jump.vy -= JUMP.gravity * dt;
       o.y += jump.vy * dt;
       if (o.y <= floor && jump.vy < 0) {
@@ -711,7 +741,7 @@ export function createStreetView({
       o.y += (floor - o.y) * Math.min(1, dt * 18);
     }
     if (len === 0) turn.on = false;
-    if (!jump.air && !(jump.landing && !moving)) {
+    if (!pose && !jump.air && !(jump.landing && !moving)) {
       jump.landing = false;
       // Na virada, os pés acompanham: o clipe de andar, mais devagar.
       play(turn.on ? 'walk' : moving ? (run ? 'run' : 'walk') : 'idle');
@@ -722,7 +752,8 @@ export function createStreetView({
 
     // Câmera em terceira pessoa, atrás e acima do avatar.
     const head = tmp.copy(avatar.obj.position);
-    head.y += CAM.height;
+    // Sentado ou deitado, a cabeça fica mais baixa: a câmera olha para ela, não para o forro.
+    head.y += pose?.kind === 'lie' ? 0.45 : pose?.kind === 'sit' ? 1.1 : CAM.height;
     const back = view.dist * Math.cos(view.pitch);
     camera.position.set(head.x - Math.sin(view.yaw) * back, head.y + view.dist * Math.sin(view.pitch), head.z - Math.cos(view.yaw) * back);
     // A câmera não atravessa a parede: para um pouco antes do primeiro prédio entre a cabeça e ela.
@@ -813,6 +844,32 @@ export function createStreetView({
       avatar.obj.position.set(x, floorAt(x, z), z);
     },
     riding: () => !!ride,
+    /**
+     * Senta (`sit`) ou deita (`lie`) em (x, y, z), virado para `yaw`; `back` é onde levanta. Deitado, o corpo
+     * gira 90° (a cabeça vai para onde `yaw` aponta para trás) e respira devagar: a UAL não tem clipe de deitar.
+     */
+    setPose: (kind, { x, y, z, yaw, back }, onEnd) => {
+      endPose();
+      avatar.target = null;
+      avatar.path = [];
+      jump.air = false;
+      avatar.obj.position.set(x, y, z);
+      avatar.heading = yaw;
+      avatar.obj.rotation.y = yaw;
+      pose = { kind, back, onEnd };
+      // A câmera de frente para quem senta (atrás fica o encosto) e do lado de quem deita.
+      view.yaw = kind === 'sit' ? yaw + Math.PI : yaw + Math.PI / 2;
+      view.pitch = kind === 'sit' ? 0.3 : 0.75;
+      if (!inst) return;
+      if (kind === 'sit') inst.playOnce('sitEnter', () => pose?.kind === 'sit' && inst.play('sit'));
+      else {
+        inst.body.rotation.x = -Math.PI / 2;
+        inst.play('idle');
+        inst.mixer.timeScale = 0.45;
+      }
+    },
+    standUp: () => endPose(),
+    pose: () => pose?.kind ?? null,
     /** Põe o avatar em (x, z), no chão do ponto, parado e virado para `yaw` (entrar e sair de uma casa). */
     placeAt: (x, z, yaw) => {
       avatar.obj.position.set(x, floorAt(x, z), z);
