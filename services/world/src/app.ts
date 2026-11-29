@@ -932,7 +932,8 @@ export async function buildApp(
     const lots = await payMyTaxes(taxStore, taxPayments, me, now(), request.id);
     // E as contas das unidades (IPTU e condomínio), no mesmo botão.
     const fees = buildings?.units?.fees;
-    const units = fees?.payments ? await payMyUnitFees(fees.store, fees.payments, me, now(), request.id) : { paid: 0, unpaid: 0 };
+    if (!fees?.payments) return lots;
+    const units = await payMyUnitFees(fees.store, fees.payments, me, now(), request.id);
     return { paid: lots.paid + units.paid, unpaid: lots.unpaid + units.unpaid, units };
   });
 
