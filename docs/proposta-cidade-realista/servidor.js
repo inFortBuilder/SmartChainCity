@@ -769,6 +769,19 @@ export function createServidor(map) {
     const next = events.next.map((x) => `${esc(x.group_label)} (${esc(x.name)})`).join(' → ');
     let html = `<h3>🎉 ${esc(e.name)} <span class="muted pequeno">· semana de ${esc(e.group_label)}</span></h3>
       <p class="muted pequeno">${mine ? `<strong>Sua profissão está no evento:</strong> turno ×${e.factor.toLocaleString('pt-BR')} até ${new Date(e.ends_at).toLocaleDateString('pt-BR')}.` : `As profissões de ${esc(e.group_label)} ganham ×${e.factor.toLocaleString('pt-BR')} no turno até ${new Date(e.ends_at).toLocaleDateString('pt-BR')}.`} Próximas: ${next}.</p>`;
+    // Evento de data marcada (Natal, Carnaval): multiplica o da semana, até ×1,5 no turno.
+    const d = events.dated;
+    if (d?.current) {
+      const c = d.current;
+      const meu = c.all_jobs || c.jobs.includes(a.job.code);
+      const total = e.jobs.includes(a.job.code) ? Math.min(1.5, e.factor * c.factor) : c.factor;
+      html += `<p class="pequeno" data-evento-data="${esc(c.code)}">🎊 <strong>${esc(c.label)}</strong> até ${new Date(new Date(c.ends_at).getTime() - 1).toLocaleDateString('pt-BR')}: ${
+        meu ? `sua profissão ganha ×${c.factor.toLocaleString('pt-BR')}${e.jobs.includes(a.job.code) ? ` (com a semana, ×${total.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} no turno)` : ''}.` : `×${c.factor.toLocaleString('pt-BR')} para ${c.groups.length ? `as profissões de ${c.groups.map(esc).join(' e ')}` : 'outras profissões'}.`
+      }${c.description ? ` <span class="muted">${esc(c.description)}</span>` : ''}</p>`;
+    } else if (d?.next?.length) {
+      const n = d.next[0];
+      html += `<p class="muted pequeno" data-evento-data="${esc(n.code)}">🎊 Próximo evento da cidade: <strong>${esc(n.label)}</strong>, de ${new Date(n.starts_at).toLocaleDateString('pt-BR')} a ${new Date(new Date(n.ends_at).getTime() - 1).toLocaleDateString('pt-BR')} (×${n.factor.toLocaleString('pt-BR')} ${n.all_jobs ? 'para todas as profissões' : 'para algumas profissões'}).</p>`;
+    }
     if (pass?.season) {
       const lvl = pass.level;
       const off = busy ? 'disabled' : '';

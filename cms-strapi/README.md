@@ -93,6 +93,7 @@ O **cabeçalho** de cada profissão (ganho e duração) é o valor oficial. Em 2
 | [`seed/imoveis.json`](seed/imoveis.json) | GDD §3.4, doc 03 §6 | À mão |
 | [`seed/eventos.json`](seed/eventos.json) | GDD §8 (grupos e nomes dos eventos), doc 04 §4 | À mão. Tipo `event-group`: ordem do rodízio semanal, fator, profissões e nomes |
 | [`seed/temporadas.json`](seed/temporadas.json) | GDD §8 (GamePass), doc 04 §8 | À mão. Tipo `season`: datas, preço por nível, corte de dano e os itens sazonais (componente `game.season-item`, com `effect` `cosmetic`, `earn` ou `damage` e o `value`) |
+| [`seed/datas.json`](seed/datas.json) | GDD §8 (eventos da cidade), ROADMAP E3.10 | À mão. Tipo `dated-event`: eventos de data marcada (Natal, Carnaval), com as datas, o fator e as profissões (`jobs`) ou os grupos (`groups`); as duas listas vazias valem para todas |
 
 O teste [`scripts/seed.test.mjs`](scripts/seed.test.mjs) confere os arquivos antes da carga: códigos únicos, efeitos na escala dos atributos (−10 a 10), profissões dentro da faixa da raridade, multiplicadores que não caem quando o nível sobe e upgrade de imóvel a partir de um tipo que existe. Para eventos e temporadas, confere também que cada profissão está em exatamente um grupo, que as temporadas não se sobrepõem e que os itens ficam dentro dos níveis e dos tetos (+15% de ganho, 60% de corte de dano).
 

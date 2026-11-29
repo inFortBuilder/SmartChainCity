@@ -24,6 +24,7 @@ export const TEXT_FIELDS: Record<string, string[]> = {
   'api::property-type.property-type': ['label', 'description'],
   'api::event-group.event-group': ['label'],
   'api::season.season': ['label', 'items.label'],
+  'api::dated-event.dated-event': ['label', 'description'],
 };
 
 export const CATALOG_TYPES = Object.keys(TEXT_FIELDS);

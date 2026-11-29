@@ -22,6 +22,10 @@ import { profession } from './catalog.js';
  *   por semana, e o nome do evento gira na lista do grupo. O fator vale para o turno que começa na semana.
  * - Itens sazonais (os do GamePass) valem só na temporada: `earn` soma ao ganho do turno, `damage` corta
  *   mais a chance de dano, `cosmetic` só aparece. Tetos: +15% de ganho e 60% de corte de dano.
+ * - Eventos de data marcada (Natal, Carnaval): datas fixas da cidade, no Strapi (tipo `dated-event`) com o
+ *   seed em `cms-strapi/seed/datas.json`. O fator vale para as profissões do evento (as de `jobs` mais as dos
+ *   `groups`; as duas vazias = todas) no turno que começa dentro das datas, e multiplica o da semana. Os dois
+ *   juntos ficam em até ×1,5 (`MAX_EVENT_FACTOR`, premissa). Um evento de data por vez.
  */
 const WEEK = 7 * 86_400_000;
 /** Segunda-feira, 00:00 UTC, de uma semana de referência: as semanas contam a partir dela. */
@@ -31,6 +35,8 @@ export const MAX_EARN_BONUS = 0.15;
 export const MAX_DAMAGE_CUT = 0.6;
 /** Maior nível que uma temporada pode ter (o banco confere o mesmo teto em `game_pass`). */
 export const PASS_LEVEL_CAP = 10;
+/** Teto do evento da semana × o de data marcada, no turno (premissa). */
+export const MAX_EVENT_FACTOR = 1.5;
 
 export interface EventGroup {
   code: string;
@@ -61,6 +67,19 @@ export interface Season {
   levelPriceScity: number;
   damageCutPerLevel: number;
   items: SeasonItem[];
+}
+
+export interface DatedEvent {
+  code: string;
+  label: string;
+  description: string | null;
+  startsAt: Date;
+  endsAt: Date;
+  factor: number;
+  /** Profissões do evento; com `groups`, a soma das duas. As duas vazias: todas as profissões. */
+  jobs: string[];
+  /** Grupos de evento (eventos.json) cujas profissões entram. */
+  groups: string[];
 }
 
 // ---------------------------------------------------------------- conferência
@@ -123,6 +142,24 @@ export function validateSeasons(list: Season[]): Season[] {
   return sorted;
 }
 
+/** Confere os eventos de data: códigos únicos, datas válidas e sem sobreposição, fator de 1 a 2, profissões e grupos que existem. */
+export function validateDatedEvents(list: DatedEvent[], groupCodes: readonly string[]): DatedEvent[] {
+  const sorted = [...list].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const codes = new Set<string>();
+  for (const [i, e] of sorted.entries()) {
+    if (codes.has(e.code)) throw bad(`evento de data repetido ${e.code}`);
+    codes.add(e.code);
+    if (!e.label?.trim()) throw bad(`${e.code}: sem nome`);
+    if (Number.isNaN(e.startsAt.getTime()) || Number.isNaN(e.endsAt.getTime()) || e.endsAt <= e.startsAt) throw bad(`${e.code}: datas inválidas`);
+    const prev = sorted[i - 1];
+    if (prev && e.startsAt < prev.endsAt) throw bad(`${e.code} começa antes de ${prev.code} acabar`);
+    if (!(e.factor >= 1 && e.factor <= 2)) throw bad(`${e.code}: fator ${e.factor} fora de 1 a 2`);
+    for (const j of e.jobs) if (!profession(j)) throw bad(`${e.code}: profissão desconhecida ${j}`);
+    for (const g of e.groups) if (!groupCodes.includes(g)) throw bad(`${e.code}: grupo desconhecido ${g}`);
+  }
+  return sorted;
+}
+
 // ---------------------------------------------------------------- seed e troca
 
 const seedFile = (name: string) => new URL(`../../../../cms-strapi/seed/${name}`, import.meta.url);
@@ -140,6 +177,27 @@ export const parseSeasons = (raw: RawSeason[]): Season[] =>
     items: (s.items ?? []).map((i) => ({ level: Number(i.level), code: i.code, label: i.label, effect: i.effect, value: Number(i.value) })),
   }));
 
+type RawDatedEvent = Omit<DatedEvent, 'startsAt' | 'endsAt' | 'description' | 'factor' | 'jobs' | 'groups'> & {
+  startsAt: string;
+  endsAt: string;
+  description?: string | null;
+  factor: number | string;
+  jobs?: unknown;
+  groups?: unknown;
+};
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+export const parseDatedEvents = (raw: RawDatedEvent[]): DatedEvent[] =>
+  raw.map((e) => ({
+    code: e.code,
+    label: e.label,
+    description: e.description ?? null,
+    startsAt: new Date(e.startsAt),
+    endsAt: new Date(e.endsAt),
+    factor: Number(e.factor),
+    jobs: strings(e.jobs),
+    groups: strings(e.groups),
+  }));
+
 export const SEED_EVENT_GROUPS = validateEventGroups(
   (JSON.parse(readFileSync(process.env.EVENTS_FILE ?? seedFile('eventos.json'), 'utf8')) as { grupos: EventGroup[] }).grupos,
 );
@@ -149,7 +207,16 @@ export const SEED_SEASONS = validateSeasons(
   ),
 );
 
+export const SEED_DATED_EVENTS = validateDatedEvents(
+  parseDatedEvents(
+    (JSON.parse(readFileSync(process.env.DATED_EVENTS_FILE ?? seedFile('datas.json'), 'utf8')) as { datas: RawDatedEvent[] }).datas,
+  ),
+  SEED_EVENT_GROUPS.map((g) => g.code),
+);
+
 let groups = SEED_EVENT_GROUPS;
+let dated = SEED_DATED_EVENTS;
+let datedFrom: 'seed' | 'cms' = 'seed';
 let seasons = SEED_SEASONS;
 let groupsFrom: 'seed' | 'cms' = 'seed';
 let seasonsFrom: 'seed' | 'cms' = 'seed';
@@ -170,9 +237,16 @@ export function replaceSeasons(list: Season[], from: 'seed' | 'cms', now: Date =
   seasonsFrom = from;
 }
 
+/** Troca os eventos de data (lista vazia vale: a cidade pode não ter nenhum marcado). */
+export function replaceDatedEvents(list: DatedEvent[], from: 'seed' | 'cms') {
+  dated = validateDatedEvents(list, groups.map((g) => g.code));
+  datedFrom = from;
+}
+
+export const datedEvents = () => dated;
 export const eventGroups = () => groups;
 export const seasonList = () => seasons;
-export const eventsOrigin = () => ({ groups: groupsFrom, seasons: seasonsFrom });
+export const eventsOrigin = () => ({ groups: groupsFrom, seasons: seasonsFrom, dated: datedFrom });
 
 // ---------------------------------------------------------------- evento da semana
 
@@ -210,10 +284,44 @@ export function eventOfWeek(week: number): WeeklyEvent {
 
 export const eventAt = (now: Date) => eventOfWeek(weekOf(now));
 
-/** Fator do evento para a profissão agora (1 fora do evento). */
+/** O evento de data em curso, ou null. */
+export const datedEventAt = (now: Date) => dated.find((e) => e.startsAt <= now && now < e.endsAt) ?? null;
+
+/** As profissões do evento de data: as de `jobs` mais as dos grupos; vazio quer dizer todas. */
+export function datedEventJobs(e: DatedEvent): string[] | 'all' {
+  if (!e.jobs.length && !e.groups.length) return 'all';
+  const fromGroups = groups.filter((g) => e.groups.includes(g.code)).flatMap((g) => g.jobs);
+  return [...new Set([...e.jobs, ...fromGroups])];
+}
+
+/** Fator do evento de data para a profissão agora (1 fora dele). */
+export const datedFactor = (jobCode: string, now: Date) => {
+  const e = datedEventAt(now);
+  if (!e) return 1;
+  const jobs = datedEventJobs(e);
+  return jobs === 'all' || jobs.includes(jobCode) ? e.factor : 1;
+};
+
+/** Fator dos eventos para a profissão agora: o da semana × o de data marcada, até `MAX_EVENT_FACTOR` (1 fora). */
 export const eventFactor = (jobCode: string, now: Date) => {
   const e = eventAt(now);
-  return e.jobs.includes(jobCode) ? e.factor : 1;
+  const weekly = e.jobs.includes(jobCode) ? e.factor : 1;
+  return Math.round(Math.min(MAX_EVENT_FACTOR, weekly * datedFactor(jobCode, now)) * 10_000) / 10_000;
+};
+
+export const datedEventDto = (e: DatedEvent) => {
+  const jobs = datedEventJobs(e);
+  return {
+    code: e.code,
+    label: e.label,
+    description: e.description,
+    factor: e.factor,
+    all_jobs: jobs === 'all',
+    jobs: jobs === 'all' ? [] : jobs,
+    groups: e.groups,
+    starts_at: e.startsAt.toISOString(),
+    ends_at: e.endsAt.toISOString(),
+  };
 };
 
 export const eventDto = (e: WeeklyEvent) => ({

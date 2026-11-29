@@ -1,0 +1,23 @@
+{
+  "kind": "collectionType",
+  "collectionName": "dated_events",
+  "info": {
+    "singularName": "dated-event",
+    "pluralName": "dated-events",
+    "displayName": "Evento de data marcada",
+    "description": "Eventos da cidade em datas fixas (Natal, Carnaval; E3.10): o fator multiplica o ganho do turno das profissões do evento (vazio = todas), junto com o evento da semana, até ×1,5. O game-core lê os publicados."
+  },
+  "options": { "draftAndPublish": true },
+  "pluginOptions": {},
+  "attributes": {
+    "code": { "type": "uid", "required": true },
+    "label": { "type": "string", "required": true },
+    "description": { "type": "text" },
+    "startsAt": { "type": "datetime", "required": true },
+    "endsAt": { "type": "datetime", "required": true },
+    "factor": { "type": "decimal", "required": true, "default": 1.1, "min": 1, "max": 2 },
+    "jobs": { "type": "json" },
+    "groups": { "type": "json" },
+    "conferir": { "type": "json" }
+  }
+}

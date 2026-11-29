@@ -13,8 +13,16 @@ import {
   type EventGroup,
   type GamePassPayer,
   type GamePassStore,
+  SEED_DATED_EVENTS,
   SEED_EVENT_GROUPS,
   SEED_SEASONS,
+  MAX_EVENT_FACTOR,
+  type DatedEvent,
+  datedEventAt,
+  datedEventJobs,
+  datedFactor,
+  replaceDatedEvents,
+  validateDatedEvents,
   PASS_LEVEL_CAP,
   type Season,
   checkPassUpgrade,
@@ -32,7 +40,7 @@ import {
   validateSeasons,
   weekOf,
 } from '../src/domain/events.js';
-import { fetchCmsEventGroups, fetchCmsSeasons } from '../src/infra/cms-catalog.js';
+import { fetchCmsDatedEvents, fetchCmsEventGroups, fetchCmsSeasons } from '../src/infra/cms-catalog.js';
 import { DAMAGE_CHANCE, draw, settle, startShift } from '../src/domain/shift.js';
 import { PostgresGamePassStore } from '../src/infra/db/postgres-gamepass-store.js';
 import { MemoryAvatarStore } from '../src/infra/memory-store.js';
@@ -98,6 +106,86 @@ describe('eventos semanais', () => {
     // Turno de antes dos eventos (sem o campo no retrato): fator 1.
     const old = startShift(baker, { id, hours: 6, hoursToday: 0, running: false, seed }, t0).shift;
     expect(settle({ ...old, snapshot: { ...old.snapshot, event: undefined } }).factors.event).toBe(1);
+  });
+});
+
+describe('eventos de data marcada', () => {
+  const natal = new Date('2026-12-22T15:00:00Z');
+  const carnaval = new Date('2027-02-08T15:00:00Z');
+  const group = (code: string) => SEED_EVENT_GROUPS.find((g) => g.code === code)!;
+
+  it('o seed traz o Natal de 2026 (todas as profissões) e o Carnaval de 2027 (comida e lazer)', () => {
+    expect(SEED_DATED_EVENTS.map((e) => e.code)).toEqual(['natal-2026', 'carnaval-2027']);
+    expect(datedEventAt(natal)?.code).toBe('natal-2026');
+    expect(datedEventAt(new Date('2026-12-27T03:00:00Z'))).toBeNull(); // o fim fica fora
+    expect(datedEventAt(new Date('2026-12-20T02:59:59Z'))).toBeNull(); // 23:59 de 19/12 em Brasília
+    expect(datedEventJobs(datedEventAt(natal)!)).toBe('all');
+    const jobs = datedEventJobs(datedEventAt(carnaval)!) as string[];
+    expect(new Set(jobs)).toEqual(new Set([...group('comida').jobs, ...group('lazer').jobs]));
+  });
+
+  it('o fator vale para as profissões do evento e multiplica o da semana, até ×1,5', () => {
+    expect(datedFactor('pedreiro', natal)).toBe(1.1);
+    expect(datedFactor('pedreiro', carnaval)).toBe(1);
+    expect(datedFactor('padeiro', carnaval)).toBe(1.15);
+    // Fora de evento de data, o de sempre (o da semana).
+    expect(datedFactor('padeiro', t0)).toBe(1);
+    expect(eventFactor('padeiro', t0)).toBe(1.2);
+    // No Natal, a profissão do grupo da semana ganha os dois: 1,2 × 1,1 = 1,32; a de fora, só o Natal.
+    const w = eventAt(natal);
+    const inWeek = w.jobs[0]!;
+    const outWeek = professions().find((p) => !w.jobs.includes(p.code))!.code;
+    expect(eventFactor(inWeek, natal)).toBe(Math.round(w.factor * 1.1 * 10_000) / 10_000);
+    expect(eventFactor(outWeek, natal)).toBe(1.1);
+    // O teto: um evento de data de ×1,5 com a semana de ×1,2 fica em ×1,5.
+    const big: DatedEvent = { ...SEED_DATED_EVENTS[0]!, factor: 1.5 };
+    try {
+      replaceDatedEvents([big], 'cms');
+      expect(eventFactor(inWeek, natal)).toBe(MAX_EVENT_FACTOR);
+    } finally {
+      replaceDatedEvents(SEED_DATED_EVENTS, 'seed');
+    }
+  });
+
+  it('dado quebrado não entra: sobreposição, datas, fator, profissão e grupo desconhecidos; a lista vazia vale', () => {
+    const groups = SEED_EVENT_GROUPS.map((g) => g.code);
+    const base = SEED_DATED_EVENTS[0]!;
+    const msg = (list: DatedEvent[]) => {
+      try {
+        validateDatedEvents(list, groups);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    expect(msg([base, { ...base, code: 'outro', startsAt: new Date('2026-12-25T00:00:00Z') }])).toMatch(/começa antes/);
+    expect(msg([{ ...base, endsAt: base.startsAt }])).toMatch(/datas/);
+    expect(msg([{ ...base, factor: 2.5 }])).toMatch(/fator/);
+    expect(msg([{ ...base, jobs: ['astronauta-lunar'] }])).toMatch(/profissão/);
+    expect(msg([{ ...base, groups: ['praia'] }])).toMatch(/grupo/);
+    expect(msg([base, { ...base }])).toMatch(/repetido/);
+    expect(msg([])).toBeNull();
+  });
+
+  it('lê o que o Strapi publica', async () => {
+    const respond = (data: unknown) => (async () => new Response(JSON.stringify({ data }), { status: 200 })) as unknown as typeof fetch;
+    const list = await fetchCmsDatedEvents(
+      'http://cms.test/',
+      respond(SEED_DATED_EVENTS.map((e) => ({ ...e, startsAt: e.startsAt.toISOString(), endsAt: e.endsAt.toISOString(), factor: '1.2', jobs: null }))),
+    );
+    expect(list[0]).toMatchObject({ code: 'natal-2026', factor: 1.2, jobs: [] });
+    await expect(fetchCmsDatedEvents('http://cms.test', (async () => new Response('', { status: 500 })) as unknown as typeof fetch)).rejects.toThrow(/500/);
+  });
+
+  it('o calendário público traz o evento de data e o fator da profissão', async () => {
+    const app = await buildApp(config, new MemoryAvatarStore(), () => natal);
+    const r = (await app.inject({ method: 'GET', url: '/v1/events?job=pedreiro' })).json();
+    expect(r.dated.current).toMatchObject({ code: 'natal-2026', label: 'Natal na cidade', factor: 1.1, all_jobs: true });
+    expect(r.dated.next.map((e: { code: string }) => e.code)).toEqual(['carnaval-2027']);
+    expect(r.job).toMatchObject({ code: 'pedreiro', dated: 1.1 });
+    const before = (await (await buildApp(config, new MemoryAvatarStore(), () => t0)).inject({ method: 'GET', url: '/v1/events' })).json();
+    expect(before.dated).toMatchObject({ current: null, origin: 'seed' });
+    expect(before.dated.next.map((e: { code: string }) => e.code)).toEqual(['natal-2026', 'carnaval-2027']);
   });
 });
 
@@ -274,6 +362,7 @@ describe('eventos e temporadas vindos do Strapi', () => {
   const restore = () => {
     replaceEventGroups(SEED_EVENT_GROUPS, 'seed');
     replaceSeasons(SEED_SEASONS, 'seed', t0);
+    replaceDatedEvents(SEED_DATED_EVENTS, 'seed');
   };
 
   it('dado quebrado não entra', () => {
@@ -326,7 +415,7 @@ describe('eventos e temporadas vindos do Strapi', () => {
       replaceSeasons(seasons, 'cms', t0);
       expect(eventFactor('padeiro', t0)).toBe(1.5);
       expect(perks(seasonAt(t0), 1).damageCut).toBe(0.08);
-      expect(eventsOrigin()).toEqual({ groups: 'cms', seasons: 'cms' });
+      expect(eventsOrigin()).toEqual({ groups: 'cms', seasons: 'cms', dated: 'seed' });
     } finally {
       restore();
     }

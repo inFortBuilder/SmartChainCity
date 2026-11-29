@@ -79,6 +79,20 @@ test('grupos de evento: ordem e códigos únicos, e cada profissão em exatament
   }
 });
 
+test('eventos de data: sem sobreposição, fator de 1 a 2 e grupos e profissões que existem', () => {
+  const list = read('datas.json').datas.toSorted((a, b) => a.startsAt.localeCompare(b.startsAt));
+  unique(list, (e) => e.code, 'evento de data');
+  const groups = new Set(read('eventos.json').grupos.map((g) => g.code));
+  const jobs = new Set(read('profissoes.json').profissoes.map((p) => p.code));
+  list.forEach((e, i) => {
+    assert.ok(new Date(e.endsAt) > new Date(e.startsAt), `${e.code}: datas`);
+    if (i > 0) assert.ok(new Date(e.startsAt) >= new Date(list[i - 1].endsAt), `${e.code} sobrepõe o anterior`);
+    assert.ok(e.factor >= 1 && e.factor <= 2, `${e.code}: fator`);
+    for (const g of e.groups ?? []) assert.ok(groups.has(g), `${e.code}: grupo ${g}`);
+    for (const j of e.jobs ?? []) assert.ok(jobs.has(j), `${e.code}: profissão ${j}`);
+  });
+});
+
 test('temporadas: sem sobreposição, itens dentro dos níveis e efeitos dentro dos tetos', () => {
   const seasons = read('temporadas.json').temporadas.toSorted((a, b) => a.startsAt.localeCompare(b.startsAt));
   unique(seasons, (s) => s.code, 'temporada');
