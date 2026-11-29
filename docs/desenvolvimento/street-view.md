@@ -548,15 +548,17 @@ Os painéis do mapa ficam escondidos no street view. `celular.js` traz o essenci
 |---|---|
 | Carteira | THALER e SCITY (o SCITY com 18 casas, mostrado com 2). Depósitos, saques e câmbio continuam no painel do mapa |
 | Status | Os atributos do avatar (0 a 10, em barras vermelhas até 3, amarelas até 6), a profissão, a moradia (regular ou não) e o que ele pode fazer agora (trabalhar, dormindo, internado, no mercado) |
-| GPS | Os destinos do minimapa (loja, farmácia, mercado, trabalho e a praça). Escolher liga o GPS e fecha o celular |
 | Carro | Chama o próprio carro, se a conta tem um em dia |
-| Chat | Fecha o celular e põe o cursor na caixa de mensagem do bairro |
-| Mapa | Volta para o mapa |
+| Cidade | Volta para o mapa visto de cima |
+| **Conversas** (dock) | App de mensagens no estilo dos mensageiros de celular. A lista traz o grupo do bairro e os avisos da Prefeitura, com a última mensagem, a hora e as não lidas (também no ícone e no botão da barra). Na conversa: cabeçalho verde com quantos estão no bairro, fundo bege, balões (os seus à direita, em verde, com ✓✓; os dos outros à esquerda, em branco, com o nome), a hora em cada um e o campo com o botão redondo de enviar. As mensagens são as do chat do bairro (realtime). A mensagem nova só acrescenta o balão, e o campo não perde o foco |
+| **Mapas** (dock) | O GPS no estilo dos apps de mapa. Sem destino, "Para onde?" com a busca e os lugares do jogo, com a distância em linha reta. Com destino, mostra o mapa claro que gira com quem anda (ou com o carro), a rota em azul até o alfinete e a seta. Também mostra a próxima manobra numa faixa verde ("100 m · vire à direita", quando a rota vira mais de 30°, ou "chegada") e, embaixo, o tempo, a distância, a hora de chegada e "Encerrar". Dirigindo, o velocímetro aparece. Sem caminho pelas ruas, avisa "Sem rota daqui". A rota é a do minimapa (`nav()`), e o mapa redesenha 10 vezes por segundo, só com o app aberto |
+
+**Ao dirigir**: quando o próprio carro passa de 2 m/s, o celular abre sozinho no Mapas, uma vez por viagem (fechado durante a viagem, fica fechado). A chegada é estimada pela velocidade do carro (no mínimo 8 m/s) e, a pé, a 1,5 m/s. As teclas digitadas no celular não movem o avatar nem o carro.
 
 **Visual**: smartphone grande e moderno, em 19,5:9 (300 × 650 px), com moldura de metal e cantos arredondados.
 
 - **Topo**: a ilha preta e a barra de status (hora, sinal, Wi-Fi e bateria).
-- **Início**: papel de parede em gradiente e um widget com a data, a hora e o tempo (clima.js). Os ícones são quadrados de cantos arredondados, com gradiente e símbolo branco em SVG feitos aqui, sem marca de ninguém. Carteira, Status, GPS e Carro ficam na grade; Chat e Mapa, no dock de vidro fosco.
+- **Início**: papel de parede em gradiente e um widget com a data, a hora e o tempo (clima.js). Os ícones são quadrados de cantos arredondados, com gradiente e símbolo branco em SVG feitos aqui, sem marca de ninguém. Carteira, Status, Carro e Cidade ficam na grade; Conversas e Mapas, no dock de vidro fosco. Os dois apps têm tela clara própria.
 - **Base**: a barra de início.
 - **Apps**: fundo preto, "‹ Início" em azul, título grande e listas agrupadas em cartões, com setas nas linhas que levam a algum lugar.
 

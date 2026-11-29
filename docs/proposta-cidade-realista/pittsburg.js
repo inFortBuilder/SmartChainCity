@@ -940,7 +940,7 @@ try {
     }
     weather = createWeather({ THREE, scene, camera, streetView, sky, sounds: () => sounds });
     // Celular (C): carteira, status, GPS, carro, chat e mapa, sem sair da rua.
-    phone = createPhone({ streetView, servidor, minimap, places: () => phonePlaces(), playerCar, weather: () => weather?.current() });
+    phone = createPhone({ streetView, servidor, minimap, places: () => phonePlaces(), playerCar, weather: () => weather?.current(), chat: multiplayer.chat });
     // Volta de uma visita: ?rua=x,z,rumo põe o avatar de novo na rua, onde estava.
     const rua = PARAMS.get('rua')?.split(',').map(Number);
     if (rua?.length === 3 && rua.every(Number.isFinite)) {

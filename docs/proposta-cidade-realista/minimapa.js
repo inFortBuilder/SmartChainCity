@@ -11,6 +11,9 @@
 // quando o avatar sai 15 m dela. No minimapa, a rota é a linha amarela; embaixo, a distância que falta.
 // Chegando a 12 m do lugar, o GPS avisa e desliga.
 //
+// O app Mapas do celular (celular.js) desenha a mesma rota num mapa claro: `nav()` entrega a rota, o lugar e
+// um quadro das ruas em cores claras (`light`), feito junto com o do minimapa.
+//
 // PREMISSAS: minimapa de 160 m (raio de 80 m) em 180 px; ruas amostradas a 1 m num quadro de 240 m;
 // GPS numa grade de 2 m, até 150 mil nós; chegada a 12 m.
 
@@ -59,6 +62,9 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
   // Quadro das ruas (fora da tela), refeito quando o avatar se afasta.
   const roads = document.createElement('canvas');
   roads.width = roads.height = Math.round(opt.frame / opt.sample);
+  // O mesmo quadro em cores claras, para o app Mapas do celular (rua branca sobre o fundo bege).
+  const light = document.createElement('canvas');
+  light.width = light.height = roads.width;
   let frame = null; // { x0, z0 } do canto do quadro
   let route = null; // { place, points, at, prev }: prev é o último ponto já passado (começo do trecho atual)
   const stats = { frames: 0, routes: 0, reroutes: 0, arrived: 0, failed: 0, ms: 0 };
@@ -86,6 +92,8 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
     const n = roads.width;
     const g = roads.getContext('2d');
     const img = g.createImageData(n, n);
+    const gl = light.getContext('2d');
+    const imgL = gl.createImageData(n, n);
     const x0 = cx - opt.frame / 2, z0 = cz - opt.frame / 2;
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
@@ -96,8 +104,13 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
         img.data[k + 1] = on ? 218 : 64;
         img.data[k + 2] = on ? 224 : 52;
         img.data[k + 3] = 255;
+        imgL.data[k] = on ? 255 : 236;
+        imgL.data[k + 1] = on ? 255 : 233;
+        imgL.data[k + 2] = on ? 255 : 226;
+        imgL.data[k + 3] = 255;
       }
     }
+    gl.putImageData(imgL, 0, 0);
     g.putImageData(img, 0, 0);
     frame = { x0, z0 };
   }
@@ -235,6 +248,22 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
 
   return {
     update,
+    /**
+     * Para o app Mapas do celular: a rota de agora ({place, points}) ou null, o quadro claro das ruas e onde ele
+     * fica no mundo ({x0, z0, size}, em metros).
+     */
+    nav: () => ({
+      route: route && { place: route.place, points: route.points.slice() },
+      light,
+      frame: frame && { x0: frame.x0, z0: frame.z0, size: opt.frame },
+      places: places(),
+    }),
+    /** Desliga o GPS. */
+    stop: () => {
+      route = null;
+      select.value = '';
+      info.textContent = '';
+    },
     /** Liga o GPS para o lugar (o mesmo do seletor). */
     go: (id) => {
       fillPlaces();
