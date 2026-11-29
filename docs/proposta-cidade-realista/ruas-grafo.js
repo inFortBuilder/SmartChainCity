@@ -12,7 +12,11 @@
 //    cruzamentos ligados por um trecho mais curto que a rua mais larga deles viram um só (o afinamento parte o
 //    cruzamento em ângulo agudo em dois T); e os nós que ficam com 2 trechos se juntam.
 //
-// 6. Curvas: cada dobra de um trecho vira um arco (concordância), no lugar do canto vivo que o Douglas-Peucker
+// 6. Retas e cruzamentos: o esqueleto ondula onde a rua entra num cruzamento (o afinamento puxa a linha para o
+//    miolo). Então, em cada cruzamento, o nó vai para onde os eixos das ruas se cruzam (a reta entre os pontos a
+//    15 m de cada braço oposto), os pontos a menos de 0,8 largura do nó saem e o trecho é simplificado de novo
+//    com a tolerância de 30% da largura: a rua reta fica reta, e o rumo de cada braço é medido a 12 m do nó.
+// 7. Curvas: cada dobra de um trecho vira um arco (concordância), no lugar do canto vivo que o Douglas-Peucker
 //    deixa. O raio é o maior possível com o arco usando até 45% de cada lado da dobra e passando a no máximo
 //    35% da largura da rua (ou 0,5 m) do canto: a curva fica longa e suave e não sai do asfalto. A fita do kit,
 //    os carros e a guia da calçada seguem essas curvas (`shape`, abaixo).
@@ -25,7 +29,89 @@
 // largura sai; cruzamentos a menos de 1,2 vez a rua mais larga viram um, ou a menos de 2 vezes se os 4 braços
 // juntos formam duas ruas retas (braços opostos a menos de 25°: o X em ângulo agudo).
 
-export const GRAPH = { cell: 1, size: 240, simplify: 1, spur: 1.5, joinJunctions: 1.2, joinCross: 2, straight: (25 * Math.PI) / 180, smooth: true };
+export const GRAPH = { cell: 1, size: 240, simplify: 1, spur: 1.5, joinJunctions: 1.2, joinCross: 2, straight: (25 * Math.PI) / 180, smooth: true, axisFar: 15, clearNode: 0.8, simplifyWidth: 0.3, armAt: 12 };
+
+/** Ponto a `d` metros do começo da linha ({x, z}). */
+function along(pts, d) {
+  let run = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    if (run + seg >= d) {
+      const k = seg ? (d - run) / seg : 0;
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, z: pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k };
+    }
+    run += seg;
+  }
+  return { ...pts[pts.length - 1] };
+}
+const polyLength = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) : 0), 0);
+
+/**
+ * Endireita os cruzamentos: o nó vai para o cruzamento dos eixos das ruas que passam por ele (cada eixo: a reta
+ * entre os pontos a `axisFar` m de dois braços opostos, a até 25° de 180°), se ficar a menos de meia largura
+ * de onde estava; os pontos dos trechos a menos de `clearNode` × largura do nó saem. Muda `nodes` e `edges`.
+ */
+export function straightenJunctions(nodes, edges, opt = GRAPH) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const nd of nodes) {
+    const mine = edges.filter((e) => e.a === nd.id || e.b === nd.id);
+    if (mine.length < 3) continue;
+    const arms = mine.map((e) => {
+      const pts = e.a === nd.id ? e.points : e.points.slice().reverse();
+      const far = along(pts, Math.min(opt.axisFar, polyLength(pts) * 0.6));
+      return { e, far, h: Math.atan2(far.x - nd.x, far.z - nd.z) };
+    });
+    // Eixos: pares de braços opostos.
+    const used = new Set();
+    const axes = [];
+    for (let i = 0; i < arms.length; i++) {
+      if (used.has(i)) continue;
+      let best = -1, bestOff = opt.straight;
+      for (let j = i + 1; j < arms.length; j++) {
+        if (used.has(j)) continue;
+        const off = Math.abs(Math.atan2(Math.sin(arms[i].h - arms[j].h - Math.PI), Math.cos(arms[i].h - arms[j].h - Math.PI)));
+        if (off < bestOff) { bestOff = off; best = j; }
+      }
+      if (best < 0) continue;
+      used.add(i); used.add(best);
+      axes.push([arms[i].far, arms[best].far]);
+    }
+    // T: o braço sem par vira um eixo também (do ponto dele, perpendicular ao eixo que passa).
+    if (axes.length === 1) {
+      const k = arms.findIndex((_, i) => !used.has(i));
+      if (k >= 0) {
+        const [p, q] = axes[0];
+        const dx = q.x - p.x, dz = q.z - p.z;
+        axes.push([arms[k].far, { x: arms[k].far.x - dz, z: arms[k].far.z + dx }]);
+      }
+    }
+    if (axes.length < 2) continue;
+    const [[a1, a2], [b1, b2]] = axes;
+    const d1x = a2.x - a1.x, d1z = a2.z - a1.z, d2x = b2.x - b1.x, d2z = b2.z - b1.z;
+    const den = d1x * d2z - d1z * d2x;
+    if (Math.abs(den) < 1e-6 * Math.hypot(d1x, d1z) * Math.hypot(d2x, d2z) * 1e3) continue;
+    const s = ((b1.x - a1.x) * d2z - (b1.z - a1.z) * d2x) / den;
+    const cx = a1.x + d1x * s, cz = a1.z + d1z * s;
+    const w = Math.max(...mine.map((e) => e.width));
+    if (Math.hypot(cx - nd.x, cz - nd.z) > w / 2) continue;
+    nd.x = cx;
+    nd.z = cz;
+  }
+  // Pontas dos trechos no nó (movido) e sem os pontos colados nele.
+  for (const e of edges) {
+    for (const end of ['a', 'b']) {
+      const nd = byId.get(e[end]);
+      if (!nd) continue;
+      const deg = edges.filter((o) => o.a === nd.id || o.b === nd.id).length;
+      const r = deg >= 3 ? opt.clearNode * Math.max(...edges.filter((o) => o.a === nd.id || o.b === nd.id).map((o) => o.width)) : 0;
+      const pts = end === 'a' ? e.points : e.points.slice().reverse();
+      let k = 1;
+      while (k < pts.length - 1 && Math.hypot(pts[k].x - nd.x, pts[k].z - nd.z) < r) k++;
+      const fixed = [{ x: nd.x, z: nd.z }, ...pts.slice(k)];
+      e.points = end === 'a' ? fixed : fixed.reverse();
+    }
+  }
+}
 
 /** As curvas: desvio máximo do canto (fração da largura), parte de cada lado da dobra, passo do arco (m). */
 export const CURVES = { maxDev: 0.35, minDev: 0.5, legShare: 0.45, step: 1.5, minTurn: 0.02 };
@@ -375,16 +461,23 @@ export function roadGraph(isRoad, cx, cz, opt = GRAPH) {
     node.merged = true;
   }
   const finalEdges = merged.filter((e) => !gone.has(e)).map((e, i) => ({ ...e, id: i }));
-  // Curvas longas e suaves no lugar dos cantos vivos (as pontas, nos nós, ficam).
-  if (opt.smooth) for (const e of finalEdges) e.points = smoothLine(e.points, e.width);
+  // Cruzamentos no cruzamento dos eixos, e a rua reta fica reta (a ondulação do esqueleto, menor que 30% da
+  // largura, sai); depois, curvas longas e suaves no lugar dos cantos vivos (as pontas, nos nós, ficam).
+  if (opt.smooth) {
+    straightenJunctions(nodes, finalEdges, opt);
+    for (const e of finalEdges) {
+      e.points = simplify(e.points, Math.max(opt.simplify, opt.simplifyWidth * e.width));
+      e.points = smoothLine(e.points, e.width);
+    }
+  }
   const keep = nodes.filter((nd) => !nd.merged && finalEdges.some((e) => e.a === nd.id || e.b === nd.id));
   for (const nd of keep) {
     nd.edges = finalEdges.filter((e) => e.a === nd.id || e.b === nd.id).map((e) => e.id);
-    // Rumo de cada braço: do nó para o 2º ponto do trecho (o 1º é o próprio nó).
+    // Rumo de cada braço: do nó para o ponto do trecho a `armAt` m (o 2º ponto ficava na ondulação do esqueleto).
     nd.arms = nd.edges.map((id) => {
       const e = finalEdges[id];
       const pts = e.a === nd.id ? e.points : e.points.slice().reverse();
-      const p = pts[Math.min(1, pts.length - 1)];
+      const p = opt.smooth ? along(pts, Math.min(opt.armAt, polyLength(pts) * 0.5)) : pts[Math.min(1, pts.length - 1)];
       return Math.atan2(p.x - nd.x, p.z - nd.z);
     });
     const deg = nd.edges.length;
