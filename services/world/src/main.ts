@@ -15,6 +15,10 @@ import { LedgerUnitPayments } from './infra/ledger-unit-payments.js';
 import { MemoryUnitStore } from './infra/memory-unit-store.js';
 import { PostgresUnitStore } from './infra/db/postgres-unit-store.js';
 import { settleUnits } from './domain/units.js';
+import { settleHouseLeases } from './domain/house-rent.js';
+import { PostgresHouseRentStore } from './infra/db/postgres-house-rent-store.js';
+import { LedgerHouseRentPayments } from './infra/ledger-house-rent-payments.js';
+import { MemoryHouseRentStore } from './infra/memory-house-rent-store.js';
 import { LedgerAuctionPayments } from './infra/ledger-auction-payments.js';
 import { EconomyScityPrice } from './infra/economy-price.js';
 import { MemoryAuctionStore } from './infra/memory-auction-store.js';
@@ -84,6 +88,10 @@ if (land && config.NODE_ENV === 'production') {
 const propertyStore = pool ? new PostgresPropertyStore(pool) : new MemoryPropertyStore();
 const propertyPayments =
   config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerPropertyPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
+// Aluguel das casas (E2.5): oferta, inquilino e o pagamento no mesmo ledger.
+const houseRentStore = pool ? new PostgresHouseRentStore(pool) : new MemoryHouseRentStore();
+const houseRentPayments =
+  config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerHouseRentPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 
 // Impostos: IPTU e PT em THALER no mesmo ledger.
 const taxStore = pool ? new PostgresTaxStore(pool) : new MemoryTaxStore();
@@ -130,6 +138,7 @@ const app = await buildApp(
   {
     store: propertyStore,
     payments: propertyPayments,
+    rent: { store: houseRentStore, payments: houseRentPayments },
     // PropertyNFT: mesma chave e mesmo gateway da posse on-chain do lote.
     onchain:
       land && config.PROPERTY_NFT_ADDRESS && config.LAND_SIGNER_KEY
@@ -210,6 +219,10 @@ if (payments) {
     if (propertyPayments) {
       const m = await settleProperties(propertyStore, propertyPayments, new Date(), store);
       if (m) out.push(`${m} obra(s) ou coleta(s)`);
+    }
+    if (houseRentPayments) {
+      const h = await settleHouseLeases(houseRentStore, houseRentPayments, new Date());
+      if (h) out.push(`${h} aluguel(is) de casa`);
     }
     if (unitPayments) {
       const u = await settleUnits(unitStore, unitPayments, new Date());

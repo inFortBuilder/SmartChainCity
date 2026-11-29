@@ -437,3 +437,44 @@ export const unitLease = world.table(
     check('unit_lease_status_check', sql`${t.status} in ('pending', 'paid', 'failed')`),
   ],
 );
+
+/** Oferta de aluguel de uma casa do catálogo (E2.5): só vale enquanto `owner_account_id` for o dono da casa. */
+export const houseRentOffer = world.table(
+  'house_rent_offer',
+  {
+    propertyId: uuid('property_id')
+      .primaryKey()
+      .references(() => property.id),
+    ownerAccountId: uuid('owner_account_id').notNull(),
+    city: text('city').notNull(),
+    centsPerDay: numeric('cents_per_day', { precision: 20, scale: 0 }).notNull(),
+    updatedAt: timestamptz('updated_at').notNull(),
+  },
+  (t) => [index('house_rent_offer_city_idx').on(t.city, t.centsPerDay)],
+);
+
+/** Aluguel de casa para morar: o avatar inquilino, o período e o pagamento. */
+export const houseLease = world.table(
+  'house_lease',
+  {
+    id: uuid('id').primaryKey(),
+    propertyId: uuid('property_id')
+      .notNull()
+      .references(() => property.id),
+    ownerAccountId: uuid('owner_account_id').notNull(),
+    tenantAccountId: uuid('tenant_account_id').notNull(),
+    avatarId: uuid('avatar_id').notNull(),
+    centsPerDay: numeric('cents_per_day', { precision: 20, scale: 0 }).notNull(),
+    days: integer('days').notNull(),
+    startsAt: timestamptz('starts_at').notNull(),
+    endsAt: timestamptz('ends_at').notNull(),
+    status: text('status').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [
+    index('house_lease_property_idx').on(t.propertyId, t.endsAt),
+    index('house_lease_tenant_idx').on(t.tenantAccountId, t.endsAt),
+    index('house_lease_pending_idx').on(t.status, t.createdAt),
+    check('house_lease_status_check', sql`${t.status} in ('pending', 'paid', 'failed')`),
+  ],
+);

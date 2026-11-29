@@ -342,11 +342,12 @@ async function enterLot(i) {
     const { place, role } = await servidor.visit(i);
     const a = streetView.position();
     const voltar = `pittsburg.html?rua=${a.x.toFixed(1)},${a.z.toFixed(1)},${streetView.heading().toFixed(2)}`;
-    const titulo = `${place.label} · lote ${i}${role === 'guest' ? ' · convidado' : ''}`;
+    const titulo = `${place.label} · lote ${i}${role === 'guest' ? ' · convidado' : role === 'tenant' ? ' · morador' : ''}`;
     const job = servidor.getData().avatar?.job?.label ?? 'Jogador';
     const addr = servidor.getSession()?.address;
     const nome = addr ? `${job} ${addr.slice(-4)}` : job;
     // dono=1: a casa é do jogador, e a geladeira, o fogão, a cama e o banheiro valem no jogo (casa-jogo.js).
+    // O morador (casa alugada, E2.5) usa a casa como o dono: geladeira, fogão, cama e banheiro valem para ele.
     const dono = role === 'guest' ? {} : { dono: '1' };
     location.assign(`escritorio.html?${new URLSearchParams({ tipo: place.interior, titulo, voltar, lote: String(i), nome, ...dono })}`);
   } catch (error) {

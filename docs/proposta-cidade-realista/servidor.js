@@ -292,6 +292,8 @@ export function createServidor(map) {
   let hoteisJogador = [];
   /** Apartamentos de jogadores para alugar na cidade. */
   let aluguelUnidades = [];
+  /** Casas de jogadores para alugar na cidade (E2.5). */
+  let aluguelCasas = [];
   /** Descanso, higiene e deslocamento (GDD §2.3 e §3.3): o catálogo, uma vez. */
   let rotina = null;
   /** Loja do jogo (roupas, ferramenta e cama): o catálogo, uma vez. */
@@ -383,6 +385,10 @@ export function createServidor(map) {
       // Apartamentos de jogadores para alugar (E3.11).
       aluguelUnidades = await call(API.world, `/v1/world/cities/${CITY}/units/for-rent`, { token: session.token })
         .then((r) => r.units)
+        .catch(() => []);
+      // Casas de jogadores para alugar (E2.5).
+      aluguelCasas = await call(API.world, `/v1/world/cities/${CITY}/houses/for-rent`, { token: session.token })
+        .then((r) => r.houses)
         .catch(() => []);
       if (!rotina) rotina = await call(API.game, '/v1/catalog/routine').catch(() => null);
       if (!loja) loja = await call(API.game, '/v1/catalog/shop').catch(() => null);
@@ -877,6 +883,13 @@ export function createServidor(map) {
     if (livres.length && !m.stay && m.factor !== 1) {
       html += `<p class="pequeno">Apartamentos de jogadores:</p><div class="linha moradia-opcoes">${livres
         .map((u) => `<button class="btn btn--ghost pequeno" type="button" data-s="alugar-unidade" data-u="${u.id}" ${off}>${esc(u.code)} · ${u.area_m2} m² · ${thaler(u.rent_cents_per_day)}/dia</button>`)
+        .join('')}</div>`;
+    }
+    // Casas de jogadores (E2.5): só as regulares e livres; 90% ao dono, e a casa vira a moradia deste avatar.
+    const casasLivres = aluguelCasas.filter((h) => !h.mine && !h.rented_until && h.regular).slice(0, 4);
+    if (casasLivres.length && !m.stay && m.factor !== 1) {
+      html += `<p class="pequeno">Casas de jogadores:</p><div class="linha moradia-opcoes">${casasLivres
+        .map((h) => `<button class="btn btn--ghost pequeno" type="button" data-s="alugar-casa" data-p="${h.property_id}" ${off}>${esc(h.label)} · lote ${h.lot_id + 1} · ${thaler(h.rent_cents_per_day)}/dia</button>`)
         .join('')}</div>`;
     }
     const p = m.prices;
@@ -1705,6 +1718,19 @@ export function createServidor(map) {
         messageOk = true;
       });
     }
+    if (what === 'alugar-casa') {
+      const days = Number(panel.querySelector('[data-dias]')?.value ?? 7);
+      return act(async () => {
+        const r = await call(API.world, `/v1/world/properties/${b.dataset.p}/lease`, {
+          method: 'POST',
+          token: session.token,
+          body: { avatar_id: data.avatar.id, days },
+        });
+        const h = aluguelCasas.find((x) => x.property_id === b.dataset.p);
+        message = `${h ? `${h.label} do lote ${h.lot_id + 1}` : 'Casa'} alugada até ${new Date(r.lease.ends_at).toLocaleDateString('pt-BR')}: −${thaler(r.lease.amount_cents)} THALER.`;
+        messageOk = true;
+      });
+    }
     if (what === 'moradia-sair') {
       return act(async () => {
         const r = await call(API.game, `/v1/avatars/${data.avatar.id}/housing`, { method: 'DELETE', token: session.token });
@@ -2070,6 +2096,28 @@ export function createServidor(map) {
         await refresh();
         return map.showLot(i);
       }
+      // Aluguel da casa (E2.5): pôr o preço por dia ou tirar.
+      const alug = e.target.closest('[data-aluguel]');
+      if (alug && !alug.disabled) {
+        const here = (await call(API.world, '/v1/world/me/properties', { token: session.token })).properties.find((p) => p.lot_id === i);
+        alug.disabled = true;
+        try {
+          const tirar = alug.dataset.aluguel === 'tirar';
+          const reais = Number(box.querySelector('[data-aluguel-valor]')?.value);
+          const r = await call(API.world, `/v1/world/properties/${here.id}/rent`, {
+            method: 'PUT',
+            token: session.token,
+            body: { cents_per_day: tirar ? null : Math.round(reais * 100) },
+          });
+          message = tirar ? 'Casa fora do aluguel.' : `Casa para alugar por ${thaler(r.property.rent.rent_cents_per_day)}/dia.`;
+          messageOk = true;
+        } catch (error) {
+          message = error.message;
+          messageOk = false;
+        }
+        await refresh();
+        return map.showLot(i);
+      }
       // Prefeitura e serviços do imóvel (regularizar, água, energia).
       const obra = e.target.closest('[data-obra]');
       if (obra && !obra.disabled) {
@@ -2203,6 +2251,27 @@ export function createServidor(map) {
       <p class="muted pequeno">${p.regular ? '✅ Rende 100%.' : '⚠️ Rende 50% até regularizar e ligar água e energia.'} Serviços por 30 dias, mais caros longe do centro.</p>`;
   }
 
+  /**
+   * Aluguel da casa pronta (E2.5): o dono põe o preço por dia ou tira. O morador paga adiantado; 90% vêm para
+   * o dono e 10% são a taxa da Prefeitura. Só aluga com a casa regular.
+   */
+  function rentBox(p) {
+    if (!p.rent) return '';
+    const r = p.rent;
+    const day = (iso) => new Date(iso).toLocaleDateString('pt-BR');
+    const status = r.rented_until
+      ? `🔑 Alugada até <strong data-aluguel-ate>${day(r.rented_until)}</strong>: enquanto isso, não é a sua moradia.`
+      : r.rent_cents_per_day
+        ? `Para alugar por <strong>${thaler(r.rent_cents_per_day)}/dia</strong>.`
+        : 'Não está para alugar.';
+    return `<h4 class="pequeno" style="margin:12px 0 4px">🔑 Aluguel</h4>
+      <div class="linha moradia-opcoes"><label class="pequeno"><input class="campo" data-aluguel-valor type="number" min="1" max="500" step="1"
+        value="${r.rent_cents_per_day ? r.rent_cents_per_day / 100 : 20}" aria-label="THALER por dia" style="width:80px"> THALER/dia</label>
+        <button class="btn btn--ghost pequeno" type="button" data-aluguel="salvar">${r.rent_cents_per_day ? 'Salvar preço' : 'Pôr para alugar'}</button>
+        ${r.rent_cents_per_day ? '<button class="btn btn--ghost pequeno" type="button" data-aluguel="tirar">Tirar do aluguel</button>' : ''}</div>
+      <p class="muted pequeno" data-aluguel-status>${status} O morador paga adiantado (até 30 dias); 90% para você, 10% da Prefeitura. Só aluga com a casa regular.</p>`;
+  }
+
   /** Ficha do lote próprio: o imóvel que está nele ou, vazio, o que dá para construir na zona. */
   async function showBuild(i, lot, box) {
     const sec = document.createElement('div');
@@ -2217,7 +2286,7 @@ export function createServidor(map) {
     if (here) {
       const t = types.find((x) => x.code === here.type);
       const state = here.phase === 'building' ? `em obra, pronta em ${left(here.ready_at)}` : here.phase === 'ready' ? `pronta · desgaste ${here.wear}` : 'aguardando pagamento';
-      sec.innerHTML = `<h3>🏗️ ${esc(here.label)}</h3><p class="muted pequeno">${state}${t?.venue ? ` · entrada de ${thaler(t.venue.fee_cents)} (90% para você)` : ''}</p>${here.phase === 'ready' ? regularBox(here) : ''}`;
+      sec.innerHTML = `<h3>🏗️ ${esc(here.label)}</h3><p class="muted pequeno">${state}${t?.venue ? ` · entrada de ${thaler(t.venue.fee_cents)} (90% para você)` : ''}</p>${here.phase === 'ready' ? regularBox(here) + rentBox(here) : ''}`;
       return;
     }
     // Só o que se constrói direto: T2 e T3 vêm da troca de tipo; sem valores no catálogo, não aparece.

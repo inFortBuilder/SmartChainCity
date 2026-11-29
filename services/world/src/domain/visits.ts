@@ -1,6 +1,7 @@
 import { AppError } from '@scc/shared';
 
 import type { BuildingStore } from './buildings.js';
+import type { HouseRentStore } from './house-rent.js';
 import { type PropertyStore, phaseOf } from './properties.js';
 
 /**
@@ -9,7 +10,7 @@ import { type PropertyStore, phaseOf } from './properties.js';
  * - Residência: o imóvel do lote (a Casa T1 e os próximos tipos residenciais).
  * - Escritório: o prédio de construtor aprovado no lote (E2.11).
  *
- * Entra o dono e quem ele convidou. O convite vale só enquanto quem convidou
+ * Entra o dono, o inquilino da casa alugada (house-rent.ts, como morador) e quem o dono convidou. O convite vale só enquanto quem convidou
  * ainda é o dono: se o imóvel ou o prédio muda de dono (venda na blockchain,
  * leilão), os convites antigos param de valer sem precisar apagar nada.
  */
@@ -71,12 +72,22 @@ export async function placeById(deps: Deps, kind: PlaceKind, id: string, now: Da
   return place;
 }
 
-/** Quem pode entrar: o dono ou um convidado do dono atual. */
-export async function visit(deps: Deps & { guests: GuestStore }, city: string, lotId: number, accountId: string, now: Date) {
+/** Quem pode entrar: o dono, o inquilino da casa (aluguel em curso) ou um convidado do dono atual. */
+export async function visit(
+  deps: Deps & { guests: GuestStore; rents?: HouseRentStore | null },
+  city: string,
+  lotId: number,
+  accountId: string,
+  now: Date,
+) {
   const place = await placeOnLot(deps, city, lotId, now);
   if (place.ownerAccountId === accountId) return { place, role: 'owner' as const };
+  if (place.kind === 'property' && deps.rents) {
+    const lease = await deps.rents.activeLeaseOf(place.id, now);
+    if (lease && lease.tenantAccountId === accountId && lease.startsAt <= now) return { place, role: 'tenant' as const };
+  }
   if (await deps.guests.isGuest(place.kind, place.id, accountId, place.ownerAccountId)) return { place, role: 'guest' as const };
-  throw new AppError('not_invited', 'Só o dono e quem ele convidou podem entrar.', 403);
+  throw new AppError('not_invited', 'Só o dono, o morador e quem o dono convidou podem entrar.', 403);
 }
 
 export async function invite(

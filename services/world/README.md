@@ -263,6 +263,24 @@ Para o envio funcionar, a cidade precisa ter sido importada de novo, porque é a
 
 **Na blockchain (E2.11):** com o alvará, o construtor pede o voucher com `POST /v1/world/buildings/:id/onchain-voucher` e `{wallet}`. O world confere que o prédio é dele e foi aprovado, que tem o hash do GLB (`model_sha256`, devolvido pelo Builder na validação) e que a carteira está ligada à conta; e assina com a mesma chave da posse on-chain do lote. Com o voucher, a carteira chama `BuildingNFT.mint`, e o contrato exige que ela seja dona do lote no `LandNFT`. Ligue com `BUILDING_NFT_ADDRESS` no `.env`.
 
+### Aluguel das casas (E2.5)
+
+O dono de uma casa pronta do catálogo (T1, T2, T3) aluga para um avatar de outra conta morar (`domain/house-rent.ts`), como nas unidades dos prédios. Em THALER (centavos), pelo ledger:
+
+| Passo | Rota | Regra |
+|---|---|---|
+| Preço por dia | `PUT /v1/world/properties/:id/rent` com `{cents_per_day}` (null tira) | Só o dono, só casa residencial pronta, de 1 a 500 THALER por dia. A oferta só vale enquanto quem a fez for o dono |
+| Casas para alugar | `GET /v1/world/cities/:code/houses/for-rent` | As mais baratas primeiro, sem as alugadas para outro morador, com `regular` |
+| Alugar para morar | `POST /v1/world/properties/:id/lease` com `{avatar_id, days}` (1 a 30) | 90% ao dono, 10% de taxa da Prefeitura (`burn/rent`). A casa precisa estar regular (regularizada, água, energia e o dono com o lote). Um morador por vez; o mesmo avatar estende do fim, até 30 dias pagos adiantado |
+| As casas que alugo | `GET /v1/world/me/houses/rented` | Os aluguéis em curso da conta |
+
+- **Moradia:** a casa alugada entra em `/internal/v1/accounts/:id/homes` com o `avatar_id` do inquilino e `lease: true`. É moradia regular só desse avatar até o fim do aluguel ou até a água ou a energia vencerem, o que vier antes. Enquanto vale, a casa sai da moradia do dono.
+- **Visita:** o inquilino entra na casa com o papel `tenant` (morador), e no mapa usa geladeira, fogão, cama e banheiro como o dono.
+- **Ficha:** o imóvel residencial traz `rent`: `{rent_cents_per_day, rented_until, rented_by_me}`. Regras em `GET /v1/world/house-rent/rules`.
+- **Cobrança:** em duas fases, como nas unidades. Com o ledger fora, o aluguel fica pendente e o job `purchases.settle` termina. Sem saldo, falha e a casa fica livre.
+- **Premissas:** de 1 a 500 THALER por dia; 10% de taxa; até 30 dias adiantado; a renda do imóvel (pool P2E) continua com o dono durante o aluguel; o aluguel pago segue até o fim mesmo se a casa trocar de dono.
+- Tabelas `house_rent_offer` e `house_lease` (migração `0015_aluguel_casas`).
+
 ### Unidades: venda, revenda e aluguel (E3.11, doc 13 §4)
 
 Fora da blockchain por enquanto: o `UnitNFT` e o `UnitMarket` já existem em [contracts](../../contracts/README.md#voucher-de-unidade-para-o-serviço-world), mas pedem auditoria antes de o world assinar o voucher. Preços em THALER (centavos), pelo ledger:

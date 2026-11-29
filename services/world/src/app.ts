@@ -83,6 +83,18 @@ import {
 } from './domain/buildings.js';
 import { type ChainTokens, type SeizureKind, type SeizureSigner, type SeizureStore, issueSeizureVoucher, seizureDto } from './domain/seizures.js';
 import { type GuestStore, type PlaceKind, guestDto, invite, ownedPlace, placeDto, visit } from './domain/visits.js';
+import {
+  type HouseRentPayments,
+  type HouseRentStore,
+  MAX_HOUSE_LEASE_DAYS,
+  MAX_HOUSE_RENT_CENTS_PER_DAY,
+  houseLeaseDto,
+  houseRentDto,
+  leaseHouse,
+  liveOffer,
+  offerHouse,
+  rentableHouse,
+} from './domain/house-rent.js';
 import { type TaxPayments, type TaxStore, assertNotInDefault, payMyTaxes, totalOf } from './domain/taxes.js';
 import { type Auction, type AuctionStore, minBid, placeBid } from './domain/auctions.js';
 import { rentsHere } from './domain/chain-sync.js';
@@ -111,6 +123,8 @@ export async function buildApp(
     payments: PropertyPayments | null;
     /** PropertyNFT (E2.5): vouchers de mint e de nível do imóvel pronto. */
     onchain?: { wallets: WalletDirectory; signer: PropertyVoucherSigner; contract: string; chainId: number } | null;
+    /** Aluguel das casas (E2.5): oferta por dia e o avatar inquilino. */
+    rent?: { store: HouseRentStore; payments: HouseRentPayments | null } | null;
   } | null = null,
   taxes: {
     store: TaxStore;
@@ -471,6 +485,10 @@ export async function buildApp(
   /** O imóvel com os custos de 30 dias de água e energia no lote dele (sobem com a distância ao centro). */
   const propertyOut = async (p: Property) => ({
     ...propertyDto(p),
+    // Aluguel da casa (E2.5): a oferta em vigor e até quando está alugada; null quando não é casa.
+    rent: properties?.rent && typeOf(p.type)?.use === 'residencial'
+      ? houseRentDto(liveOffer(await properties.rent.store.getOffer(p.id), p), await properties.rent.store.activeLeaseOf(p.id, now()), p.ownerAccountId, now())
+      : null,
     utility_cost_cents: {
       water: await utilityCostOf(store, p, 'water'),
       power: await utilityCostOf(store, p, 'power'),
@@ -668,9 +686,44 @@ export async function buildApp(
     const { accountId } = z.object({ accountId: z.uuid() }).parse(request.params);
     const t = now();
     // Sem imóveis ligados, só os aluguéis de unidade contam.
-    const homes = (properties ? await properties.store.propertiesOf(accountId) : []).filter(
+    const rents = properties?.rent?.store ?? null;
+    const own = (properties ? await properties.store.propertiesOf(accountId) : []).filter(
       (p) => typeOf(p.type)?.use === 'residencial' && phaseOf(p, t) === 'ready',
     );
+    // A casa alugada para outro morador não é moradia do dono enquanto o aluguel vale (ele saiu dela).
+    const homes: Property[] = [];
+    for (const p of own) {
+      const l = rents ? await rents.activeLeaseOf(p.id, t) : null;
+      if (!l || l.startsAt > t || l.tenantAccountId === accountId) homes.push(p);
+    }
+    // Casas alugadas (E2.5): moradia regular do avatar inquilino até o fim do aluguel ou até a água ou a
+    // energia vencerem, o que vier antes.
+    const houseLeases = rents ? await rents.activeLeasesOf(accountId, t) : [];
+    const rentedHouses = (
+      await Promise.all(
+        houseLeases.map(async (l) => {
+          const p = await properties!.store.getProperty(l.propertyId);
+          if (!p) return null;
+          const window = regularWindow(p);
+          const until = window && window[1] < l.endsAt ? window[1] : l.endsAt;
+          const regular = isRegular(p, t);
+          return {
+            id: p.id,
+            city: p.city,
+            lot_id: p.lotId,
+            type: p.type,
+            label: `${typeOf(p.type)?.label ?? p.type} (alugada, lote ${p.lotId + 1})`,
+            regular,
+            regular_until: regular ? until.toISOString() : null,
+            regularized: !!p.regularizedAt,
+            water_until: p.waterUntil?.toISOString() ?? null,
+            power_until: p.powerUntil?.toISOString() ?? null,
+            avatar_id: l.avatarId,
+            lease: true,
+          };
+        }),
+      )
+    ).filter((h) => h !== null);
     // Unidades alugadas (E3.11): moradia regular do avatar inquilino enquanto o aluguel vale.
     const leases = buildings?.units ? await buildings.units.store.activeLeasesOf(accountId, t) : [];
     const leased = await Promise.all(
@@ -693,7 +746,7 @@ export async function buildApp(
       }),
     );
     return {
-      homes: [...leased, ...(await Promise.all(
+      homes: [...leased, ...rentedHouses, ...(await Promise.all(
         homes.map(async (p) => {
           // A casa só vale enquanto o dono também tem o lote (doc 07 §2.2).
           const lot = await store.getLot(p.city, p.lotId);
@@ -977,6 +1030,89 @@ export async function buildApp(
     return { units: await Promise.all(list.map((u) => unitOut(u, me))) };
   });
 
+  // ---------------------------------------------------------------- aluguel das casas (E2.5)
+
+  const rentOn = () => {
+    const r = propertiesOn().rent;
+    if (!r) throw new AppError('rent_disabled', 'O aluguel das casas está desligado.', 503);
+    return r;
+  };
+
+  app.get('/v1/world/house-rent/rules', async () => ({
+    fee_bps: 1000,
+    max_days: MAX_HOUSE_LEASE_DAYS,
+    max_cents_per_day: MAX_HOUSE_RENT_CENTS_PER_DAY,
+    provisional: ['taxa de 10% da Prefeitura', 'de 1 a 500 THALER por dia', 'até 30 dias pagos adiantado'],
+  }));
+
+  // O dono põe (ou, com null, tira) o preço do aluguel por dia da casa pronta.
+  app.put('/v1/world/properties/:id/rent', async (request) => {
+    const me = await player(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { cents_per_day } = z.object({ cents_per_day: z.number().int().nullable() }).parse(request.body);
+    await offerHouse(propertiesOn().store, rentOn().store, { propertyId: id, accountId: me, centsPerDay: cents_per_day }, now());
+    return { property: await propertyOut((await propertiesOn().store.getProperty(id))!) };
+  });
+
+  // Casas para alugar na cidade, as mais baratas primeiro (sem as já alugadas para outro morador).
+  app.get('/v1/world/cities/:code/houses/for-rent', async (request) => {
+    const { code } = codeParam.parse(request.params);
+    const me = await maybePlayer(request);
+    const r = rentOn().store;
+    const t = now();
+    const out = [];
+    for (const o of await r.offersIn(code, 100)) {
+      const p = await propertiesOn().store.getProperty(o.propertyId);
+      if (!p || !liveOffer(o, p) || !rentableHouse(p, t)) continue;
+      const lease = await r.activeLeaseOf(p.id, t);
+      const rent = houseRentDto(o, lease, me, t);
+      if (rent.rented_until && !rent.rented_by_me) continue;
+      out.push({
+        property_id: p.id,
+        city: p.city,
+        lot_id: p.lotId,
+        type: p.type,
+        label: typeOf(p.type)?.label ?? p.type,
+        level: p.level,
+        regular: isRegular(p, t),
+        mine: me !== null && p.ownerAccountId === me,
+        ...rent,
+      });
+    }
+    return { houses: out };
+  });
+
+  // Aluguel para morar: {avatar_id, days}. 90% ao dono, 10% de taxa da Prefeitura.
+  app.post('/v1/world/properties/:id/lease', async (request, reply) => {
+    const me = await player(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const body = z.object({ avatar_id: z.uuid(), days: z.number().int() }).parse(request.body);
+    const r = rentOn();
+    if (!r.payments) throw new AppError('ledger_unavailable', 'O aluguel está desligado.', 503);
+    const lease = await leaseHouse(
+      propertiesOn().store,
+      r.store,
+      r.payments,
+      { propertyId: id, accountId: me, avatarId: body.avatar_id, days: body.days, requestId: request.id },
+      now(),
+      async (city, lotId) => (await store.getLot(city, lotId))?.ownerAccountId ?? null,
+    );
+    return reply.status(201).send({ lease: houseLeaseDto(lease) });
+  });
+
+  // As casas que a conta aluga para morar.
+  app.get('/v1/world/me/houses/rented', async (request) => {
+    const me = await player(request);
+    const t = now();
+    const leases = await rentOn().store.activeLeasesOf(me, t);
+    const out = [];
+    for (const l of leases) {
+      const p = await propertiesOn().store.getProperty(l.propertyId);
+      if (p) out.push({ ...houseLeaseDto(l), city: p.city, lot_id: p.lotId, label: typeOf(p.type)?.label ?? p.type, regular: isRegular(p, t) });
+    }
+    return { leases: out };
+  });
+
   // Unidades residenciais para alugar na cidade, as mais baratas primeiro.
   app.get('/v1/world/cities/:code/units/for-rent', async (request) => {
     const { code } = codeParam.parse(request.params);
@@ -1120,7 +1256,7 @@ export async function buildApp(
     if (!visits) throw new AppError('visits_disabled', 'As visitas ainda não estão ligadas.', 503);
     return visits;
   };
-  const placeDeps = () => ({ properties: properties?.store ?? null, buildings: buildings?.store ?? null, guests: visitsOn().store });
+  const placeDeps = () => ({ properties: properties?.store ?? null, buildings: buildings?.store ?? null, guests: visitsOn().store, rents: properties?.rent?.store ?? null });
   const placeParams = z.object({ kind: z.enum(['property', 'building']), id: z.uuid() });
 
   // Posso entrar no imóvel deste lote? O dono e os convidados dele, sim.
