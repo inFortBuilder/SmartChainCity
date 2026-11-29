@@ -221,6 +221,8 @@ const CSS = `
   .mp-vel { position: absolute; left: 10px; bottom: 96px; width: 52px; height: 52px; border-radius: 50%; background: #fff; color: #111;
     display: grid; place-items: center; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); font: 700 17px/1 system-ui; }
   .mp-vel small { display: block; font: 600 9px system-ui; color: #5f6368; }
+  .mp-vel[hidden] { display: none; }
+  .mp-sem { margin: 0 16px 10px; padding: 10px 12px; border-radius: 12px; background: #fce8e6; color: #a50e0e; font-size: 13px; }
   .mp-rodape { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; color: #111; border-radius: 16px 16px 0 0; padding: 10px 16px 8px;
     box-shadow: 0 -2px 10px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .mp-rodape b { display: block; color: #188038; font-size: 22px; }
@@ -391,11 +393,13 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
         <div class="mp-vel" data-mp-vel hidden></div>
         <div class="mp-rodape"><div><b data-mp-tempo>—</b><span data-mp-resto></span></div><button type="button" data-mp-fim>Encerrar</button></div></div>`;
     }
+    // Destino escolhido, mas o GPS não achou caminho pelas ruas daqui.
+    const sem = r && !r.points.length ? `<p class="mp-sem" data-mp-sem>Sem rota daqui até ${esc(r.place.label)}. Ande até outra rua e tente de novo.</p>` : '';
     const list = places().filter((p) => !filter || p.label.toLowerCase().includes(filter.toLowerCase()));
     const ic = (id) => ({ loja: '🛍️', farmacia: '💊', mercado: '🛒', trabalho: '💼' })[id] ?? (String(id).startsWith('praca') ? '🌳' : '📍');
     const a = streetView.position();
     return `<div class="mp-busca"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5f6368" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input data-mp-busca placeholder="Para onde?" value="${esc(filter)}" aria-label="Buscar destino" /></div>
+        <input data-mp-busca placeholder="Para onde?" value="${esc(filter)}" aria-label="Buscar destino" /></div>${sem}
       <div class="mp-lugares">${list.length ? list.map((p) => `<button class="mp-lugar" type="button" data-ir="${esc(p.id)}"><i>${ic(p.id)}</i><span>${esc(p.label)}<small>${distText(Math.hypot(p.x - a.x, p.z - a.z))} em linha reta</small></span></button>`).join('') : '<p style="color:#5f6368;padding:12px 16px">Nenhum lugar com esse nome por perto.</p>'}</div>`;
   }
 
