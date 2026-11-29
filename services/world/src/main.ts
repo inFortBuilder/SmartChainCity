@@ -25,6 +25,10 @@ import { MemoryAuctionStore } from './infra/memory-auction-store.js';
 import { MemoryBuildingStore } from './infra/memory-building-store.js';
 import { settleStale } from './domain/purchase.js';
 import { chargeTaxes } from './domain/taxes.js';
+import { chargeUnitFees } from './domain/unit-fees.js';
+import { PostgresUnitBillStore } from './infra/db/postgres-unit-bill-store.js';
+import { LedgerUnitBillPayments } from './infra/ledger-unit-bill-payments.js';
+import { MemoryUnitBillStore } from './infra/memory-unit-bill-store.js';
 import { tickAuctions } from './domain/auctions.js';
 import { syncChain } from './domain/chain-sync.js';
 import { GatewayWalletOwners, IndexerChainFeed } from './infra/chain-feed.js';
@@ -121,6 +125,10 @@ const buildingStore = pool ? new PostgresBuildingStore(pool) : new MemoryBuildin
 // Unidades dos prédios (E3.11): venda e aluguel em THALER pelo ledger.
 const unitStore = pool ? new PostgresUnitStore(pool) : new MemoryUnitStore();
 const unitPayments = config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerUnitPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
+// IPTU por unidade e condomínio (E3.11), no mesmo ledger.
+const unitBillStore = pool ? new PostgresUnitBillStore(pool) : new MemoryUnitBillStore();
+const unitBillPayments =
+  config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerUnitBillPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 const builder = config.BUILDER_URL ? new HttpBuilderClient(config.BUILDER_URL) : null;
 const outorga =
   config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerOutorgaPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
@@ -153,7 +161,7 @@ const app = await buildApp(
   { store: taxStore, payments: taxPayments, auctions: auctionStore },
   {
     store: buildingStore,
-    units: { store: unitStore, payments: unitPayments },
+    units: { store: unitStore, payments: unitPayments, fees: { store: unitBillStore, payments: unitBillPayments } },
     builder,
     payments: outorga,
     // BuildingNFT: mesma chave e mesmo gateway da posse on-chain do lote.
@@ -240,7 +248,10 @@ if (payments) {
 if (taxPayments) {
   jobs.add('tax.charge', config.TAX_EVERY_SECONDS * 1000, async () => {
     const r = await chargeTaxes(store, propertyStore, taxStore, taxPayments, new Date(), buildingStore);
-    if (r.created || r.paid || r.unpaid) return `${r.created} conta(s) nova(s), ${r.paid} paga(s), ${r.unpaid} sem saldo`;
+    // IPTU por unidade e condomínio dos prédios (E3.11), no mesmo job.
+    const u = unitBillPayments ? await chargeUnitFees(unitStore, unitBillStore, unitBillPayments, new Date()) : { created: 0, paid: 0, unpaid: 0 };
+    const sum = { created: r.created + u.created, paid: r.paid + u.paid, unpaid: r.unpaid + u.unpaid };
+    if (sum.created || sum.paid || sum.unpaid) return `${sum.created} conta(s) nova(s), ${sum.paid} paga(s), ${sum.unpaid} sem saldo (unidades: ${u.created}/${u.paid}/${u.unpaid})`;
   });
 }
 

@@ -23,8 +23,8 @@ import type { Building, BuildingStore } from './buildings.js';
  *
  * PREMISSAS: taxa de 5%, royalty de 2%, taxa de 10% no aluguel, até 20 unidades por andar e 1.000 por
  * prédio, e a unidade conta como moradia regular sem a Prefeitura (o prédio já tem alvará).
- * Ficam para depois: `UnitNFT` e `UnitMarket` (contratos e auditoria), IPTU por unidade, condomínio e a
- * unidade sem dono que volta ao construtor.
+ * O IPTU e o condomínio das unidades ficam em unit-fees.ts.
+ * Ficam para depois: `UnitNFT` e `UnitMarket` (contratos e auditoria) e a unidade sem dono que volta ao construtor.
  */
 export const PLATFORM_FEE_BPS = 500n;
 export const ROYALTY_BPS = 200n;
@@ -92,6 +92,8 @@ export interface UnitStore {
   getUnit(id: string): Promise<Unit | null>;
   unitsOfBuilding(buildingId: string): Promise<Unit[]>;
   unitsOwnedBy(accountId: string): Promise<Unit[]>;
+  /** Todas as unidades (o job do IPTU e do condomínio, unit-fees.ts). */
+  allUnits(): Promise<Unit[]>;
   /** Unidades residenciais com oferta de aluguel na cidade. */
   unitsForRent(city: string, limit: number): Promise<Unit[]>;
   /** Preço de venda e de aluguel; só o dono (ou o construtor, sem dono) muda. */

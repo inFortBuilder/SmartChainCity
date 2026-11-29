@@ -309,6 +309,8 @@ export function createServidor(map) {
   let events = null;
   let farm = null;
   let pass = null;
+  /** Impostos da conta: os dos lotes (IPTU e PT) e os das unidades de prédio (IPTU e condomínio, E3.11). */
+  let taxes = null;
   let cars = null;
   let message = '';
   let messageOk = false;
@@ -369,6 +371,8 @@ export function createServidor(map) {
       cup = await call(API.game, '/v1/championships/current', { token: session.token }).catch(() => null);
       // Fazenda (E3.4): o catálogo e o slot da conta.
       farm = await call(API.game, '/v1/farm', { token: session.token }).catch(() => null);
+      // Impostos dos lotes e das unidades (IPTU, PT e condomínio).
+      taxes = await call(API.world, '/v1/world/me/taxes', { token: session.token }).catch(() => null);
       // Evento da semana e GamePass da temporada (E3.10).
       [events, pass] = await Promise.all([
         call(API.game, '/v1/events').catch(() => null),
@@ -817,6 +821,33 @@ export function createServidor(map) {
       }
     }
     return html;
+  };
+
+  /**
+   * Impostos e condomínio (doc 03 §4, E3.11): débito automático; sem saldo, multa de 10% e, depois de 90 dias,
+   * o lote (ou a unidade) trava. O botão paga tudo o que está pendente.
+   */
+  const taxSection = () => {
+    const off = busy ? 'disabled' : '';
+    const label = { iptu: 'IPTU', pt: 'PT (lote sem uso)', condominio: 'Condomínio' };
+    const rows = [
+      ...(taxes.bills ?? []).map((b) => ({ ...b, what: `${label[b.kind] ?? b.kind} do lote ${b.lot_id + 1}` })),
+      ...(taxes.unit_bills ?? []).map((b) => ({ ...b, what: `${b.kind === 'iptu' ? 'IPTU da unidade' : 'Condomínio'} (prédio do lote ${b.lot_id + 1})` })),
+    ];
+    const pending = rows.filter((b) => b.status === 'pending').sort((x, y) => x.due_at.localeCompare(y.due_at));
+    const late = pending.some((b) => b.overdue_days > 90);
+    const list = pending
+      .slice(0, 6)
+      .map((b) => `<li>${esc(b.what)}: <strong>${thaler(b.total_cents)}</strong>${b.fine_cents ? ` <span class="muted">(com ${thaler(b.fine_cents)} de multa)</span>` : ''}${b.overdue_days ? ` · venceu há ${b.overdue_days} dia${b.overdue_days > 1 ? 's' : ''}` : ''}</li>`)
+      .join('');
+    return `<h3 data-impostos>🧾 Impostos e condomínio</h3>${
+      pending.length
+        ? `<p class="pequeno">Em aberto: <strong data-impostos-total>${thaler(taxes.due_cents)}</strong> THALER${pending.length > 6 ? ` em ${pending.length} contas` : ''}.</p>
+          <ul class="srv-lista pequeno">${list}</ul>
+          <div class="linha"><button class="btn btn--blue pequeno" type="button" data-s="impostos-pagar" ${off}>Pagar tudo</button></div>
+          <p class="muted pequeno">${late ? '⚠️ Conta vencida há mais de 90 dias: o lote ou a unidade fica travado até pagar. ' : ''}O débito é automático; sem saldo, entra multa de 10% uma vez.</p>`
+        : `<p class="muted pequeno">Tudo em dia. ${rows.length} conta${rows.length > 1 ? 's' : ''} paga${rows.length > 1 ? 's' : ''} por débito automático.</p>`
+    }`;
   };
 
   /** Loja do jogo (GDD §6 "Lojas"): roupas +10/15/20%, ferramenta +30% por 3 dias e a cama do 2º turno de 6 h. */
@@ -1309,6 +1340,7 @@ export function createServidor(map) {
         </form>`;
       }
       if (moradia) body += housingSection(a);
+      if (taxes && (taxes.bills?.length || taxes.unit_bills?.length)) body += taxSection();
       if (rotina && !internado) body += routineSection(a);
       if (loja && !internado && a.gear) body += shopSection(a);
       if (events) body += eventSection(a);
@@ -1838,6 +1870,13 @@ export function createServidor(map) {
         const r = await call(API.game, '/v1/gamepass', { method: 'POST', token: session.token, body: { level } });
         message = `GamePass nível ${r.level}: −${scity(r.wei)} SCITY. Dano no turno −${Math.round(r.damage_cut * 100)}%${r.earn_bonus ? `, ganho +${Math.round(r.earn_bonus * 100)}%` : ''}.`;
         messageOk = true;
+      });
+    }
+    if (what === 'impostos-pagar') {
+      return act(async () => {
+        const r = await call(API.world, '/v1/world/me/taxes/pay', { method: 'POST', token: session.token });
+        message = r.unpaid ? `${r.paid} conta(s) paga(s); ${r.unpaid} sem saldo.` : `${r.paid} conta(s) paga(s).`;
+        messageOk = !r.unpaid;
       });
     }
     if (what === 'loja-temporada') {

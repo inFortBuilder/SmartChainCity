@@ -84,6 +84,14 @@ import {
 import { type ChainTokens, type SeizureKind, type SeizureSigner, type SeizureStore, issueSeizureVoucher, seizureDto } from './domain/seizures.js';
 import { type GuestStore, type PlaceKind, guestDto, invite, ownedPlace, placeDto, visit } from './domain/visits.js';
 import {
+  type UnitBillPayments,
+  type UnitBillStore,
+  assertUnitNotInDefault,
+  payMyUnitFees,
+  unitBillDto,
+  unitBillTotal,
+} from './domain/unit-fees.js';
+import {
   type HouseRentPayments,
   type HouseRentStore,
   MAX_HOUSE_LEASE_DAYS,
@@ -139,7 +147,12 @@ export async function buildApp(
     /** BuildingNFT (E2.11): voucher para levar o prédio aprovado à blockchain. */
     onchain?: { wallets: WalletDirectory; signer: BuildingVoucherSigner; contract: string; chainId: number } | null;
     /** Unidades (E3.11): venda primária, revenda e aluguel em THALER. */
-    units?: { store: UnitStore; payments: UnitPayments | null } | null;
+    units?: {
+      store: UnitStore;
+      payments: UnitPayments | null;
+      /** IPTU por unidade e condomínio (unit-fees.ts). */
+      fees?: { store: UnitBillStore; payments: UnitBillPayments | null } | null;
+    } | null;
   } | null = null,
   /** Preço do SCITY em dólar agora: a cotação do economy (passo 11) ou o SCITY_USD fixo. */
   scityUsd: () => number = () => config.SCITY_USD,
@@ -836,8 +849,14 @@ export async function buildApp(
     const bills = await taxStore.billsOf(me, 100);
     const t = now();
     const pending = bills.filter((b) => b.status === 'pending');
+    // IPTU e condomínio das unidades de prédio que a conta controla (E3.11).
+    const fees = buildings?.units?.fees?.store ?? null;
+    const unitBills = fees ? await fees.billsOf(me, 100) : [];
+    const unitDue = unitBills.filter((b) => b.status === 'pending').reduce((s, b) => s + unitBillTotal(b), 0);
     return {
-      due_cents: pending.reduce((s, b) => s + totalOf(b), 0),
+      due_cents: pending.reduce((s, b) => s + totalOf(b), 0) + unitDue,
+      unit_due_cents: unitDue,
+      unit_bills: unitBills.map((b) => unitBillDto(b, t)),
       bills: bills.map((b) => ({
         id: b.id,
         city: b.city,
@@ -910,7 +929,12 @@ export async function buildApp(
     const me = await player(request);
     const { store: taxStore, payments: taxPayments } = taxesOn();
     if (!taxPayments) throw new AppError('ledger_unavailable', 'O pagamento de impostos está desligado.', 503);
-    return payMyTaxes(taxStore, taxPayments, me, now(), request.id);
+    const lots = await payMyTaxes(taxStore, taxPayments, me, now(), request.id);
+    // E as contas das unidades (IPTU e condomínio), no mesmo botão.
+    const fees = buildings?.units?.fees;
+    if (!fees?.payments) return lots;
+    const units = await payMyUnitFees(fees.store, fees.payments, me, now(), request.id);
+    return { paid: lots.paid + units.paid, unpaid: lots.unpaid + units.unpaid, units };
   });
 
   // ---------------------------------------------------------------- prédios de construtores (E2.10)
@@ -1144,6 +1168,10 @@ export async function buildApp(
     const body = z
       .object({ price_cents: z.number().int().nullable().optional(), rent_cents_per_day: z.number().int().nullable().optional() })
       .parse(request.body);
+    // Com IPTU ou condomínio vencido há mais de 90 dias, a unidade não vai à venda nem para alugar (tirar pode).
+    if ((body.price_cents ?? null) !== null || (body.rent_cents_per_day ?? null) !== null) {
+      await assertUnitNotInDefault(unitsOn().fees?.store ?? null, id, now());
+    }
     const u = await setUnitOffer(unitsOn().store, { unitId: id, accountId: me, priceCents: body.price_cents, rentCentsPerDay: body.rent_cents_per_day });
     return { unit: await unitOut(u, me) };
   });
@@ -1152,6 +1180,7 @@ export async function buildApp(
   app.post('/v1/world/units/:id/buy', async (request, reply) => {
     const me = await player(request);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    await assertUnitNotInDefault(unitsOn().fees?.store ?? null, id, now());
     const { sale, unit } = await buyUnit(unitsOn().store, unitPaymentsOn(), { unitId: id, accountId: me, requestId: request.id }, now());
     return reply.status(201).send({
       sale: { id: sale.id, primary: sale.primary, price_cents: sale.priceCents, status: sale.status },
@@ -1164,6 +1193,7 @@ export async function buildApp(
     const me = await player(request);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const body = z.object({ avatar_id: z.uuid(), days: z.number().int() }).parse(request.body);
+    await assertUnitNotInDefault(unitsOn().fees?.store ?? null, id, now());
     const lease = await leaseUnit(
       unitsOn().store,
       unitPaymentsOn(),

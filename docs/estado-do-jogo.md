@@ -56,7 +56,7 @@ O GDD amarra o ganho do turno à moradia. Já funcionam a regularização, água
 | ✅ **Hotel de jogadores:** a diária vai para o dono (90%), com quartos por nível. O aluguel de unidade de jogador também já funciona | 🔧 | Preço da obra e quartos provisórios |
 | 🟡 **Tipos de imóvel:** a troca T1 → T2 → T3 e o catálogo do Strapi já funcionam; faltam os valores dos outros tipos do doc 03 §6 (o Strapi os mostra como "aguardando") e o lote duplo (Residencial 2 e 3) | 👤 🔧 | Os valores vêm da "Figura 16" do GDD, que não veio no texto (doc 11, lacuna 3) |
 | ⬜ **Seguro** do imóvel | 🔧 👤 | Faltam regra e preço |
-| 🟡 **Prédios:** as unidades se vendem e se alugam no jogo; o `UnitNFT` e o `UnitMarket` estão escritos e testados (falta a auditoria e o world assinar o voucher); faltam taxa de alvará, prazo de obra pela área, IPTU por unidade e condomínio. O chain-indexer já lê o `BuildingNFT`, o `UnitNFT` e o `UnitMarket` | 🔧 👤 | doc 13 |
+| 🟡 **Prédios:** as unidades se vendem e se alugam no jogo; o `UnitNFT` e o `UnitMarket` estão escritos e testados (falta a auditoria e o world assinar o voucher); o IPTU por unidade e o condomínio já são cobrados (2026-11-29, [world](../services/world/README.md#unidades-venda-revenda-e-aluguel-e311-doc-13-4)); faltam taxa de alvará e prazo de obra pela área. O chain-indexer já lê o `BuildingNFT`, o `UnitNFT` e o `UnitMarket` | 🔧 👤 | doc 13 |
 
 ### 2.2 Avatar e trabalho
 
@@ -71,7 +71,7 @@ O GDD amarra o ganho do turno à moradia. Já funcionam a regularização, água
 |---|---|---|
 | ✅ **Agenda de eventos ao vivo:** dirigível 3 vezes ao dia com o evento da semana e o anúncio do Ano Novo, Carnaval e Natal | 🔧 | realtime; faltam os anúncios pagos de jogadores (fase 2) |
 | ⬜ **Presença no Redis** para vários processos (hoje cada processo tem o seu matchmaker; o shard por bairro já divide a carga). Os silenciamentos já ficam no Postgres e valem em todos os processos | 🔧 | Redis seria um serviço a mais na máquina local |
-| 🟡 **Eventos de data marcada** (Natal, Carnaval): o anúncio já sai pela agenda; faltam os efeitos de jogo (itens e bônus da data) | 👤 🔧 | E3.10 |
+| ✅ **Eventos de data marcada** (Natal, Carnaval): bônus no turno (Natal ×1,1 para todas as profissões, Carnaval ×1,15 para Comida e Lazer, até ×1,5 com a semana) e itens de data na loja da temporada (2026-11-29). Datas e fatores são premissas no Strapi | 👤 🔧 | E3.10 |
 | ⬜ **Espaços Spatial**: stand de vendas, Prefeitura Virtual e showroom | 👤 | E4.4; plataforma externa |
 | ⬜ **Live Ops** em ondas: anel A2, franquias e food trucks, mineração e combustível, energia, staking, transporte, marcas, mobile e idiomas | 🔧 👤 | Etapa 5 do ROADMAP; cada onda só abre com o painel econômico saudável |
 
