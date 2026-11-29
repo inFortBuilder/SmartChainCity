@@ -2510,6 +2510,8 @@ export function createServidor(map) {
   let routineCat = null;
   /** O catálogo da rotina (descanso, higiene, deslocamento e a passagem do ônibus), uma vez. */
   const routineCatalog = async () => (routineCat ??= await call(API.game, '/v1/catalog/routine'));
+  /** Imóveis de um bairro (público), para o mapa desenhar as casas (imoveis.js). */
+  const districtProperties = async (order) => (await call(API.world, `/v1/world/cities/${CITY}/districts/${order}/properties`)).properties;
   /** O catálogo da loja do jogo (uma vez). */
   const shopCatalog = async () => (shopCat ??= await call(API.game, '/v1/catalog/shop'));
   call(API.game, '/v1/catalog/pharmacy')
@@ -2530,6 +2532,7 @@ export function createServidor(map) {
     avatarPost,
     shopCatalog,
     routineCatalog,
+    districtProperties,
     /** Os carros da conta (GET /v1/vehicles, do último refresh). */
     myCars: () => cars ?? [],
     /** A moradia do avatar (GET /v1/avatars/:id/housing, do último refresh), ou null. */

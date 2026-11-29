@@ -31,6 +31,7 @@ import { applyLight, cityHour } from './ceu.js';
 import { createWeather } from './clima.js';
 import { createPlazas } from './pracas.js';
 import { createRideApp } from './ewgo.js';
+import { createHouses } from './imoveis.js';
 import { createCC0 } from './texturas-cc0.js';
 import { createMercado } from './mercado.js';
 
@@ -258,6 +259,8 @@ let workplaces = null;
 let plazas = null;
 /** EWgo: carro por aplicativo (ewgo.js), chamado pelo celular. */
 let rides = null;
+/** Biblioteca de imóveis: as casas dos jogadores nos lotes (imoveis.js). ?imoveis=0 desliga. */
+let houses = null;
 /** Texturas e luz de ambiente CC0 de .local/cc0 (texturas-cc0.js). ?cc0=0 desliga. */
 let cc0 = null;
 /** Pedestres nas calçadas do street view (pedestres.js, fase 3). */
@@ -872,7 +875,7 @@ try {
       loadGltf: (url) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url),
       onPlaceClick: (p) => clickPlace(p),
       // A câmera e a calçada desviam dos prédios: os de LOD (Centro Administrativo, spike) e os da gestão.
-      blockers: () => [...progressive, gestao?.group, streetMarket?.group, ...(streetStores?.groups ?? []), ...(workplaces?.groups ?? [])],
+      blockers: () => [...progressive, gestao?.group, streetMarket?.group, ...(streetStores?.groups ?? []), ...(workplaces?.groups ?? []), ...(houses?.blockers() ?? [])],
       // O salão do Mercado da Prefeitura (mercado-rua.js): anda-se dentro dele, na altura do meio-fio.
       extraWalkable: (x, z) => !!streetMarket?.walkable(x, z) || !!streetStores?.walkable(x, z) || !!workplaces?.walkable(x, z) || !!plazas?.walkable(x, z),
       extraFloor: (x, z) => streetMarket?.floorAt(x, z) ?? streetStores?.floorAt(x, z) ?? workplaces?.floorAt(x, z) ?? plazas?.floorAt(x, z) ?? null,
@@ -945,6 +948,17 @@ try {
     weather = createWeather({ THREE, scene, camera, streetView, sky, sounds: () => sounds });
     // EWgo (carro por aplicativo): a corrida é paga no embarque pelo game-core. ?ewgo=0 desliga.
     if (PARAMS.get('ewgo') !== '0') rides = createRideApp({ THREE, scene, streetView, servidor });
+    // Biblioteca de imóveis: a casa de cada lote com imóvel, com a frente para a rua; "E Entrar" na porta.
+    if (PARAMS.get('imoveis') !== '0') {
+      houses = createHouses({
+        THREE, scene, streetView,
+        loadGltf: (url) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url),
+        lotRing, lotNear,
+        districtOf: (i) => lots?.district?.[i] ?? null,
+        fetchDistrict: (d) => servidor.districtProperties(d),
+        onEnter: (i) => void enterLot(i),
+      });
+    }
     // Celular (C): carteira, status, GPS, carro, chat e mapa, sem sair da rua.
     phone = createPhone({ streetView, servidor, minimap, places: () => phonePlaces(), playerCar, weather: () => weather?.current(), chat: multiplayer.chat, rides });
     // Volta de uma visita: ?rua=x,z,rumo põe o avatar de novo na rua, onde estava.
@@ -955,7 +969,7 @@ try {
       history.replaceState(null, '', location.pathname);
     }
   }
-  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, rides: () => rides, cc0: () => cc0, roadGraph: () => roadGraph, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
+  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, rides: () => rides, houses: () => houses, cc0: () => cc0, roadGraph: () => roadGraph, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
 
   // Spike E0.9: ?spike (ou ?spike=20) mede download, FPS e 20 prédios com LOD.
   const spikeParam = new URLSearchParams(location.search).get('spike');
@@ -1054,6 +1068,7 @@ renderer.setAnimationLoop((now) => {
   weather?.update(dt);
   plazas?.update();
   rides?.update(dt);
+  houses?.update();
   playerCar?.update(dt);
   roadGraph?.update();
   roadKit?.update();
