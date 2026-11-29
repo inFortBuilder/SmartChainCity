@@ -1,6 +1,6 @@
 # ADR-0009 — Cliente web nativo (Three.js) para a cidade e os prédios de jogadores
 
-- **Status:** Aceito e verificado pelo spike E0.9 (2026-11-12)
+- **Status:** Substituído pelo [ADR-0017](0017-cliente-unity6-urp.md) em 2026-11-29 (antes: aceito e verificado pelo spike E0.9, 2026-11-12)
 - **Data:** 2026-10-18
 - **Trilhas afetadas:** client · backend · tools · infra
 

@@ -1,6 +1,6 @@
 # ADR-0015 — Render realista no Three.js e biblioteca 3D própria para venda no jogo
 
-- **Status:** Proposto
+- **Status:** Proposto. A parte de render (Three.js) foi substituída pelo [ADR-0017](0017-cliente-unity6-urp.md) em 2026-11-29; as regras de licença e o SCC Kit continuam valendo
 - **Data:** 2026-11-21
 - **Trilhas afetadas:** client · tools · metaverse · legal · econ
 
