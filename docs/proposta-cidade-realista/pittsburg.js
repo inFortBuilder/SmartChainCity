@@ -939,7 +939,8 @@ try {
         ...(plazas?.places() ?? []),
       ];
       phonePlaces = places;
-      minimap = createMinimap({ streetView, places, cars: () => traffic?.positions() ?? [], peds: () => pedestrians?.debug().peds ?? [], signals: () => signals });
+      // O minimapa vai para dentro do celular (app Mapas): o canto da tela fica livre. ?minimapa=tela o deixa no canto.
+      minimap = createMinimap({ streetView, places, cars: () => traffic?.positions() ?? [], peds: () => pedestrians?.debug().peds ?? [], signals: () => signals, docked: PARAMS.get('minimapa') !== 'tela' });
     }
     weather = createWeather({ THREE, scene, camera, streetView, sky, sounds: () => sounds });
     // EWgo (carro por aplicativo): a corrida é paga no embarque pelo game-core. ?ewgo=0 desliga.

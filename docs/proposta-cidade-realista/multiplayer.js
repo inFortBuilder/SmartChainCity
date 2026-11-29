@@ -19,6 +19,8 @@ import { REALTIME_URLS, districtKey, realtimeFor } from './realtime-shard.js';
 const REALTIME = REALTIME_URLS[0];
 
 /** O próximo evento da agenda do realtime (dirigível, datas marcadas), no topo do chat. */
+/** O próximo evento da agenda, em texto (o celular mostra em Conversas). */
+let agendaText = '';
 async function showAgenda() {
   const el = document.querySelector('[data-mp-agenda]');
   if (!el) return;
@@ -31,9 +33,11 @@ async function showAgenda() {
       const at = new Date(e.at);
       const today = at.toDateString() === new Date().toDateString();
       el.textContent = `Próximo: ${e.title} ${today ? 'às' : 'em ' + at.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às'} ${at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+      agendaText = el.textContent;
     }
   } catch {
     el.hidden = true;
+    agendaText = '';
   }
 }
 setInterval(() => void showAgenda(), 10 * 60_000);
@@ -390,7 +394,8 @@ export function createMultiplayer(map) {
       token = null;
       return;
     }
-    panel.hidden = false;
+    // Na rua, o chat do bairro fica no celular (app Conversas): o painel sai da tela.
+    panel.hidden = !!map.getStreetView?.()?.active?.();
     token = session.token;
     const district = districtHere() ?? roomDistrict;
     if (district === null || district === undefined) {
@@ -472,6 +477,8 @@ export function createMultiplayer(map) {
         return () => listeners.delete(fn);
       },
       connected: () => !!room,
+      /** O próximo evento da agenda ("Próximo: Dirigível da Prefeitura às 15:00"), ou ''. */
+      agenda: () => agendaText,
       district: () => roomDistrict,
       online: () => pins.size + (room ? 1 : 0),
     },

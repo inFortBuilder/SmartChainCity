@@ -211,6 +211,13 @@ const CSS = `
   .cv-aviso { flex: none; background: #fff; color: #667781; font-size: 12px; text-align: center; padding: 6px; }
 
   /* Mapas: GPS no estilo dos apps de mapa */
+  .mp-cab { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 4px; }
+  .mp-cab button { border: 0; background: none; color: #1a73e8; font: 600 17px system-ui; cursor: pointer; padding: 4px 2px; }
+  .mp-cab b { font-size: 20px; color: #111; }
+  .mp-mini { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 12px 8px; }
+  .mp-mini canvas { width: 176px; height: 176px; border-radius: 50%; box-shadow: 0 3px 10px rgba(0,0,0,.25); border: 3px solid #fff; }
+  .mp-mini small { color: #5f6368; font-size: 12px; }
+  .cv-agenda { flex: none; background: #fff8c5; color: #54480c; font-size: 12.5px; padding: 8px 14px; border-bottom: .5px solid #e5e7eb; }
   .mp-busca { flex: none; margin: 4px 12px 10px; display: flex; align-items: center; gap: 8px; background: #f1f3f4; border-radius: 24px; padding: 10px 14px; color: #5f6368; }
   .mp-busca input { flex: 1; border: 0; background: none; font: 15px system-ui; color: #111; outline: none; min-width: 0; }
   .mp-lugares { flex: 1; overflow: auto; }
@@ -355,6 +362,7 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
         <span class="cv-meio"><b>${esc(nome)}</b><span>${last ? esc(`${last.kind === 'chat' ? (last.mine ? 'Você: ' : `${last.name}: `) : ''}${last.text}`) : 'Sem mensagens ainda'}</span></span>
         <span class="cv-lado${n ? ' novo' : ''}">${last ? hhmm(last.at) : ''}${n ? `<em>${n}</em>` : ''}</span></button>`;
     return `<div class="cv-cab"><button type="button" data-voltar aria-label="Início">‹</button><h5>Conversas</h5></div>
+      ${chat?.agenda?.() ? `<p class="cv-agenda" data-cv-agenda>📅 ${esc(chat.agenda())}</p>` : ''}
       <div class="cv-lista" data-cv-lista>
         ${item('bairro', '🏘️', district != null ? `Bairro ${district + 1}` : 'Bairro', lastB, nB)}
         ${item('prefeitura', '🏛️', 'Prefeitura (avisos)', lastE, nE)}
@@ -476,7 +484,8 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
     const list = places().filter((p) => !filter || p.label.toLowerCase().includes(filter.toLowerCase()));
     const ic = (id) => ({ loja: '🛍️', farmacia: '💊', mercado: '🛒', trabalho: '💼' })[id] ?? (String(id).startsWith('praca') ? '🌳' : '📍');
     const a = streetView.position();
-    return `<div class="mp-busca"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5f6368" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    const mini = minimap?.docked?.() ? `<div class="mp-mini" data-mp-mini><small>Ruas em volta · N no anel</small></div>` : '';
+    return `<div class="mp-cab"><button type="button" data-voltar aria-label="Voltar ao início">‹ Início</button><b>Mapas</b></div>${mini}<div class="mp-busca"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#5f6368" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input data-mp-busca placeholder="Para onde?" value="${esc(filter)}" aria-label="Buscar destino" /></div>${sem}
       <div class="mp-lugares">${list.length ? list.map((p) => `<button class="mp-lugar" type="button" data-ir="${esc(p.id)}"><i>${ic(p.id)}</i><span>${esc(p.label)}<small>${distText(Math.hypot(p.x - a.x, p.z - a.z))} em linha reta</small></span></button>`).join('') : '<p style="color:#5f6368;padding:12px 16px">Nenhum lugar com esse nome por perto.</p>'}</div>`;
   }
@@ -600,7 +609,11 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
       const fundo = tela.querySelector('[data-cv-fundo]');
       if (fundo) fundo.scrollTop = fundo.scrollHeight;
     }
-    if (screen === 'mapas') drawNav();
+    if (screen === 'mapas') {
+      const slot = tela.querySelector('[data-mp-mini]');
+      if (slot && minimap?.canvas) slot.prepend(minimap.canvas);
+      drawNav();
+    }
     refreshBadge();
   }
 

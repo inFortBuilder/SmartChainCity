@@ -11,6 +11,9 @@
 // quando o avatar sai 15 m dela. No minimapa, a rota é a linha amarela; embaixo, a distância que falta.
 // Chegando a 12 m do lugar, o GPS avisa e desliga.
 //
+// Com `docked`, o minimapa sai da tela (o canto fica livre) e vai para dentro do celular: o app Mapas pega o canvas
+// (`canvas`) e mostra em cima da lista de destinos; ele continua sendo desenhado (e o GPS calculado) do mesmo jeito.
+//
 // O app Mapas do celular (celular.js) desenha a mesma rota num mapa claro: `nav()` entrega a rota, o lugar e
 // um quadro das ruas em cores claras (`light`), feito junto com o do minimapa.
 //
@@ -36,7 +39,7 @@ export const routeLength = (x, z, pts) => pts.reduce((s, p, i) => s + Math.hypot
 /** Rota pelas ruas de `from` até `to` (grade de 2 m), ou null. */
 export const roadRoute = (isRoad, from, to, opt = GPS) => findPath(isRoad, from, to, opt);
 
-export function createMinimap({ streetView, places = () => [], cars = () => [], peds = () => [], signals = () => null, opt = MINIMAP, gps = GPS }) {
+export function createMinimap({ streetView, places = () => [], cars = () => [], peds = () => [], signals = () => null, opt = MINIMAP, gps = GPS, docked = false }) {
   // Destinos fora da lista do jogo (o ponto de ônibus do Coletivo, celular.js): entram com goTo().
   const extra = [];
   const allPlaces = () => [...places(), ...extra];
@@ -215,7 +218,8 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
   let last = 0;
   function update() {
     const on = streetView.active();
-    box.hidden = !on;
+    // Dentro do celular: o canto da tela fica sempre livre.
+    box.hidden = !on || docked;
     if (!on) return;
     const now = performance.now();
     // 15 quadros por segundo bastam para o minimapa.
@@ -251,6 +255,9 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
 
   return {
     update,
+    /** O canvas do minimapa (o celular o mostra no app Mapas quando `docked`). */
+    canvas,
+    docked: () => docked,
     /**
      * Para o app Mapas do celular: a rota de agora ({place, points}) ou null, o quadro claro das ruas e onde ele
      * fica no mundo ({x0, z0, size}, em metros).
