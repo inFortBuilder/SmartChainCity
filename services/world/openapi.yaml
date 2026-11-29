@@ -44,6 +44,12 @@ paths:
       security: [{},{"bearer":[]}]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"order","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/districts/{order}/properties:
+    get:
+      summary: "GET /v1/world/cities/:code/districts/:order/properties"
+      tags: ["cities"]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"order","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}:
     get:
       summary: "Um lote"
