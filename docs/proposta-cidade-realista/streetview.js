@@ -25,15 +25,16 @@ const CAM = { dist: 4.5, minDist: 2, maxDist: 14, height: 1.6 };
  * Calçada em volta do avatar. PREMISSAS: 3 m de largura ao lado de toda rua (o OSM quase nunca
  * desenha a calçada), meio-fio de 15 cm, grade de 0,5 m num raio de 40 m, refeita a cada 20 m.
  */
-export const SIDEWALK = { width: 3, curb: 0.15, cell: 0.5, radius: 40, rebuildAt: 20 };
+export const SIDEWALK = { width: 3, curb: 0.15, cell: 0.5, radius: 40, rebuildAt: 20, guia: 0.15, sarjeta: 0.35 };
 const JUMP = { speed: 4.2, gravity: 9.8 };
 /** Virada no lugar: começa acima de 100°, gira a 7 rad/s (~400°/s) e termina a 20° do rumo pedido. */
 const TURN = { start: 1.75, rate: 7, done: 0.35 };
 
 /**
- * Grade da calçada em volta de (cx, cz): 1 = rua, 2 = calçada, 0 = fora. A distância até a rua sai de
- * uma transformada de distância em duas passadas (chamfer 1/√2), sem testar os vizinhos um a um.
- * `blocked(x, z)` tira da calçada o chão dos prédios.
+ * Grade da calçada em volta de (cx, cz): 1 = rua, 2 = calçada, 0 = fora. A distância até a rua (em células)
+ * é a euclidiana até a beira do asfalto: nas células encostadas na rua, a beira é achada por bissecção; daí
+ * cada célula herda, em duas passadas, o ponto da beira mais perto de um vizinho. A borda de fora fica
+ * paralela à rua, sem os cantos do chanfro nem a ondulação de medir até o centro da célula de rua. `blocked(x, z)` tira da calçada o chão dos prédios (`blk` marca essas células).
  */
 export function buildSidewalkGrid(isRoad, cx, cz, blocked = () => false, opt = SIDEWALK) {
   const n = Math.ceil((opt.radius * 2) / opt.cell);
@@ -49,41 +50,66 @@ export function buildSidewalkGrid(isRoad, cx, cz, blocked = () => false, opt = S
       if (isRoad(x, z)) { kind[r * n + c] = 1; dist[r * n + c] = 0; }
     }
   }
-  const D = Math.SQRT2;
+  // O ponto da beira do asfalto mais perto de cada célula (em células; NaN = nenhum ainda).
+  const sx = new Float32Array(n * n).fill(NaN), sz = new Float32Array(n * n).fill(NaN);
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       const k = r * n + c;
-      let d = dist[k];
-      if (c > 0) d = Math.min(d, dist[k - 1] + 1);
-      if (r > 0) {
-        d = Math.min(d, dist[k - n] + 1);
-        if (c > 0) d = Math.min(d, dist[k - n - 1] + D);
-        if (c < n - 1) d = Math.min(d, dist[k - n + 1] + D);
+      if (kind[k] === 1) continue;
+      for (const [dc, dr] of N4) {
+        const cc = c + dc, rr = r + dr;
+        if (cc < 0 || rr < 0 || cc >= n || rr >= n || kind[rr * n + cc] !== 1) continue;
+        // Bissecção do centro desta célula (fora) até o da vizinha (rua).
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 6; i++) {
+          const m = (lo + hi) / 2;
+          if (isRoad(x0 + (c + 0.5 + dc * m) * opt.cell, z0 + (r + 0.5 + dr * m) * opt.cell)) hi = m;
+          else lo = m;
+        }
+        const t = (lo + hi) / 2;
+        if (t < dist[k]) { dist[k] = t; sx[k] = c + dc * t; sz[k] = r + dr * t; }
       }
-      dist[k] = d;
     }
+  }
+  const relax = (k, j) => {
+    if (Number.isNaN(sx[j]) || kind[k] === 1) return;
+    const d = Math.hypot((k % n) - sx[j], ((k / n) | 0) - sz[j]);
+    if (d < dist[k]) { dist[k] = d; sx[k] = sx[j]; sz[k] = sz[j]; }
+  };
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const k = r * n + c;
+      if (c > 0) relax(k, k - 1);
+      if (r > 0) {
+        relax(k, k - n);
+        if (c > 0) relax(k, k - n - 1);
+        if (c < n - 1) relax(k, k - n + 1);
+      }
+    }
+    for (let c = n - 2; c >= 0; c--) relax(r * n + c, r * n + c + 1);
   }
   for (let r = n - 1; r >= 0; r--) {
     for (let c = n - 1; c >= 0; c--) {
       const k = r * n + c;
-      let d = dist[k];
-      if (c < n - 1) d = Math.min(d, dist[k + 1] + 1);
+      if (c < n - 1) relax(k, k + 1);
       if (r < n - 1) {
-        d = Math.min(d, dist[k + n] + 1);
-        if (c < n - 1) d = Math.min(d, dist[k + n + 1] + D);
-        if (c > 0) d = Math.min(d, dist[k + n - 1] + D);
+        relax(k, k + n);
+        if (c < n - 1) relax(k, k + n + 1);
+        if (c > 0) relax(k, k + n - 1);
       }
-      dist[k] = d;
     }
+    for (let c = 1; c < n; c++) relax(r * n + c, r * n + c - 1);
   }
   const maxCells = opt.width / opt.cell;
+  const blk = new Uint8Array(n * n);
   let sidewalk = 0;
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       const k = r * n + c;
       if (kind[k] || dist[k] > maxCells) continue;
       const x = x0 + (c + 0.5) * opt.cell, z = z0 + (r + 0.5) * opt.cell;
-      if (blocked(x, z)) continue;
+      if (blocked(x, z)) { blk[k] = 1; continue; }
       kind[k] = 2;
       sidewalk++;
     }
@@ -92,7 +118,7 @@ export function buildSidewalkGrid(isRoad, cx, cz, blocked = () => false, opt = S
     const c = Math.floor((x - x0) / opt.cell), r = Math.floor((z - z0) / opt.cell);
     return c < 0 || r < 0 || c >= n || r >= n ? -1 : kind[r * n + c];
   };
-  return { n, x0, z0, cell: opt.cell, kind, dist, sidewalk, cx, cz, at };
+  return { n, x0, z0, cell: opt.cell, kind, dist, blk, maxCells, sidewalk, cx, cz, at };
 }
 
 // Marching squares, versão preenchida: para cada caso (bits dos 4 cantos: 1 = c0, 2 = c1, 4 = c2, 8 = c3),
@@ -109,46 +135,119 @@ const MS_EDGE = [
 ];
 
 /**
- * Malha da calçada a partir da grade: o topo (a \`top\`) com a borda em diagonal, em vez de degraus de
- * 0,5 m, e a face do meio-fio (de \`top\` até \`bottom\`) ao longo da borda. Posições e normais prontas para
- * um BufferGeometry, sem índice.
+ * Malha da calçada a partir da grade (marching squares). A borda corta cada aresta da grade no lugar certo, e
+ * não no meio dela (o meio dava degraus de 45°, "chanfrados"):
+ * - do lado da rua, na beira do asfalto: `isRoad` por bissecção (7 passos, ~4 mm). A borda segue a rua: reta na
+ *   reta e curva na curva;
+ * - na borda de fora, onde a distância até a rua passa da largura (interpolada): paralela à rua;
+ * - junto de um prédio, na parede: `blocked` por bissecção.
+ * Do lado da rua vai a guia, como numa rua de verdade: a face do meio-fio e uma faixa de 15 cm no alto em
+ * concreto mais claro, e a sarjeta (35 cm) no asfalto. O resto da borda desce até o chão com a cor da calçada.
+ * Posições e normais prontas para um BufferGeometry, sem índice, em dois grupos: 0 = calçada, 1 = guia e sarjeta.
  */
-export function sidewalkMesh(grid, top, bottom) {
-  const { n, x0, z0, cell, kind } = grid;
-  const pos = [];
-  const nor = [];
-  const filled = (r, c) => kind[r * n + c] >= 2;
+export function sidewalkMesh(grid, top, bottom, { isRoad = null, blocked = null, opt = SIDEWALK } = {}) {
+  const { n, x0, z0, cell, kind, dist, blk } = grid;
+  const T = grid.maxCells ?? opt.width / opt.cell;
+  const main = { pos: [], nor: [] };
+  const curb = { pos: [], nor: [] };
+  const filled = (k) => kind[k] >= 2;
   const px = new Float64Array(8), pz = new Float64Array(8);
+  const road = new Uint8Array(8); // o meio da aresta é a beira do asfalto
+  const K = new Int32Array(4);
+  const EC = [[0, 1], [1, 2], [2, 3], [3, 0]];
+  /** Bissecção entre a (fora do conjunto) e b (dentro): a fração de a até b onde a borda passa. */
+  const bisect = (inside, ax, az, bx, bz) => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 7; i++) {
+      const m = (lo + hi) / 2;
+      if (inside(ax + (bx - ax) * m, az + (bz - az) * m)) hi = m;
+      else lo = m;
+    }
+    return (lo + hi) / 2;
+  };
+  const tri = (out, a, b, c, ny = 1) => {
+    out.pos.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) out.nor.push(0, ny, 0);
+  };
+  const wall = (out, ax, az, bx, bz, y0, y1) => {
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dz / len, nz = -dx / len;
+    for (const [x, y, z] of [[ax, y1, az], [bx, y1, bz], [bx, y0, bz], [ax, y1, az], [bx, y0, bz], [ax, y0, az]]) {
+      out.pos.push(x, y, z);
+      out.nor.push(nx, 0, nz);
+    }
+    return [nx, nz];
+  };
   for (let r = 0; r < n - 1; r++) {
     for (let c = 0; c < n - 1; c++) {
-      const code = (filled(r, c) ? 1 : 0) | (filled(r, c + 1) ? 2 : 0) | (filled(r + 1, c + 1) ? 4 : 0) | (filled(r + 1, c) ? 8 : 0);
+      K[0] = r * n + c; K[1] = r * n + c + 1; K[2] = (r + 1) * n + c + 1; K[3] = (r + 1) * n + c;
+      const code = (filled(K[0]) ? 1 : 0) | (filled(K[1]) ? 2 : 0) | (filled(K[2]) ? 4 : 0) | (filled(K[3]) ? 8 : 0);
       if (!code) continue;
       const xa = x0 + (c + 0.5) * cell, xb = xa + cell, za = z0 + (r + 0.5) * cell, zb = za + cell;
-      // Cantos c0 (r, c), c1 (r, c+1), c2 (r+1, c+1), c3 (r+1, c) e os meios das arestas.
       px[0] = xa; pz[0] = za; px[1] = xb; pz[1] = za; px[2] = xb; pz[2] = zb; px[3] = xa; pz[3] = zb;
-      px[4] = (xa + xb) / 2; pz[4] = za; px[5] = xb; pz[5] = (za + zb) / 2; px[6] = (xa + xb) / 2; pz[6] = zb; px[7] = xa; pz[7] = (za + zb) / 2;
+      for (let e = 0; e < 4; e++) {
+        const [u, v] = EC[e];
+        const fu = filled(K[u]), fv = filled(K[v]);
+        let tt = 0.5;
+        road[4 + e] = 0;
+        if (fu !== fv) {
+          const [a, b] = fu ? [u, v] : [v, u]; // a: calçada; b: fora
+          const kb = K[b];
+          if (kind[kb] === 1 && isRoad) {
+            tt = bisect(isRoad, px[a], pz[a], px[b], pz[b]);
+            road[4 + e] = 1;
+          } else if (blk?.[kb] && blocked) {
+            tt = bisect(blocked, px[a], pz[a], px[b], pz[b]);
+          } else {
+            const da = dist[K[a]], db = dist[kb];
+            tt = Number.isFinite(db) && db > da ? (T - da) / (db - da) : 0.5;
+          }
+          tt = Math.min(0.98, Math.max(0.02, tt));
+          // A fração vale de a até b: no índice da aresta (de u até v), inverte se a = v.
+          if (a === v) tt = 1 - tt;
+        }
+        px[4 + e] = px[u] + (px[v] - px[u]) * tt;
+        pz[4 + e] = pz[u] + (pz[v] - pz[u]) * tt;
+      }
       const poly = MS_FILL[code];
       // Ordem invertida: a face de cima fica virada para +Y (vista de cima, no sentido anti-horário).
       for (let i = 1; i < poly.length - 1; i++) {
-        for (const v of [poly[0], poly[i + 1], poly[i]]) {
-          pos.push(px[v], top, pz[v]);
-          nor.push(0, 1, 0);
-        }
+        const v0 = poly[0], v1 = poly[i + 1], v2 = poly[i];
+        tri(main, [px[v0], top, pz[v0]], [px[v1], top, pz[v1]], [px[v2], top, pz[v2]]);
       }
       const edge = MS_EDGE[code];
       for (let i = 0; i < edge.length; i += 2) {
         const a = edge[i], b = edge[i + 1];
-        const dx = px[b] - px[a], dz = pz[b] - pz[a];
-        const len = Math.hypot(dx, dz) || 1;
-        const nx = dz / len, nz = -dx / len;
-        for (const [v, y] of [[a, top], [b, top], [b, bottom], [a, top], [b, bottom], [a, bottom]]) {
-          pos.push(px[v], y, pz[v]);
-          nor.push(nx, 0, nz);
+        if (road[a] && road[b]) {
+          // Guia: a face do meio-fio, a faixa clara no alto (para dentro) e a sarjeta no asfalto (para fora).
+          let [nx, nz] = wall(curb, px[a], pz[a], px[b], pz[b], bottom, top);
+          // Para fora é para o asfalto.
+          const mx = (px[a] + px[b]) / 2, mz = (pz[a] + pz[b]) / 2;
+          if (!isRoad(mx + nx * 0.1, mz + nz * 0.1)) { nx = -nx; nz = -nz; }
+          // A sarjeta fica acima das peças do kit de ruas (kit-ruas.js, 3 cm acima da rua).
+          const g = opt.guia, s = opt.sarjeta, yt = top + 0.003, ys = bottom + 0.045;
+          const A = [px[a], yt, pz[a]], B = [px[b], yt, pz[b]];
+          const Ai = [px[a] - nx * g, yt, pz[a] - nz * g], Bi = [px[b] - nx * g, yt, pz[b] - nz * g];
+          tri(curb, A, Bi, B);
+          tri(curb, A, Ai, Bi);
+          const As = [px[a], ys, pz[a]], Bs = [px[b], ys, pz[b]];
+          const Ao = [px[a] + nx * s, ys, pz[a] + nz * s], Bo = [px[b] + nx * s, ys, pz[b] + nz * s];
+          tri(curb, As, Bs, Bo);
+          tri(curb, As, Bo, Ao);
+        } else {
+          wall(main, px[a], pz[a], px[b], pz[b], bottom, top);
         }
       }
     }
   }
-  return { position: new Float32Array(pos), normal: new Float32Array(nor), triangles: pos.length / 9 };
+  const count = main.pos.length / 3;
+  return {
+    position: new Float32Array([...main.pos, ...curb.pos]),
+    normal: new Float32Array([...main.nor, ...curb.nor]),
+    groups: [{ start: 0, count }, { start: count, count: curb.pos.length / 3 }],
+    triangles: (main.pos.length + curb.pos.length) / 9,
+  };
 }
 
 /** Índice dos triângulos das ruas no plano XZ, em grade (formato CSR). */
@@ -354,7 +453,9 @@ export function createStreetView({
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  const tiles = new THREE.Mesh(new THREE.BufferGeometry(), tileMat);
+  // A guia (meio-fio de concreto cinza) e a sarjeta.
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xc4c5c2, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const tiles = new THREE.Mesh(new THREE.BufferGeometry(), [tileMat, curbMat]);
   tiles.receiveShadow = true;
   tiles.frustumCulled = false;
   tiles.visible = false;
@@ -408,11 +509,12 @@ export function createStreetView({
     const t0 = performance.now();
     refreshBoxes(x, z);
     walk = buildSidewalkGrid(index.isRoad, x, z, insideBox);
-    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y);
+    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y, { isRoad: index.isRoad, blocked: insideBox });
     tiles.geometry.dispose();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3));
+    for (const [i, gr] of m.groups.entries()) g.addGroup(gr.start, gr.count, i);
     // UV pelo mundo (a cada 2,5 m), para uma textura de concreto (texturas-cc0.js); na face do meio-fio, x + z e a altura.
     const uv = new Float32Array((m.position.length / 3) * 2);
     for (let i = 0, j = 0; i < m.position.length; i += 3, j += 2) {
