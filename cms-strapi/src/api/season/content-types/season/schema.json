@@ -18,6 +18,7 @@
     "levelPriceScity": { "type": "integer", "required": true, "default": 5, "min": 1 },
     "damageCutPerLevel": { "type": "decimal", "required": true, "default": 0.1, "min": 0, "max": 0.1 },
     "items": { "type": "component", "repeatable": true, "component": "game.season-item" },
+    "shop": { "type": "component", "repeatable": true, "component": "game.season-shop-item" },
     "conferir": { "type": "json" }
   }
 }

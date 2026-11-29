@@ -23,7 +23,7 @@ export const TEXT_FIELDS: Record<string, string[]> = {
   'api::attribute-multiplier.attribute-multiplier': [],
   'api::property-type.property-type': ['label', 'description'],
   'api::event-group.event-group': ['label'],
-  'api::season.season': ['label', 'items.label'],
+  'api::season.season': ['label', 'items.label', 'shop.label'],
   'api::dated-event.dated-event': ['label', 'description'],
 };
 

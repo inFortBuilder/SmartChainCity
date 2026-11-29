@@ -145,6 +145,7 @@ const TYPES = [
       levelPriceScity: t.levelPriceScity,
       damageCutPerLevel: t.damageCutPerLevel,
       items: t.items.map((i) => ({ level: i.level, code: i.code, label: i.label, effect: i.effect, value: i.value })),
+      shop: (t.shop ?? []).map((i) => ({ code: i.code, label: i.label, effect: i.effect, value: i.value, priceScity: i.priceScity, event: i.event ?? null })),
       conferir: notes(t),
     }),
   },

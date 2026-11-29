@@ -86,7 +86,7 @@ export async function fetchCmsDatedEvents(baseUrl: string, fetchFn: typeof fetch
 
 /** Temporadas do GamePass publicadas no Strapi, com os itens sazonais (E3.10). */
 export async function fetchCmsSeasons(baseUrl: string, fetchFn: typeof fetch = fetch): Promise<Season[]> {
-  const url = `${baseUrl.replace(/\/$/, '')}/api/seasons?pagination[pageSize]=100&populate=items&sort=startsAt`;
+  const url = `${baseUrl.replace(/\/$/, '')}/api/seasons?pagination[pageSize]=100&populate[0]=items&populate[1]=shop&sort=startsAt`;
   const response = await fetchFn(url, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`Strapi respondeu ${response.status} em /api/seasons`);
   const body = (await response.json()) as { data: Parameters<typeof parseSeasons>[0] };

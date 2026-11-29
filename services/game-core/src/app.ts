@@ -140,6 +140,9 @@ import {
   datedFactor,
   eventFactor,
   seasonAt,
+  checkShopBuy,
+  shopItemDto,
+  shopKey,
   weekOf,
 } from './domain/events.js';
 import {
@@ -539,8 +542,9 @@ export async function buildApp(
     // GamePass da temporada: corta a chance de dano do turno (E3.10).
     const season = seasonAt(now());
     const passLevel = passes && season ? await passes.store.level(accountId, season.code) : 0;
-    // Níveis e itens sazonais da temporada: corte de dano e bônus de ganho.
-    const perk = perks(season, passLevel);
+    const shopOwned = passes && season ? await passes.store.itemsOf(accountId, season.code) : [];
+    // Níveis, itens sazonais e os da loja da temporada: corte de dano e bônus de ganho.
+    const perk = perks(season, passLevel, shopOwned);
     // Pet Sitter com algum pet sob cuidado: +20% no turno (E3.1).
     const own = await store.get(id);
     const caring = own?.jobCode === 'pet_sitter' ? (await sitters.current(id, now())).length : 0;
@@ -1543,7 +1547,8 @@ export async function buildApp(
     const accountId = request.headers.authorization ? await player(request) : null;
     const season = seasonAt(now());
     const level = season && accountId && passes ? await passes.store.level(accountId, season.code) : 0;
-    const perk = perks(season, level);
+    const owned = season && accountId && passes ? await passes.store.itemsOf(accountId, season.code) : [];
+    const perk = perks(season, level, owned);
     return {
       origin: eventsOrigin().seasons,
       season: season ? { code: season.code, label: season.label, starts_at: season.startsAt.toISOString(), ends_at: season.endsAt.toISOString() } : null,
@@ -1554,7 +1559,26 @@ export async function buildApp(
       damage_cut: perk.damageCut,
       earn_bonus: perk.earnBonus,
       items: (season?.items ?? []).map((i) => itemDto(i, level)),
+      // Loja da temporada: itens comprados em SCITY, que valem até o fim dela.
+      shop: (season?.shop ?? []).map((i) => shopItemDto(i, owned, now())),
     };
+  });
+
+  // Compra um item da loja da temporada, em SCITY (queima). Uma vez por temporada; o de evento, só no evento.
+  app.post('/v1/gamepass/shop/:code', async (request, reply) => {
+    const accountId = await player(request);
+    const { code } = z.object({ code: z.string().min(1).max(60) }).parse(request.params);
+    const p = passesOn();
+    const t = now();
+    const season = seasonAt(t);
+    const owned = season ? await p.store.itemsOf(accountId, season.code) : [];
+    const { item, wei } = checkShopBuy(season, code, owned, t);
+    // A chave é do item: o clique repetido não cobra de novo.
+    await p.payer.chargeShopItem({ key: shopKey(season!.code, accountId, item.code), accountId, wei, season: season!.code, item: item.code }, request.id);
+    await p.store.addItem(accountId, season!.code, item.code, t);
+    const level = await p.store.level(accountId, season!.code);
+    const perk = perks(season, level, [...owned, item.code]);
+    return reply.status(201).send({ item: shopItemDto(item, [...owned, item.code], t), wei: wei.toString(), damage_cut: perk.damageCut, earn_bonus: perk.earnBonus });
   });
 
   // Sobe o GamePass da temporada para `{level}`, pagando só a diferença em SCITY.
@@ -1570,7 +1594,7 @@ export async function buildApp(
     if (!(await p.store.setLevel(accountId, season!.code, current, level, now()))) {
       throw new AppError('gamepass_conflict', 'Outro pedido mudou o GamePass agora. Tente de novo: a cobrança não se repete.', 409);
     }
-    const perk = perks(season, level);
+    const perk = perks(season, level, await p.store.itemsOf(accountId, season!.code));
     return { level, wei: wei.toString(), damage_cut: perk.damageCut, earn_bonus: perk.earnBonus, items: perk.items };
   });
 
