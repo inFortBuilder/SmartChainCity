@@ -964,7 +964,8 @@ try {
     // Volta de uma visita: ?rua=x,z,rumo põe o avatar de novo na rua, onde estava.
     const rua = PARAMS.get('rua')?.split(',').map(Number);
     if (rua?.length === 3 && rua.every(Number.isFinite)) {
-      const p = streetView.nearestRoad(rua[0], rua[1], 30);
+      // 60 m: a porta de uma casa (imoveis.js) pode ficar longe da rua, no fim do caminho de entrada.
+      const p = streetView.nearestRoad(rua[0], rua[1], 60);
       if (p && streetView.enterAt(p.x, p.z)) streetView.look(rua[2]);
       history.replaceState(null, '', location.pathname);
     }
