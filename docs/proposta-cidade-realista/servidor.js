@@ -775,7 +775,7 @@ export function createServidor(map) {
       const c = d.current;
       const meu = c.all_jobs || c.jobs.includes(a.job.code);
       const total = e.jobs.includes(a.job.code) ? Math.min(1.5, e.factor * c.factor) : c.factor;
-      html += `<p class="pequeno" data-evento-data="${esc(c.code)}">🎊 <strong>${esc(c.label)}</strong> até ${new Date(c.ends_at).toLocaleDateString('pt-BR')}: ${
+      html += `<p class="pequeno" data-evento-data="${esc(c.code)}">🎊 <strong>${esc(c.label)}</strong> até ${new Date(new Date(c.ends_at).getTime() - 1).toLocaleDateString('pt-BR')}: ${
         meu ? `sua profissão ganha ×${c.factor.toLocaleString('pt-BR')}${e.jobs.includes(a.job.code) ? ` (com a semana, ×${total.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} no turno)` : ''}.` : `×${c.factor.toLocaleString('pt-BR')} para ${c.groups.length ? `as profissões de ${c.groups.map(esc).join(' e ')}` : 'outras profissões'}.`
       }${c.description ? ` <span class="muted">${esc(c.description)}</span>` : ''}</p>`;
     } else if (d?.next?.length) {
