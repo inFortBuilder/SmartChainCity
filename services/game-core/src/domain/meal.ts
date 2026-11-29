@@ -89,6 +89,25 @@ export const BUS_FARE_CODE = 'onibus';
 export const isBusFare = (m: Pick<Meal, 'foodCode'>) => m.foodCode === BUS_FARE_CODE;
 
 /**
+ * Corrida de carro por aplicativo (EWgo) na rua: quem não tem carro chama um, que vem buscar e leva até o
+ * destino pelas ruas. A tarifa é uma bandeirada mais o preço por km do caminho; o cliente manda o comprimento da
+ * rota (o game-core não conhece o mapa), e o servidor limita entre 300 m e 5 km. Cobrada na hora do embarque,
+ * pelo ledger, para a queima ("ride_app"); não muda nada no avatar.
+ *
+ * PREMISSAS: bandeirada de 5 THALER e 2 THALER por km (o ônibus custa 3; o próprio carro, 2 de combustível);
+ * de 300 m a 5 km.
+ */
+export const RIDE_APP_CODE = 'ewgo';
+export const RIDE_APP = { baseCents: 5_00n, perKmCents: 2_00n, minMeters: 300, maxMeters: 5_000 };
+export const isRideApp = (m: Pick<Meal, 'foodCode'>) => m.foodCode === RIDE_APP_CODE;
+/** A tarifa da corrida pelo comprimento do caminho (metros), com os limites. */
+export function rideAppFareCents(meters: number, o = RIDE_APP): bigint {
+  if (!Number.isFinite(meters) || meters <= 0) throw new AppError('invalid_ride', 'Distância da corrida inválida.', 400);
+  const m = Math.min(o.maxMeters, Math.max(o.minMeters, Math.round(meters)));
+  return o.baseCents + (o.perKmCents * BigInt(m)) / 1000n;
+}
+
+/**
  * Pet Shop (E3.1): a adoção e os serviços passam pelo mesmo caminho da refeição
  * (cobrança em duas fases, idempotente). O código é `pet:<adocao|serviço>`.
  */
@@ -399,6 +418,32 @@ export function planBusRide(
     accountId: avatar.accountId,
     foodCode: BUS_FARE_CODE,
     priceCents: input.fareCents,
+    effects: { food: 0, energy: 0, health: 0 },
+    status: 'pending',
+    clientKey: input.clientKey,
+    createdAt: now,
+    eatenAt: null,
+  };
+}
+
+/** Confere e monta a corrida do EWgo: as mesmas restrições do ônibus, e mais de 5 km não vai. */
+export function planRideApp(
+  avatar: Avatar,
+  input: { id: string; clientKey: string | null; meters: number; resting: boolean },
+  now: Date,
+): Meal {
+  assertNotInHospital(avatar, now);
+  if (input.resting) throw new AppError('resting', 'O avatar está dormindo.', 409);
+  if (activeConditions(avatar.conditions, now).some((c) => CONDITIONS[c.code].blocksWork)) {
+    throw new AppError('sick', 'O avatar está de cama: sem passeio até melhorar.', 409);
+  }
+  if (input.meters > RIDE_APP.maxMeters) throw new AppError('ride_too_long', 'O EWgo vai até 5 km por corrida.', 409);
+  return {
+    id: input.id,
+    avatarId: avatar.id,
+    accountId: avatar.accountId,
+    foodCode: RIDE_APP_CODE,
+    priceCents: rideAppFareCents(input.meters),
     effects: { food: 0, energy: 0, health: 0 },
     status: 'pending',
     clientKey: input.clientKey,

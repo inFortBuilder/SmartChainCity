@@ -180,6 +180,9 @@ import {
   isMedicine,
   isBusFare,
   planBusRide,
+  RIDE_APP,
+  isRideApp,
+  planRideApp,
   isPetShop,
   isLeisure,
   isHousing,
@@ -676,6 +679,13 @@ export async function buildApp(
     default_commute: 'a_pe',
     // Passagem do ônibus na rua (POST /v1/avatars/:id/bus-ride), o mesmo preço do deslocamento.
     bus_fare: COMMUTES.onibus.costCents.toString(),
+    // Corrida do EWgo (POST /v1/avatars/:id/ride-app): bandeirada + por km, de 300 m a 5 km.
+    ride_app: {
+      base_cents: RIDE_APP.baseCents.toString(),
+      per_km_cents: RIDE_APP.perKmCents.toString(),
+      min_meters: RIDE_APP.minMeters,
+      max_meters: RIDE_APP.maxMeters,
+    },
     // Combustível de uma saída de carro na rua (POST /v1/avatars/:id/drive), o mesmo do deslocamento.
     drive_fuel: COMMUTES.carro.costCents.toString(),
   }));
@@ -684,6 +694,17 @@ export async function buildApp(
   app.post('/v1/avatars/:id/bus-ride', async (request, reply) => {
     const { avatar, done } = await purchase(request, (clientKey) => (current) =>
       planBusRide(current, { id: randomUUID(), clientKey, fareCents: COMMUTES.onibus.costCents, resting: isResting(current, now()) }, now()),
+    );
+    const fresh = (await store.get(avatar.id))!;
+    const at = now();
+    return reply.status(201).send({ ride: mealDto(done), avatar: avatarDto(decayed(fresh, at), at) });
+  });
+
+  // Corrida do EWgo (carro por aplicativo) na rua: {meters}, o comprimento do caminho; paga no embarque.
+  app.post('/v1/avatars/:id/ride-app', async (request, reply) => {
+    const { meters } = z.object({ meters: z.number().positive().max(1_000_000) }).parse(request.body);
+    const { avatar, done } = await purchase(request, (clientKey) => (current) =>
+      planRideApp(current, { id: randomUUID(), clientKey, meters, resting: isResting(current, now()) }, now()),
     );
     const fresh = (await store.get(avatar.id))!;
     const at = now();
@@ -841,7 +862,7 @@ export async function buildApp(
     const meal = await store.beginMeal(avatar.id, avatar.accountId, clientKey, now(), plan(clientKey));
     const done = await settleMeal(meal, request.id);
     if (done.status === 'failed') {
-      const what = isShop(done) ? 'este item' : isHousing(done) ? (done.effects.housing?.kind === 'hotel' ? 'o hotel' : 'o aluguel') : isLicense(done) ? 'a autoescola' : isLeisure(done) ? 'a entrada' : isSchool(done) ? 'a escola' : isPetShop(done) ? 'o Pet Shop' : isMedicine(done) ? 'o remédio' : isBusFare(done) ? 'a passagem' : isPack(done) ? 'o pacote' : 'esta refeição';
+      const what = isShop(done) ? 'este item' : isHousing(done) ? (done.effects.housing?.kind === 'hotel' ? 'o hotel' : 'o aluguel') : isLicense(done) ? 'a autoescola' : isLeisure(done) ? 'a entrada' : isSchool(done) ? 'a escola' : isPetShop(done) ? 'o Pet Shop' : isMedicine(done) ? 'o remédio' : isBusFare(done) ? 'a passagem' : isRideApp(done) ? 'a corrida' : isPack(done) ? 'o pacote' : 'esta refeição';
       throw new AppError('insufficient_thaler', `THALER insuficiente para ${what}.`, 409);
     }
     return { avatar, done };
