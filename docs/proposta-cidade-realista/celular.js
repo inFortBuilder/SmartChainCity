@@ -220,7 +220,8 @@ const CSS = `
   .cv-agenda { flex: none; background: #fff8c5; color: #54480c; font-size: 12.5px; padding: 8px 14px; border-bottom: .5px solid #e5e7eb; }
   .mp-busca { flex: none; margin: 4px 12px 10px; display: flex; align-items: center; gap: 8px; background: #f1f3f4; border-radius: 24px; padding: 10px 14px; color: #5f6368; }
   .mp-busca input { flex: 1; border: 0; background: none; font: 15px system-ui; color: #111; outline: none; min-width: 0; }
-  .mp-lugares { flex: 1; overflow: auto; }
+  .mp-lugares { flex: 1; overflow: auto; scrollbar-width: none; }
+  .mp-lugares::-webkit-scrollbar { display: none; }
   .mp-lugar { display: flex; gap: 12px; align-items: center; width: 100%; border: 0; background: none; text-align: left; padding: 11px 16px; cursor: pointer; color: #111; font: 15px system-ui; }
   .mp-lugar + .mp-lugar { border-top: .5px solid #e5e7eb; }
   .mp-lugar i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #e8f0fe; display: grid; place-items: center; font-style: normal; }
