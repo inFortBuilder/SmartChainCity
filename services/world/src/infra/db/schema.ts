@@ -478,3 +478,33 @@ export const houseLease = world.table(
     check('house_lease_status_check', sql`${t.status} in ('pending', 'paid', 'failed')`),
   ],
 );
+
+/** IPTU e condomínio das unidades dos prédios (E3.11): uma conta por unidade, tipo e período. */
+export const unitBill = world.table(
+  'unit_bill',
+  {
+    id: uuid('id').primaryKey(),
+    unitId: uuid('unit_id')
+      .notNull()
+      .references(() => buildingUnit.id),
+    buildingId: uuid('building_id').notNull(),
+    city: text('city').notNull(),
+    lotId: integer('lot_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    kind: text('kind').notNull(),
+    period: integer('period').notNull(),
+    amountCents: numeric('amount_cents', { precision: 20, scale: 0 }).notNull(),
+    fineCents: numeric('fine_cents', { precision: 20, scale: 0 }).notNull(),
+    dueAt: timestamptz('due_at').notNull(),
+    status: text('status').notNull(),
+    paidAt: timestamptz('paid_at'),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('unit_bill_period_idx').on(t.unitId, t.kind, t.period),
+    index('unit_bill_account_idx').on(t.accountId, t.dueAt),
+    index('unit_bill_pending_idx').on(t.status, t.dueAt),
+    check('unit_bill_kind_check', sql`${t.kind} in ('iptu', 'condominio')`),
+    check('unit_bill_status_check', sql`${t.status} in ('pending', 'paid')`),
+  ],
+);
