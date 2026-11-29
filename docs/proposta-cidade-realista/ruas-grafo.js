@@ -70,9 +70,26 @@ export function smoothLine(pts, width, o = CURVES) {
 /**
  * A forma das ruas pelo grafo (com as curvas): rua é o que fica a meia largura da linha do meio de um trecho.
  * Perto de um cruzamento (ou fim de rua) e fora do quadrado do grafo (com 10 m de folga), vale o asfalto do OSM
- * (`raw`). Índice dos trechos em baldes de 10 m.
+ * (`raw`). Índice dos trechos em baldes de 10 m. `junctions` (kit-ruas.js): no quadrado de uma peça de
+ * cruzamento, rua é o asfalto dela (a cruz: o centro e os braços que existem); o braço que falta num T fica
+ * calçada.
  */
-export function roadShape(graph, raw, { bucket = 10, margin = 10 } = {}) {
+export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = [] } = {}) {
+  const kitNodes = new Set(junctions.map((j) => j.node));
+  /** Dentro do quadrado de uma peça: true/false (asfalto dela ou não); fora de todas: null. */
+  const inJunction = (x, z) => {
+    for (const j of junctions) {
+      const dx = x - j.x, dz = z - j.z, c = Math.cos(j.yaw), s = Math.sin(j.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) > j.hx || Math.abs(lz) > j.hz) continue;
+      const inZ = Math.abs(lx) <= j.ax, inX = Math.abs(lz) <= j.bz;
+      if (inZ && inX) return true;
+      if (inZ) return j.slots[lz >= 0 ? 0 : 2];
+      if (inX) return j.slots[lx >= 0 ? 1 : 3];
+      return false;
+    }
+    return null;
+  };
   const { n, x0, z0, cell } = graph.raster;
   const minX = x0 + margin, minZ = z0 + margin, maxX = x0 + n * cell - margin, maxZ = z0 + n * cell - margin;
   const cols = Math.ceil((maxX - minX) / bucket) + 1;
@@ -90,7 +107,7 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10 } = {}) {
     }
   }
   for (const nd of graph.nodes) {
-    if (nd.kind === 'borda') continue;
+    if (nd.kind === 'borda' || kitNodes.has(nd.id)) continue;
     const w = Math.max(...nd.edges.map((id) => graph.edges[id].width));
     const r = nd.kind === 'fim' ? w * 0.6 + 1 : w * 0.75 + 1.5;
     span(nd.x, nd.z, nd.x, nd.z, r, { seg: false, x: nd.x, z: nd.z, r });
@@ -101,6 +118,8 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10 } = {}) {
     return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
   };
   return (x, z) => {
+    const kit = junctions.length ? inJunction(x, z) : null;
+    if (kit !== null) return kit;
     if (x < minX || z < minZ || x > maxX || z > maxZ) return raw(x, z);
     const list = buckets.get(Math.floor((z - minZ) / bucket) * cols + Math.floor((x - minX) / bucket));
     if (!list) return raw(x, z);
@@ -392,6 +411,8 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
   let graph = null;
   let center = null;
   let shape = null; // { id, fn }: a forma das ruas deste grafo (roadShape)
+  let shapeIds = 0;
+  let rawFn = null;
   const stats = { builds: 0, ms: 0 };
 
   function draw() {
@@ -418,7 +439,8 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
     const t0 = performance.now();
     const raw = (px, pz) => streetView.isRoad(px, pz);
     graph = roadGraph(raw, x, z, opt);
-    shape = { id: stats.builds + 1, fn: roadShape(graph, raw) };
+    shape = { id: ++shapeIds, fn: roadShape(graph, raw) };
+    rawFn = raw;
     stats.ms = Math.round(performance.now() - t0);
     stats.builds++;
     center = { x, z };
@@ -437,6 +459,11 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
     graph: () => graph,
     /** A forma das ruas com as curvas ({ id, fn(x, z) }), para a calçada e a guia (street view, `roadShape`). */
     shape: () => shape,
+    /** As peças de cruzamento do kit (kit-ruas.js): a forma passa a contornar o asfalto delas. */
+    setJunctions(junctions) {
+      if (!graph || !rawFn) return;
+      shape = { id: ++shapeIds, fn: roadShape(graph, rawFn, { junctions }) };
+    },
     debug: () => graph && {
       ...stats,
       nodes: graph.nodes.reduce((acc, n) => ((acc[n.kind] = (acc[n.kind] ?? 0) + 1), acc), {}),
