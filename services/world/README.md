@@ -296,7 +296,15 @@ Fora da blockchain por enquanto: o `UnitNFT` e o `UnitMarket` já existem em [co
 - **Moradia:** a unidade alugada entra em `/internal/v1/accounts/:id/homes` com o `avatar_id` do inquilino. Para o game-core, é moradia regular só desse avatar até o fim do aluguel. A revenda não corta o aluguel pago.
 - Venda e aluguel cobram em duas fases: a unidade (ou a vaga) fica segura, o ledger cobra pela chave da venda ou do aluguel, e só então muda. Com o ledger fora, o job `units.settle` termina.
 - **Premissas:** as taxas (5%, 2% e 10%); até 20 unidades por andar e 1.000 por prédio; e a unidade conta como moradia sem a Prefeitura, porque o prédio já tem alvará.
-- **Ainda não:** o voucher do `UnitMarket` (os contratos estão prontos, à espera da auditoria), IPTU por unidade, condomínio, unidade sem dono que volta ao construtor, e a taxa de alvará e o prazo de obra pela área.
+- **IPTU e condomínio das unidades** ([unit-fees.ts](src/domain/unit-fees.ts)), cobrados de quem controla a unidade (o dono, ou o construtor enquanto não vendeu), no mesmo job `tax.charge` dos lotes:
+
+  | Conta | Valor | Período | Para onde vai |
+  |---|---|---|---|
+  | IPTU da unidade | 0,50 THALER/m² (mín. 5) | a cada 182 dias desde a geração das unidades | `burn/tax` |
+  | Condomínio | 0,20 THALER/m² (mín. 5) | a cada 30 dias | `burn/condo` |
+
+  O lote do prédio não paga IPTU de casa: o imposto fica nas unidades. Sem saldo, entra multa de 10% uma vez. Com conta vencida há mais de 90 dias, a unidade não vai à venda nem para alugar e não é comprada nem alugada até pagar (`unit_tax_default`); tirar a oferta pode. `GET /v1/world/me/taxes` traz `unit_bills` e `unit_due_cents` (somados em `due_cents`), e `POST /v1/world/me/taxes/pay` paga as dos lotes e as das unidades. A unidade alugada continua no nome do dono. Tabela `unit_bill` (migração `0016_iptu_condominio_unidades`). **Premissas:** os valores por m², os períodos e o mínimo.
+- **Ainda não:** o voucher do `UnitMarket` (os contratos estão prontos, à espera da auditoria), unidade sem dono que volta ao construtor, e a taxa de alvará e o prazo de obra pela área.
 
 ## Rodar
 
