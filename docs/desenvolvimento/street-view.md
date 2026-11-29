@@ -36,6 +36,7 @@ Parte da fase 1 do [mundo aberto em terceira pessoa](mundo-aberto-terceira-pesso
   - **Guia, como numa rua de verdade:** do lado da rua, a face do meio-fio e uma faixa de 15 cm no alto, em concreto cinza. No asfalto vai a sarjeta, de 35 cm, acima das peças do kit de ruas. O resto da borda desce até o chão na cor da calçada.
   - A grade com a malha leva ~50–60 ms, a cada 20 m andados.
   - **Ruas com curvas longas e suaves:** a linha do meio dos trechos do grafo (`ruas-grafo.js`) tinha cantos vivos, deixados pelo Douglas-Peucker. Cada dobra virou um arco tangente aos dois lados (`smoothLine`). O raio é o maior que cabe: o arco usa até 45% de cada lado e passa a no máximo 35% da largura da rua (ou 0,5 m) do canto. Uma dobra de 30° numa rua de 8 m vira uma curva de 35 m, com no máximo 1,3° de virada entre os pontos.
+  - **Rua reta fica reta:** antes das curvas, cada cruzamento é endireitado (`straightenJunctions`). O esqueleto ondula onde a rua entra no cruzamento, e as curvas transformavam essa ondulação em "S". Agora o nó vai para onde os eixos das ruas se cruzam: cada eixo é a reta entre os pontos a 15 m de dois braços opostos (no T, o braço que sobra fica perpendicular ao eixo). Os pontos a menos de 0,8 largura do nó saem, e o trecho é simplificado de novo, com tolerância de 30% da largura. O rumo de cada braço (que gira a peça do kit) é medido a 12 m do nó, e não no 2º ponto. No cruzamento de (-241,6; 4462,6), os braços eram 149°, -139°, 69° e -34° (um par a 18° de reto) e ficaram 149°/-34° e 57°/-126°: os dois pares a 3° de reto e a 92° um do outro. As ruas ficam a até 0,7 m de uma reta em 40 m.
   - A fita do kit (com as faixas e a linha amarela) e os carros seguem essas curvas. A calçada e a guia também seguem: com o grafo pronto, a forma da rua passa a ser a meia largura da linha do meio curva (`roadShape`, índice em baldes de 10 m). Perto dos cruzamentos e fora do quadrado do grafo, vale o asfalto do OSM. A calçada é refeita quando o grafo muda.
 - **Prédios:** os prédios com LOD (o Centro Administrativo) e os da gestão entram como caixas orientadas, no espaço do próprio prédio. A caixa alinhada aos eixos de um prédio girado cobria as ruas em volta: no Centro Administrativo, tirava cerca de 230 peças de calçada. O chão dentro do prédio fica fora da calçada.
 - **Câmera:** para 30 cm antes do primeiro prédio entre a cabeça do avatar e ela. Testado com uma parede de 12 m a 6 m atrás do avatar: a câmera parou a 5,2 m, em vez dos 14 m pedidos.
@@ -757,8 +758,9 @@ Cada nó diz o tipo: `cruz` (4 braços), `T` (3), `fim` (1), `borda` (1, na bord
 
 | No grafo | Peça |
 |---|---|
-| Cruzamento de 4 braços em ângulo reto (até 20° fora) | `cruz2`, ou `cruz4` se a rua mais larga passar de 12 m. A peça é girada pelo 1º braço, com a escala pela largura (entre 0,6 e 1,6) |
-| T em ângulo reto | A mesma peça, com o braço que falta coberto pelo piso da calçada |
+| Cruzamento de 4 braços em ângulo reto (até 20° fora) | `cruz2`, ou `cruz4` se a rua mais larga passar de 12 m, girada pelo 1º braço. A peça vem com calçada nos cantos (a 8–17 cm): ela sai, e fica só o asfalto (até 3 cm), com as faixas de pedestre e o "STOP". Cada eixo tem a escala da sua rua (entre 0,6 e 3), para o braço de asfalto da peça (4,52 m na `cruz2`, 12,24 m na `cruz4`, medidos no GLB) ficar com a largura da rua que chega. Os braços são cortados a 3,2 m do miolo, logo depois das faixas de pedestre. Inteiros, com a escala, esticavam até ~14 m em linha reta, e a rua de verdade já tinha dobrado. A fita da rua começa 1,2 m por baixo da peça, para não sobrar fresta quando a rua chega torta |
+| T em ângulo reto | A mesma peça. O braço que falta fica embaixo da calçada do street view (a peça `calcada` não entra mais) |
+| Calçada em volta | A calçada e a guia contornam o asfalto da peça (`junctions` → `roadShape`): no quadrado da peça, rua é o miolo mais os braços que existem. Somem as manchas de asfalto do OSM que sobravam ao lado da peça |
 | Trecho | Uma fita contínua ao longo da linha do meio, na largura da rua, com a textura da `reta2` (ou da `reta4`, acima de 12 m). A textura é recortada do atlas pela transformação afim de três cantos da peça e repetida a cada 5,70 m. Nas dobras, a fita vira em chanfro: as bordas se encontram, e a largura não afina. A fita começa e acaba fora da peça de cruzamento |
 | O resto (X agudo, 5 braços, rua torta) | O asfalto do OSM, que continua por baixo |
 
@@ -777,6 +779,7 @@ Cada nó diz o tipo: `cruz` (4 braços), `T` (3), `fim` (1), `borda` (1, na bord
 - no navegador:
   - em (-1397, 4857), 136 retas e 9 asfaltos; o T dali não é ângulo reto (braços a 44°, 192° e 292°) e ficou com o asfalto do OSM;
   - com a textura do kit no asfalto do OSM, a junta entre as peças e o OSM sumiu (antes, o OSM era cinza claro);
+  - (2026-11-29, ajuste da peça) no T de (-241, 4466), com ruas de 5,7, 8,5 e 8,9 m: a peça ficou sem a calçada dos cantos, com o asfalto na largura das ruas; a calçada e a guia a contornam, e não sobrou asfalto escuro do OSM ao lado;
   - procurando em volta, o grafo achou cruzamentos em ângulo reto, como o de (-2044,6; 4290,9). Ali entraram 2 `cruz2`, 1 T com calçada, 140 retas e 19 asfaltos. Na captura, o cruzamento do kit, com faixas de pedestre e cantos de calçada, recebe a reta com a linha amarela;
   - com `?kit=0`, e com o arquivo tirado de `.local/` (o kit fica `missing`), as ruas voltaram às de hoje, com as listras das faixas;
   - o mapa visto de cima mostra o asfalto do kit nas ruas.

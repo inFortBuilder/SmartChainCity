@@ -5,8 +5,11 @@
 //
 // Com o kit, a cada grafo novo (ruas-grafo.js, refeito a cada 60 m em volta do avatar):
 // - cruzamento de 4 braços em ângulo reto (até 20° fora): a peça de cruzamento de 2 faixas, ou a de 4 se a
-//   rua mais larga passar de 12 m, girada pelo 1º braço e com a escala pela largura;
-// - T em ângulo reto: a mesma peça, com o braço que falta coberto pelo piso da calçada;
+//   rua mais larga passar de 12 m, girada pelo 1º braço. A peça vem com a calçada nos cantos: ela sai (fica só o
+//   asfalto, com as faixas de pedestre e o PARE), e cada eixo da peça tem a escala da sua rua: o braço de asfalto
+//   (4,5 m na de 2 faixas, 12,2 m na de 4, medidos no GLB) fica com a largura da rua que chega. A calçada e a guia
+//   do street view contornam o asfalto da peça (`junctions`, ruas-grafo.js);
+// - T em ângulo reto: a mesma peça; o braço que falta fica embaixo da calçada do street view;
 // - trechos: uma faixa contínua (fita) ao longo da linha do meio, na largura da rua, com a textura da reta de 2
 //   faixas (ou 4, acima de 12 m) recortada do atlas e repetida a cada 5,70 m. Nas dobras, a fita vira em
 //   chanfro (as duas bordas se encontram), sem quebrar a linha amarela. Ela começa e acaba fora da peça de
@@ -17,9 +20,12 @@
 // As peças ficam 3 cm acima do asfalto do OSM. As listras das faixas de pedestre de hoje (faixas.js) saem só
 // dentro das peças de cruzamento, que já trazem as delas; no cruzamento torto (sem peça), elas continuam.
 //
-// PREMISSAS: ângulo reto até 20° fora; 4 faixas acima de 12 m de largura; escala da largura entre 0,6 e 1,6.
+// PREMISSAS: ângulo reto até 20° fora; 4 faixas acima de 12 m de largura; escala de cada eixo entre 0,6 e 3; o
+// asfalto da peça é o que fica até 3 cm de altura (a calçada dela fica a 8–17 cm); os braços da peça são
+// cortados a 3,2 m do quadrado do meio (sobram as faixas de pedestre): com a escala de cada eixo, o braço
+// inteiro esticava até ~14 m em linha reta, e a rua de verdade já tinha dobrado.
 
-export const KIT = { url: '../../.local/rouds/kit-ruas.glb', square: (20 * Math.PI) / 180, wide: 12, minScale: 0.6, maxScale: 1.6, lift: 0.03, max: 2000 };
+export const KIT = { url: '../../.local/rouds/kit-ruas.glb', square: (20 * Math.PI) / 180, wide: 12, minScale: 0.6, maxScale: 3, lift: 0.03, max: 2000, asphaltY: 0.03, armKeep: 3.2, overlap: 1.2 };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -107,48 +113,133 @@ const norm = (x, z) => {
 };
 
 /**
- * As peças para o grafo: lista de {code, x, z, yaw, sx, sz} (os cruzamentos e a calçada dos T) e, em
- * `.streets`, as fitas dos trechos: {code, width, points}. `size(code)` dá {w, l} da peça (do
- * kit-ruas.json, ou das medidas do GLB). Puro, para os testes.
+ * As peças para o grafo: lista de {code, x, z, yaw, sx, sz} (os cruzamentos); em `.streets`, as fitas dos
+ * trechos: {code, width, points}; em `.junctions`, o asfalto de cada peça no mundo (para a calçada contornar):
+ * {node, x, z, yaw, hx, hz, ax, bz, slots}. `size(code)` dá {w, l, arm: {ax, bz}} da peça (`arm`: a meia
+ * largura do braço de asfalto ao longo de z e ao longo de x, medida no GLB sem a calçada). Puro, para os testes.
  */
 export function layout(graph, size, opt = KIT) {
   const out = [];
+  const junctions = [];
   const clamp = (v) => Math.max(opt.minScale, Math.min(opt.maxScale, v));
-  // Quanto cada nó ocupa a partir do centro (meia peça de cruzamento), para as retas começarem fora dele.
+  // Quanto cada nó ocupa a partir do centro, por trecho (meia peça no eixo do braço), para a fita começar fora.
   const reserve = new Map();
   for (const n of graph.nodes) {
     if (n.kind !== 'cruz' && n.kind !== 'T') continue;
     const sq = squareArms(n.arms, opt.square);
     if (!sq || (n.kind === 'cruz' && sq.slots.some((s) => !s))) continue;
     const widths = n.edges.map((id) => graph.edges[id].width);
-    const widest = Math.max(...widths);
-    const code = widest > opt.wide ? 'cruz4' : 'cruz2';
-    const lane = code === 'cruz4' ? size('reta4').w : size('reta2').w;
-    const s = clamp(widest / lane);
-    const half = (size(code).w * s) / 2;
-    out.push({ code, x: n.x, z: n.z, yaw: sq.base, sx: s, sz: s });
-    reserve.set(n.id, half);
-    // T: o braço que falta vira calçada (o piso cobre o asfalto da peça daquele lado).
-    sq.slots.forEach((has, k) => {
-      if (has) return;
-      const h = sq.base + (k * Math.PI) / 2;
-      // O braço vai da borda da rua que passa (meia largura dela) até a ponta da peça.
-      const c = size('calcada');
-      const road = (lane * s) / 2;
-      const arm = half - road;
-      const d = road + arm / 2;
-      out.push({ code: 'calcada', x: n.x + Math.sin(h) * d, z: n.z + Math.cos(h) * d, yaw: h, sx: (lane * s * 1.1) / c.w, sz: arm / c.l });
+    const code = Math.max(...widths) > opt.wide ? 'cruz4' : 'cruz2';
+    const piece = size(code);
+    const arm = piece.arm ?? { ax: piece.w / 4, bz: piece.l / 4 };
+    // O braço de cada trecho: 0 e 2 ao longo de z da peça, 1 e 3 ao longo de x.
+    const slotOf = n.arms.map((a) => {
+      const rel = Math.atan2(Math.sin(a - sq.base), Math.cos(a - sq.base));
+      return ((Math.round(rel / (Math.PI / 2)) % 4) + 4) % 4;
     });
+    const along = (ks) => {
+      const w = n.edges.filter((_, i) => ks.includes(slotOf[i])).map((id) => graph.edges[id].width);
+      return w.length ? Math.max(...w) : null;
+    };
+    const wz = along([0, 2]), wx = along([1, 3]);
+    // A rua ao longo de z da peça ocupa o x dela (e vice-versa): cada eixo com a escala da sua rua.
+    const sx = clamp((wz ?? wx) / (2 * arm.ax)), sz = clamp((wx ?? wz) / (2 * arm.bz));
+    out.push({ code, x: n.x, z: n.z, yaw: sq.base, sx, sz });
+    const hx = (piece.w * sx) / 2, hz = (piece.l * sz) / 2;
+    junctions.push({ node: n.id, x: n.x, z: n.z, yaw: sq.base, hx, hz, ax: arm.ax * sx, bz: arm.bz * sz, slots: sq.slots });
+    // A fita começa 1,2 m dentro do braço (por baixo da peça): cobre a fresta quando a rua chega torta.
+    n.edges.forEach((id, i) => reserve.set(`${n.id}:${id}`, Math.max(0, (slotOf[i] % 2 === 0 ? hz : hx) - opt.overlap)));
   }
   // Trechos: a linha do meio cortada fora dos cruzamentos, para a fita.
   const streets = [];
   for (const e of graph.edges) {
-    const pts = trimPolyline(e.points, reserve.get(e.a) ?? 0, reserve.get(e.b) ?? 0);
+    const pts = trimPolyline(e.points, reserve.get(`${e.a}:${e.id}`) ?? 0, reserve.get(`${e.b}:${e.id}`) ?? 0);
     if (pts.length < 2) continue;
     streets.push({ code: e.width > opt.wide ? 'reta4' : 'reta2', width: e.width, points: pts });
   }
   out.streets = streets;
+  out.junctions = junctions;
   return out;
+}
+
+/**
+ * Tira da peça de cruzamento a calçada que vem nos cantos: só ficam os triângulos do asfalto (até `maxY`), com
+ * as faixas de pedestre e o PARE. Devolve a geometria nova, a meia largura dos braços de asfalto (`ax`: o
+ * braço ao longo de z, medido em x na ponta da peça; `bz`: o braço ao longo de x, medido em z) e, com
+ * `keep`, os braços cortados a `keep` do quadrado do meio (`size`: a peça cortada).
+ */
+export function asphaltOnly(THREE, geometry, maxY = KIT.asphaltY, armKeep = null) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const p = g.attributes.position;
+  const keep = [];
+  for (let t = 0; t < p.count; t += 3) if (Math.max(p.getY(t), p.getY(t + 1), p.getY(t + 2)) <= maxY) keep.push(t);
+  const out = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(g.attributes)) {
+    const n = attr.itemSize, arr = new Float32Array(keep.length * 3 * n);
+    keep.forEach((t, j) => {
+      for (let v = 0; v < 3; v++) for (let c = 0; c < n; c++) arr[(j * 3 + v) * n + c] = attr.getComponent(t + v, c);
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  // Meia largura dos braços: os pontos de asfalto numa linha perto da ponta da peça.
+  const pos = out.attributes.position;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    x0 = Math.min(x0, pos.getX(i)); x1 = Math.max(x1, pos.getX(i));
+    z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i));
+  }
+  const inside = (x, z) => {
+    for (let t = 0; t < pos.count; t += 3) {
+      const ax = pos.getX(t), az = pos.getZ(t), bx = pos.getX(t + 1), bz = pos.getZ(t + 1), cx = pos.getX(t + 2), cz = pos.getZ(t + 2);
+      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz), d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz), d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+    }
+    return false;
+  };
+  const halfSpan = (fixed, lo, hi, alongX) => {
+    let a = null, b = null;
+    for (let v = lo; v <= hi; v += 0.02) {
+      if (alongX ? inside(v, fixed) : inside(fixed, v)) { a ??= v; b = v; }
+    }
+    return a === null ? null : (b - a) / 2;
+  };
+  const ax = halfSpan(z1 - 0.3, x0, x1, true), bz = halfSpan(x1 - 0.3, z0, z1, false);
+  if (!armKeep || !ax || !bz) return { geometry: out, arm: ax && bz ? { ax, bz } : null, size: { w: x1 - x0, l: z1 - z0 } };
+  const cx = ax + armKeep, cz = bz + armKeep;
+  return { geometry: clipBox(THREE, out, cx, cz), arm: { ax, bz }, size: { w: 2 * cx, l: 2 * cz } };
+}
+
+/** Corta a malha (sem índice) na caixa |x| ≤ cx, |z| ≤ cz (Sutherland-Hodgman, com todos os atributos interpolados). */
+export function clipBox(THREE, geometry, cx, cz) {
+  const names = Object.keys(geometry.attributes);
+  const attrs = names.map((n) => geometry.attributes[n]);
+  const pos = geometry.attributes.position;
+  const vert = (i) => attrs.map((a) => Array.from({ length: a.itemSize }, (_, c) => a.getComponent(i, c)));
+  const P = names.indexOf('position');
+  const planes = [[0, 1, cx], [0, -1, cx], [2, 1, cz], [2, -1, cz]]; // (eixo, sinal, limite): sinal·v ≤ limite
+  const out = names.map(() => []);
+  for (let t = 0; t < pos.count; t += 3) {
+    let poly = [vert(t), vert(t + 1), vert(t + 2)];
+    for (const [axis, sign, lim] of planes) {
+      const next = [];
+      const val = (v) => sign * v[P][axis] - lim;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const va = val(a), vb = val(b);
+        if (va <= 0) next.push(a);
+        if ((va < 0 && vb > 0) || (va > 0 && vb < 0)) {
+          const k = va / (va - vb);
+          next.push(a.map((arr, j) => arr.map((x, c) => x + (b[j][c] - x) * k)));
+        }
+      }
+      poly = next;
+      if (poly.length < 3) break;
+    }
+    for (let i = 1; i < poly.length - 1; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) v.forEach((arr, j) => out[j].push(...arr));
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((n, j) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(out[j]), attrs[j].itemSize)));
+  return g;
 }
 
 export function createRoadKit({ THREE, scene, streetView, roadGraph, loadGltf, roads = null, opt = KIT }) {
@@ -173,6 +264,14 @@ export function createRoadKit({ THREE, scene, streetView, roadGraph, loadGltf, r
         if (!mesh) continue;
         const box = new THREE.Box3().setFromObject(mesh);
         pieces[node.name] = { geometry: mesh.geometry, material: mesh.material, size: { w: box.max.x - box.min.x, l: box.max.z - box.min.z } };
+      }
+      // As peças de cruzamento sem a calçada dos cantos (a do street view contorna o asfalto delas).
+      for (const code of ['cruz2', 'cruz4']) {
+        if (!pieces[code]) continue;
+        const { geometry, arm, size } = asphaltOnly(THREE, pieces[code].geometry, opt.asphaltY, opt.armKeep);
+        pieces[code].geometry = geometry;
+        pieces[code].size = { ...size, arm };
+        stats[`braco-${code}`] = arm && +(arm.ax * 2).toFixed(2);
       }
       for (const [code, p] of Object.entries(pieces)) {
         p.material.polygonOffset = true;
@@ -342,8 +441,11 @@ export function createRoadKit({ THREE, scene, streetView, roadGraph, loadGltf, r
     stats.placed = counts;
     stats.layouts++;
     stats.ms = Math.round(performance.now() - t0);
+    // A calçada e a guia do street view contornam o asfalto das peças.
+    roadGraph.setJunctions?.(list.junctions);
+    stats.junctions = list.junctions.length;
     // Faixas de hoje dentro de uma peça de cruzamento (até a borda dela, mais 2 m) não são desenhadas.
-    const covered = list.filter((p) => p.code === 'cruz2' || p.code === 'cruz4').map((p) => ({ x: p.x, z: p.z, r: (pieces[p.code].size.w * p.sx) / 2 + 2 }));
+    const covered = list.filter((p) => p.code === 'cruz2' || p.code === 'cruz4').map((p) => ({ x: p.x, z: p.z, r: Math.max(pieces[p.code].size.w * p.sx, pieces[p.code].size.l * p.sz) / 2 + 2 }));
     stats.crosswalksDrawn = streetView.skipCrosswalks?.((f) => covered.some((c) => Math.hypot(f.x - c.x, f.z - c.z) < c.r));
   }
 
