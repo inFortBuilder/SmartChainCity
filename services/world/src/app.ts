@@ -269,6 +269,27 @@ export async function buildApp(
     return { lots: lots.map((l) => lotDto(l, me, l.district < c.openCount, c.zones)) };
   });
 
+  // Imóveis de um bairro, para o mapa desenhar as casas (biblioteca de imóveis, imoveis.js): o tipo, o nível e se
+  // está pronto ou em obra. Público, sem o dono: quem entra continua decidido pela visita.
+  app.get('/v1/world/cities/:code/districts/:order/properties', async (request) => {
+    const { code, order } = districtParams.parse(request.params);
+    await cityOr404(code);
+    const lots = await store.lotsOfDistrict(code, order);
+    const list = properties ? await properties.store.propertiesInLots(code, lots.map((l) => l.id)) : [];
+    const t = now();
+    return {
+      properties: list.map((p) => ({
+        id: p.id,
+        lot_id: p.lotId,
+        type: p.type,
+        label: typeOf(p.type)?.label ?? p.type,
+        level: p.level,
+        phase: phaseOf(p, t),
+        ready_at: p.readyAt.toISOString(),
+      })),
+    };
+  });
+
   app.get('/v1/world/cities/:code/lots/:id', async (request) => {
     const { code, id } = lotParams.parse(request.params);
     const c = await cityOr404(code);

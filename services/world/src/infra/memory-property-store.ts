@@ -34,6 +34,11 @@ export class MemoryPropertyStore implements PropertyStore {
       .map((p) => ({ ...p }));
   }
 
+  async propertiesInLots(city: string, lotIds: number[]) {
+    const set = new Set(lotIds);
+    return [...this.properties.values()].filter((p) => p.city === city && p.status === 'active' && set.has(p.lotId)).map((p) => ({ ...p }));
+  }
+
   async propertiesOfTypes(city: string, types: string[], limit: number) {
     return [...this.properties.values()]
       .filter((p) => p.city === city && p.status === 'active' && types.includes(p.type))

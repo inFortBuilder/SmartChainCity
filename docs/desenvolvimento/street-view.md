@@ -593,6 +593,39 @@ Ao abrir, o celular pede um refresh do servidor e se redesenha. Ele só mostra e
 - **Kit `rouds`**: as peças dele (retas e cruzamentos com faixa) continuam com a textura do próprio kit.
 - **Lote 2**: as peças 3D (Kenney City Kit Roads, Quaternius Stylized Nature MegaKit) não mostram o tamanho na página. Ele vai para aprovação antes de baixar.
 
+## Biblioteca de imóveis (casas nos lotes)
+
+`imoveis.js` desenha a casa de cada lote com imóvel, no street view. Antes, as casas (T1, T2, T3) só existiam como dado.
+
+**Modelos**
+
+- Cada tipo aponta para um modelo da biblioteca (`LIBRARY`): hoje, a Casa T1. A T2 e a T3 usam o mesmo modelo até terem o próprio.
+- Os modelos ficam em `.local/imoveis/<código>/<código>.glb`, fora do git, porque a licença não está confirmada. Sem o arquivo, a casa não aparece.
+- Para preparar um modelo: `node tools/scc-builder/bin/house-pack.js <modelo.glb> .local/imoveis/<código> <código> [--width=12] [--tris=80000] [--tex=2048] [--yaw=0]`.
+  - O script simplifica a malha, passa as texturas para WebP, põe em metros (chão em y = 0, frente em +z) e comprime com meshopt.
+  - Roda em duas etapas, cada uma num processo: as texturas pelo sharp e a malha pelo gltf-transform. As duas cópias do sharp no mesmo processo falham.
+  - A Casa T1 (`house/House-T1/Untitled.glb`) foi de 83 MB e 1,49 milhão de triângulos para 1,8 MB e 80 mil, com as três texturas (cor, normal e metal/rugosidade) em WebP de 2048 px. Ficou com 7,7 × 12 × 6,8 m.
+
+**Onde a casa fica**
+
+- A lista vem do world, por bairro (`GET /v1/world/cities/:code/districts/:order/properties`, pública e sem o dono): o tipo, o nível e se está pronta. O bairro é o do lote mais perto do avatar, e a lista é refeita a cada 60 s.
+- A casa vai na frente do lote, a 4 m da divisa da frente (o recuo residencial), com a fachada virada para a rua mais perto, na altura do meio-fio. Num lote pequeno, encolhe para caber em 80% dele. Em obra, aparece um tapume laranja.
+- A casa segura o avatar e a câmera (entra nos `blockers`).
+
+**Navegação**
+
+- Um caminho de entrada de concreto, com 2,4 m de largura, vai da rua até a porta. Dá para andar nele, e o clique para andar também o usa.
+- A 3,5 m da porta aparece "E Casa T1 · lote N · Entrar". O E (ou o botão) chama a visita: o dono, o morador (aluguel) e os convidados entram; o servidor decide.
+- Na volta, o avatar retorna à rua mais perto da porta, a até 60 m.
+
+`?imoveis=0` desliga. `__pittsburg.houses().debug()` mostra as casas, o caminho e a porta mais perto.
+
+**Testado** em 2026-11-29, com a conta de teste inquilina da T2 do lote 56385:
+- a casa apareceu no lote, com as texturas e a fachada virada para a rua;
+- o clique levou o avatar pelo caminho (37 m) até a porta, na altura do meio-fio;
+- apareceu "E Casa T2 · lote 56385 · Entrar", e o E abriu o interior como "morador";
+- a volta trouxe o avatar à rua.
+
 ## Praça da Prefeitura
 
 `pracas.js` faz chão andável fora da rua e da calçada. A primeira praça é a da Prefeitura: os lotes do Centro Administrativo (que não estão à venda) viram a praça onde a cidade faz os eventos.
