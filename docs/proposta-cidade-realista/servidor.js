@@ -886,9 +886,9 @@ export function createServidor(map) {
         .join('')}</div>`;
     }
     // Casas de jogadores (E2.5): só as regulares e livres; 90% ao dono, e a casa vira a moradia deste avatar.
-    const casas = aluguelCasas.filter((h) => !h.mine && !h.rented_until && h.regular).slice(0, 4);
-    if (casas.length && !m.stay && m.factor !== 1) {
-      html += `<p class="pequeno">Casas de jogadores:</p><div class="linha moradia-opcoes">${casas
+    const casasLivres = aluguelCasas.filter((h) => !h.mine && !h.rented_until && h.regular).slice(0, 4);
+    if (casasLivres.length && !m.stay && m.factor !== 1) {
+      html += `<p class="pequeno">Casas de jogadores:</p><div class="linha moradia-opcoes">${casasLivres
         .map((h) => `<button class="btn btn--ghost pequeno" type="button" data-s="alugar-casa" data-p="${h.property_id}" ${off}>${esc(h.label)} · lote ${h.lot_id + 1} · ${thaler(h.rent_cents_per_day)}/dia</button>`)
         .join('')}</div>`;
     }
