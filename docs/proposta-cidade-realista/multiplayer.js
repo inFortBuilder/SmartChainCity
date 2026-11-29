@@ -89,6 +89,17 @@ export function createMultiplayer(map) {
   };
   const status = (text) => (statusEl.textContent = text);
 
+  // ─ Histórico para o celular (app Conversas): as mensagens do bairro e os avisos da Prefeitura ─
+  /** {id, at, name, text, mine, kind: 'chat' | 'evento' | 'sistema'} */
+  const history = [];
+  const listeners = new Set();
+  let seq = 0;
+  const remember = (m) => {
+    history.push({ id: ++seq, ...m });
+    while (history.length > 200) history.shift();
+    for (const fn of listeners) fn(history[history.length - 1]);
+  };
+
   // ─ Alfinetes dos outros jogadores ─
   const group = new THREE.Group();
   group.name = 'jogadores';
@@ -338,16 +349,19 @@ export function createMultiplayer(map) {
       panel.querySelector('[data-mp-bairro]').textContent = String(district + 1);
       chatEl.innerHTML = '';
       line(`<span class="muted">Você entrou no bairro ${district + 1}.</span>`);
+      remember({ at: new Date().toISOString(), name: '', text: `Você entrou no bairro ${district + 1}.`, mine: false, kind: 'sistema' });
       void showAgenda();
       status('');
       r.onStateChange((s) => syncPins(s));
-      r.onMessage('chat', (m) =>
-        line(`<span class="muted">${hhmm(m.at)}</span> <b>${esc(m.name)}</b> ${esc(m.text)}`, m.from === r.sessionId ? 'meu' : ''),
-      );
+      r.onMessage('chat', (m) => {
+        line(`<span class="muted">${hhmm(m.at)}</span> <b>${esc(m.name)}</b> ${esc(m.text)}`, m.from === r.sessionId ? 'meu' : '');
+        remember({ at: m.at, name: m.name, text: m.text, mine: m.from === r.sessionId, kind: 'chat' });
+      });
       r.onMessage('chat_error', (e) => status(ERRORS[e.reason] ?? 'Mensagem recusada.'));
       // Evento da agenda (dirigível, datas marcadas) ou aviso da Prefeitura.
       r.onMessage('event', (e) => {
         line(`📣 ${e.title ? `<b>${esc(e.title)}</b> · ` : ''}<b>${esc(e.text)}</b>`, 'evento');
+        remember({ at: new Date().toISOString(), name: e.title ?? 'Prefeitura', text: e.text, mine: false, kind: 'evento' });
         void showAgenda();
       });
       r.onMessage('report_ok', () => status('Denúncia registrada. Obrigado.'));
@@ -441,6 +455,26 @@ export function createMultiplayer(map) {
   });
 
   return {
+    /**
+     * O chat para o celular (celular.js, app Conversas): o histórico, mandar mensagem e avisar quando chega
+     * outra. `send` devolve false sem conexão.
+     */
+    chat: {
+      history: () => history.slice(),
+      send: (text) => {
+        const s = String(text ?? '').trim().slice(0, 200);
+        if (!s || !room) return false;
+        room.send('chat', { text: s });
+        return true;
+      },
+      onMessage: (fn) => {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+      connected: () => !!room,
+      district: () => roomDistrict,
+      online: () => pins.size + (room ? 1 : 0),
+    },
     /** Quem está no bairro (para testes e para a tela). */
     players: () => [...pins.entries()].map(([id, p]) => ({ id, x: p.x, z: p.z, mode: p.mode, speed: p.speed, skin: p.skin, avatar: !!p.walker?.obj, visible: !!p.walker?.obj?.visible, vehicle: p.vehicle ?? null, car: !!p.car?.obj, carVisible: !!p.car?.obj?.visible })),
     room: () => room,
