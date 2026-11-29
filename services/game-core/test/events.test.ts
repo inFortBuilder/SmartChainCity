@@ -26,6 +26,8 @@ import {
   PASS_LEVEL_CAP,
   type Season,
   checkPassUpgrade,
+  checkShopBuy,
+  onSale,
   eventAt,
   eventFactor,
   eventGroups,
@@ -189,6 +191,60 @@ describe('eventos de data marcada', () => {
   });
 });
 
+describe('loja da temporada', () => {
+  const s1 = SEED_SEASONS[0]!;
+  const natal = new Date('2026-12-22T15:00:00Z');
+
+  it('o seed traz as luvas (a temporada toda), o gorro (Natal) e o confete (Carnaval)', () => {
+    expect(s1.shop.map((i) => [i.code, i.event])).toEqual([
+      ['luvas-t1', null],
+      ['gorro-natal-2026', 'natal-2026'],
+      ['confete-carnaval-2027', 'carnaval-2027'],
+    ]);
+    const gorro = s1.shop[1]!;
+    expect(onSale(s1.shop[0]!, t0)).toBe(true);
+    expect(onSale(gorro, t0)).toBe(false);
+    expect(onSale(gorro, natal)).toBe(true);
+  });
+
+  it('compra: temporada aberta, item que existe, uma vez, e o de evento só no evento', () => {
+    expect(checkShopBuy(s1, 'luvas-t1', [], t0).wei).toBe(3n * WEI);
+    expect(code(() => checkShopBuy(null, 'luvas-t1', [], t0))).toBe('no_season');
+    expect(code(() => checkShopBuy(s1, 'nada', [], t0))).toBe('not_found');
+    expect(code(() => checkShopBuy(s1, 'luvas-t1', ['luvas-t1'], t0))).toBe('item_owned');
+    expect(code(() => checkShopBuy(s1, 'gorro-natal-2026', [], t0))).toBe('not_on_sale');
+    expect(checkShopBuy(s1, 'gorro-natal-2026', [], natal).wei).toBe(2n * WEI);
+  });
+
+  it('os itens comprados somam aos do GamePass, com os tetos; sem nível também valem', () => {
+    expect(perks(s1, 0, ['luvas-t1'])).toMatchObject({ damageCut: 0.03, earnBonus: 0 });
+    expect(perks(s1, 0, ['gorro-natal-2026']).earnBonus).toBe(0.01);
+    // Nível 5: −55% de dano e +10%; com as luvas e o gorro, −58% e +11%.
+    expect(perks(s1, 5, ['luvas-t1', 'gorro-natal-2026'])).toMatchObject({ damageCut: 0.58, earnBonus: 0.11 });
+    // Os tetos: com itens a mais, fica em 60% e 15%.
+    const big = { ...s1, shop: [...s1.shop, { code: 'x', label: 'X', effect: 'damage' as const, value: 0.1, priceScity: 1, event: null }, { code: 'y', label: 'Y', effect: 'earn' as const, value: 0.1, priceScity: 1, event: null }] };
+    expect(perks(big, 5, ['x', 'y', 'luvas-t1'])).toMatchObject({ damageCut: 0.6, earnBonus: 0.15 });
+    expect(perks(null, 5, ['luvas-t1'])).toMatchObject({ damageCut: 0, earnBonus: 0 });
+  });
+
+  it('dado quebrado na loja não entra', () => {
+    const msg = (shop: Season['shop']) => {
+      try {
+        validateSeasons([{ ...s1, shop }]);
+        return null;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const ok = s1.shop[0]!;
+    expect(msg([{ ...ok, code: 'adesivo-t1' }])).toMatch(/repetido/); // o mesmo código de um item do GamePass
+    expect(msg([{ ...ok, priceScity: 0 }])).toMatch(/preço/);
+    expect(msg([{ ...ok, value: 0.5 }])).toMatch(/valor/);
+    expect(msg([{ ...ok, effect: 'voar' as never }])).toMatch(/efeito/);
+    expect(msg([])).toBeNull();
+  });
+});
+
 describe('GamePass', () => {
   it('temporada 1 aberta por 12 semanas; subir paga só a diferença; cada nível corta 10%', () => {
     expect(seasonAt(t0)!.code).toBe('s1');
@@ -257,6 +313,9 @@ class FakePayer implements GamePassPayer {
     if (b < i.wei) throw new AppError('insufficient_scity', 'SCITY insuficiente.', 409);
     this.scity.set(i.accountId, b - i.wei);
     this.keys.add(i.key);
+  }
+  async chargeShopItem(i: { key: string; accountId: string; wei: bigint }) {
+    return this.chargePass(i);
   }
 }
 
@@ -336,12 +395,26 @@ describe('API dos eventos e do GamePass', () => {
     const nope = await app.inject({ method: 'POST', url: '/v1/gamepass', headers: await auth(poor), payload: { level: 1 } });
     expect(nope.json().error.code).toBe('insufficient_scity');
 
+    // Loja da temporada: as luvas (3 SCITY) a qualquer hora; o gorro só no Natal.
+    payer.scity.set(me, payer.scity.get(me)! + 3n * WEI);
+    const gorro = await app.inject({ method: 'POST', url: '/v1/gamepass/shop/gorro-natal-2026', headers: h });
+    expect(gorro.json().error.code).toBe('not_on_sale');
+    const luvas = await app.inject({ method: 'POST', url: '/v1/gamepass/shop/luvas-t1', headers: h });
+    expect(luvas.statusCode).toBe(201);
+    expect(luvas.json()).toMatchObject({ item: { code: 'luvas-t1', owned: true }, wei: (3n * WEI).toString(), damage_cut: 0.58 });
+    expect((await app.inject({ method: 'POST', url: '/v1/gamepass/shop/luvas-t1', headers: h })).json().error.code).toBe('item_owned');
+    expect(payer.scity.get(me)).toBe(5n * WEI);
+    const withShop = (await app.inject({ url: '/v1/gamepass', headers: h })).json();
+    expect(withShop.damage_cut).toBe(0.58);
+    expect(withShop.shop.find((i: { code: string }) => i.code === 'luvas-t1')).toMatchObject({ owned: true, on_sale: true, price_wei: (3n * WEI).toString() });
+    expect(withShop.shop.find((i: { code: string }) => i.code === 'gorro-natal-2026')).toMatchObject({ owned: false, on_sale: false });
+
     // O turno de quem tem o nível 5 leva o corte no retrato.
     const a = await avatars.create(newAvatar({ id: randomUUID(), accountId: me, rarity: 'common', jobCode: 'padeiro' }, t0));
     const work = await app.inject({ method: 'POST', url: `/v1/avatars/${a.id}/work`, headers: h, payload: { shift: 6 } });
     expect(work.statusCode).toBe(201);
     const [shift] = await avatars.listShifts(a.id, 1);
-    expect(shift!.snapshot).toMatchObject({ event: 1.2, damageCut: 0.55, items: 1.1 });
+    expect(shift!.snapshot).toMatchObject({ event: 1.2, damageCut: 0.58, items: 1.1 });
   });
 });
 
