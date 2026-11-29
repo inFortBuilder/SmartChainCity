@@ -109,3 +109,17 @@ test('temporadas: sem sobreposição, itens dentro dos níveis e efeitos dentro 
     assert.ok(s.maxLevel * s.damageCutPerLevel + sum('damage') <= 0.6 + 1e-9, `${s.code}: corte acima de 60%`);
   });
 });
+
+test('loja da temporada: códigos únicos (com os do GamePass), preço inteiro e o evento de data que existe', () => {
+  const dated = new Set(read('datas.json').datas.map((e) => e.code));
+  for (const s of read('temporadas.json').temporadas) {
+    const shop = s.shop ?? [];
+    unique([...s.items, ...shop], (it) => it.code, `item de ${s.code}`);
+    for (const it of shop) {
+      assert.ok(['cosmetic', 'earn', 'damage'].includes(it.effect), `${it.code}: efeito`);
+      assert.ok(it.value >= 0 && it.value <= 0.15, `${it.code}: valor`);
+      assert.ok(Number.isInteger(it.priceScity) && it.priceScity >= 1 && it.priceScity <= 1000, `${it.code}: preço`);
+      if (it.event) assert.ok(dated.has(it.event), `${it.code}: evento ${it.event} não está em datas.json`);
+    }
+  }
+});

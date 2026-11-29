@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
 import type { GamePassStore } from '../../domain/events.js';
-import { gamePass } from './schema.js';
+import { gamePass, seasonItem } from './schema.js';
 
 export class PostgresGamePassStore implements GamePassStore {
   private readonly db;
@@ -36,5 +36,17 @@ export class PostgresGamePassStore implements GamePassStore {
       .where(and(eq(gamePass.accountId, accountId), eq(gamePass.season, season), eq(gamePass.level, expected)))
       .returning({ level: gamePass.level });
     return rows.length > 0;
+  }
+
+  async itemsOf(accountId: string, season: string) {
+    const rows = await this.db
+      .select({ item: seasonItem.item })
+      .from(seasonItem)
+      .where(and(eq(seasonItem.accountId, accountId), eq(seasonItem.season, season)));
+    return rows.map((r) => r.item);
+  }
+
+  async addItem(accountId: string, season: string, item: string, now: Date) {
+    await this.db.insert(seasonItem).values({ accountId, season, item, createdAt: now }).onConflictDoNothing();
   }
 }

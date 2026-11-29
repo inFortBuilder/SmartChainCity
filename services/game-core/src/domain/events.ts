@@ -22,6 +22,10 @@ import { profession } from './catalog.js';
  *   por semana, e o nome do evento gira na lista do grupo. O fator vale para o turno que começa na semana.
  * - Itens sazonais (os do GamePass) valem só na temporada: `earn` soma ao ganho do turno, `damage` corta
  *   mais a chance de dano, `cosmetic` só aparece. Tetos: +15% de ganho e 60% de corte de dano.
+ * - Loja da temporada: itens sazonais comprados em SCITY (queima, `burn/season_shop`), fora dos níveis do
+ *   GamePass. Valem só na temporada, com os mesmos efeitos e os mesmos tetos dos itens do GamePass (os dois
+ *   somados). Um item com `event` só é vendido durante aquele evento de data marcada (o gorro no Natal).
+ *   Cada item é comprado uma vez por temporada.
  * - Eventos de data marcada (Natal, Carnaval): datas fixas da cidade, no Strapi (tipo `dated-event`) com o
  *   seed em `cms-strapi/seed/datas.json`. O fator vale para as profissões do evento (as de `jobs` mais as dos
  *   `groups`; as duas vazias = todas) no turno que começa dentro das datas, e multiplica o da semana. Os dois
@@ -57,6 +61,18 @@ export interface SeasonItem {
   value: number;
 }
 
+/** Item da loja da temporada: comprado em SCITY, vale até o fim da temporada. */
+export interface SeasonShopItem {
+  code: string;
+  label: string;
+  effect: ItemEffect;
+  value: number;
+  /** SCITY (inteiro). */
+  priceScity: number;
+  /** Evento de data marcada em que o item está à venda (null: a temporada toda). */
+  event: string | null;
+}
+
 export interface Season {
   code: string;
   label: string;
@@ -67,6 +83,8 @@ export interface Season {
   levelPriceScity: number;
   damageCutPerLevel: number;
   items: SeasonItem[];
+  /** Loja da temporada (pode ser vazia). */
+  shop: SeasonShopItem[];
 }
 
 export interface DatedEvent {
@@ -132,6 +150,14 @@ export function validateSeasons(list: Season[]): Season[] {
       if (!['cosmetic', 'earn', 'damage'].includes(it.effect)) throw bad(`${s.code}: efeito desconhecido em ${it.code}`);
       if (!(it.value >= 0 && it.value <= MAX_EARN_BONUS)) throw bad(`${s.code}: valor de ${it.code} fora de 0 a 0,15`);
     }
+    for (const it of s.shop) {
+      if (items.has(it.code)) throw bad(`${s.code}: item repetido ${it.code}`);
+      items.add(it.code);
+      if (!it.label?.trim()) throw bad(`${s.code}: ${it.code} sem nome`);
+      if (!['cosmetic', 'earn', 'damage'].includes(it.effect)) throw bad(`${s.code}: efeito desconhecido em ${it.code}`);
+      if (!(it.value >= 0 && it.value <= MAX_EARN_BONUS)) throw bad(`${s.code}: valor de ${it.code} fora de 0 a 0,15`);
+      if (!Number.isInteger(it.priceScity) || it.priceScity < 1 || it.priceScity > 1000) throw bad(`${s.code}: preço de ${it.code} fora de 1 a 1000 SCITY`);
+    }
     // Sem os tetos de `perks`: a soma crua de tudo no nível máximo.
     const total = (effect: ItemEffect) => s.items.filter((i) => i.effect === effect).reduce((sum, i) => sum + i.value, 0);
     if (total('earn') > MAX_EARN_BONUS + 1e-9) throw bad(`${s.code}: itens somam mais de 15% de ganho`);
@@ -164,7 +190,7 @@ export function validateDatedEvents(list: DatedEvent[], groupCodes: readonly str
 
 const seedFile = (name: string) => new URL(`../../../../cms-strapi/seed/${name}`, import.meta.url);
 
-type RawSeason = Omit<Season, 'startsAt' | 'endsAt'> & { startsAt: string; endsAt: string };
+type RawSeason = Omit<Season, 'startsAt' | 'endsAt' | 'shop'> & { startsAt: string; endsAt: string; shop?: SeasonShopItem[] | null };
 export const parseSeasons = (raw: RawSeason[]): Season[] =>
   raw.map((s) => ({
     code: s.code,
@@ -175,6 +201,14 @@ export const parseSeasons = (raw: RawSeason[]): Season[] =>
     levelPriceScity: Number(s.levelPriceScity),
     damageCutPerLevel: Number(s.damageCutPerLevel),
     items: (s.items ?? []).map((i) => ({ level: Number(i.level), code: i.code, label: i.label, effect: i.effect, value: Number(i.value) })),
+    shop: (s.shop ?? []).map((i) => ({
+      code: i.code,
+      label: i.label,
+      effect: i.effect,
+      value: Number(i.value),
+      priceScity: Number(i.priceScity),
+      event: i.event || null,
+    })),
   }));
 
 type RawDatedEvent = Omit<DatedEvent, 'startsAt' | 'endsAt' | 'description' | 'factor' | 'jobs' | 'groups'> & {
@@ -341,19 +375,52 @@ export const seasonAt = (now: Date) => seasons.find((s) => s.startsAt <= now && 
 
 export const passPriceWei = (season: Season, level: number) => BigInt(level) * BigInt(season.levelPriceScity) * WEI;
 
-/** O que o nível dá na temporada: corte de dano (níveis + itens) e bônus de ganho dos itens, com os tetos. */
-export function perks(season: Season | null, level: number) {
-  if (!season || level <= 0) return { damageCut: 0, earnBonus: 0, items: [] as SeasonItem[] };
-  const lvl = Math.min(season.maxLevel, level);
+/**
+ * O que o nível e os itens comprados na loja (`owned`, os códigos) dão na temporada: corte de dano (níveis +
+ * itens) e bônus de ganho dos itens, com os tetos dos dois somados.
+ */
+export function perks(season: Season | null, level: number, owned: readonly string[] = []) {
+  if (!season) return { damageCut: 0, earnBonus: 0, items: [] as SeasonItem[], shop: [] as SeasonShopItem[] };
+  const lvl = Math.max(0, Math.min(season.maxLevel, level));
   const items = season.items.filter((i) => i.level <= lvl);
-  const sum = (effect: ItemEffect) => items.filter((i) => i.effect === effect).reduce((s, i) => s + i.value, 0);
+  const shop = season.shop.filter((i) => owned.includes(i.code));
+  const all: { effect: ItemEffect; value: number }[] = [...items, ...shop];
+  const sum = (effect: ItemEffect) => all.filter((i) => i.effect === effect).reduce((s, i) => s + i.value, 0);
   const round = (x: number) => Math.round(x * 10_000) / 10_000;
   return {
     damageCut: round(Math.min(MAX_DAMAGE_CUT, lvl * season.damageCutPerLevel + sum('damage'))),
     earnBonus: round(Math.min(MAX_EARN_BONUS, sum('earn'))),
     items,
+    shop,
   };
 }
+
+/** O item está à venda agora: na temporada aberta e, se for de evento, durante o evento de data. */
+export const onSale = (item: SeasonShopItem, now: Date) => !item.event || datedEventAt(now)?.code === item.event;
+
+/** Confere a compra na loja da temporada e devolve o item e o preço. */
+export function checkShopBuy(season: Season | null, code: string, owned: readonly string[], now: Date) {
+  if (!season) throw new AppError('no_season', 'Não há temporada aberta agora.', 409);
+  const item = season.shop.find((i) => i.code === code);
+  if (!item) throw new AppError('not_found', 'Item não encontrado na loja da temporada.', 404);
+  if (owned.includes(code)) throw new AppError('item_owned', 'Você já tem este item nesta temporada.', 409);
+  if (!onSale(item, now)) throw new AppError('not_on_sale', 'Este item só é vendido durante o evento dele.', 409);
+  return { item, wei: BigInt(item.priceScity) * WEI };
+}
+
+export const shopKey = (season: string, accountId: string, item: string) =>
+  `season-shop:${season}:${createHash('sha256').update(accountId).digest('hex').slice(0, 16)}:${item}`;
+
+export const shopItemDto = (i: SeasonShopItem, owned: readonly string[], now: Date) => ({
+  code: i.code,
+  label: i.label,
+  effect: i.effect,
+  value: i.value,
+  price_wei: (BigInt(i.priceScity) * WEI).toString(),
+  event: i.event,
+  on_sale: onSale(i, now),
+  owned: owned.includes(i.code),
+});
 
 /** Confere a subida de nível e devolve quanto cobrar (só a diferença). */
 export function checkPassUpgrade(current: number, target: number, season: Season | null) {
@@ -371,11 +438,17 @@ export interface GamePassStore {
   level(accountId: string, season: string): Promise<number>;
   /** Sobe para `level` se o atual ainda for `expected`. */
   setLevel(accountId: string, season: string, expected: number, level: number, now: Date): Promise<boolean>;
+  /** Os itens da loja que a conta comprou na temporada (códigos). */
+  itemsOf(accountId: string, season: string): Promise<string[]>;
+  /** Grava o item comprado; repetir não duplica. */
+  addItem(accountId: string, season: string, item: string, now: Date): Promise<void>;
 }
 
 /** Quem cobra o GamePass: SCITY do jogador para a queima. Chave `gamepass:<temporada>:<conta>:<nível>`. */
 export interface GamePassPayer {
   chargePass(input: { key: string; accountId: string; wei: bigint; season: string }, requestId?: string): Promise<void>;
+  /** Item da loja da temporada: SCITY do jogador para a queima. Chave `season-shop:<temporada>:<conta>:<item>`. */
+  chargeShopItem(input: { key: string; accountId: string; wei: bigint; season: string; item: string }, requestId?: string): Promise<void>;
 }
 
 /** A chave do sorteio do dano não muda com o GamePass: só o limite da chance. */

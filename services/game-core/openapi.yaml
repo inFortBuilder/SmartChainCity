@@ -498,6 +498,7 @@ paths:
       summary: "O evento semanal de agora"
       tags: ["events"]
       description: "O evento semanal de agora (grupo, nome, profissões, fator, início e fim) e os 3 próximos"
+      parameters: [{"name":"job","in":"query","required":false,"schema":{"type":"string","maxLength":60}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: gamepass_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/gamepass:
     get:
@@ -511,6 +512,14 @@ paths:
       security: [{"bearer":[]}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"level":{"type":"integer"}},"required":["level"]}}}}
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: gamepass_conflict, races_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/gamepass/shop/{code}:
+    post:
+      summary: "Compra um item da loja da temporada em SCITY"
+      tags: ["gamepass"]
+      description: "Compra um item da loja da temporada em SCITY (uma vez; o de evento, só no evento)"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/vehicles/{id}/races:
     post:
       summary: "Corrida do dia com o piloto {avatar_id}"

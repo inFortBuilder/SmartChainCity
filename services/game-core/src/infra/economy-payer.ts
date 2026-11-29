@@ -228,6 +228,25 @@ export class EconomyPayer implements Payer, MealPayer, HospitalPayer, Championsh
     throw new AppError('ledger_unavailable', 'O ledger recusou o GamePass.', 502);
   }
 
+  async chargeShopItem(input: { key: string; accountId: string; wei: bigint; season: string; item: string }, requestId?: string) {
+    const error = await this.post(
+      input.key,
+      {
+        kind: 'season_shop_buy',
+        ref_type: 'season_shop',
+        ref_id: `${input.season}:${input.item}`,
+        legs: [
+          { owner_type: 'player', owner_id: input.accountId, currency: 'SCITY', amount: `-${input.wei}` },
+          { owner_type: 'burn', owner_id: 'season_shop', currency: 'SCITY', amount: `${input.wei}` },
+        ],
+      },
+      requestId,
+    );
+    if (error === null) return;
+    if (error === 'insufficient_funds') throw new AppError('insufficient_scity', 'SCITY insuficiente no jogo para o item.', 409);
+    throw new AppError('ledger_unavailable', 'O ledger recusou a compra do item.', 502);
+  }
+
   /** Gasolina da corrida (E3.5): do jogador para a queima. */
   async chargeFuel(race: Race, requestId?: string) {
     await this.chargeVehicle(

@@ -6,12 +6,14 @@
     "O GamePass sobe de nível pagando SCITY (queima); subir paga só a diferença",
     "Cada nível corta damageCutPerLevel da chance de dano no turno",
     "Os itens valem só durante a temporada: earn soma ao ganho do turno, damage corta mais a chance de dano, cosmetic só aparece",
-    "Tetos: earn somado até 15%; corte de dano total (níveis + itens) até 60%"
+    "Tetos: earn somado até 15%; corte de dano total (níveis + itens) até 60%",
+    "Loja da temporada (shop): itens comprados em SCITY (queima), uma vez por temporada, com os mesmos efeitos e tetos; com event, só à venda durante aquele evento de data marcada (datas.json)"
   ],
   "unidades": {
     "levelPriceScity": "SCITY por nível",
     "damageCutPerLevel": "fração da chance de dano cortada por nível (0 a 0,1)",
-    "items.value": "earn: fração somada ao ganho (0,02 = +2%); damage: fração a mais de corte; cosmetic: 0"
+    "items.value": "earn: fração somada ao ganho (0,02 = +2%); damage: fração a mais de corte; cosmetic: 0",
+    "shop.priceScity": "SCITY do item (inteiro, 1 a 1000)"
   },
   "temporadas": [
     {
@@ -61,6 +63,32 @@
       ],
       "conferir": [
         "Efeitos dos itens são premissa (E3.10): +10% de ganho e +5% de corte de dano no nível 5, a calibrar no simulador"
+      ],
+      "shop": [
+        {
+          "code": "luvas-t1",
+          "label": "Luvas de trabalho da Temporada 1",
+          "effect": "damage",
+          "value": 0.03,
+          "priceScity": 3,
+          "event": null
+        },
+        {
+          "code": "gorro-natal-2026",
+          "label": "Gorro de Natal",
+          "effect": "earn",
+          "value": 0.01,
+          "priceScity": 2,
+          "event": "natal-2026"
+        },
+        {
+          "code": "confete-carnaval-2027",
+          "label": "Confete de Carnaval",
+          "effect": "cosmetic",
+          "value": 0,
+          "priceScity": 1,
+          "event": "carnaval-2027"
+        }
       ]
     }
   ]

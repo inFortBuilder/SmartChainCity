@@ -342,6 +342,18 @@ export const vehicleRace = game.table(
   ],
 );
 
+/** Loja da temporada (E3.10): os itens que a conta comprou em cada temporada. */
+export const seasonItem = game.table(
+  'season_item',
+  {
+    accountId: uuid('account_id').notNull(),
+    season: text('season').notNull(),
+    item: text('item').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('season_item_unique').on(t.accountId, t.season, t.item)],
+);
+
 /** GamePass (E3.10): o nível da conta em cada temporada. */
 export const gamePass = game.table(
   'game_pass',
