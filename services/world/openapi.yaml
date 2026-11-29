@@ -310,6 +310,43 @@ paths:
       summary: "Unidades do prédio"
       tags: ["buildings"]
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: rent_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/house-rent/rules:
+    get:
+      summary: "Regras do aluguel das casas"
+      tags: ["house-rent"]
+      description: "Regras do aluguel das casas (taxa, dias e preço máximos)"
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/properties/{id}/rent:
+    put:
+      summary: "Preço do aluguel por dia da casa pronta"
+      tags: ["properties"]
+      description: "Preço do aluguel por dia da casa pronta (null tira); só o dono"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":["object","null"],"properties":{"cents_per_day":{"type":["integer","null"]}},"required":["cents_per_day"]}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/houses/for-rent:
+    get:
+      summary: "Casas de jogadores para alugar na cidade, as mais baratas primeiro"
+      tags: ["cities"]
+      security: [{},{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/properties/{id}/lease:
+    post:
+      summary: "Aluga a casa para um avatar morar"
+      tags: ["properties"]
+      description: "Aluga a casa para um avatar morar (90% ao dono, 10% de taxa)"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"avatar_id":{"type":"string","format":"uuid"},"days":{"type":"integer"}},"required":["avatar_id","days"]}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/me/houses/rented:
+    get:
+      summary: "As casas que a conta aluga para morar"
+      tags: ["me"]
+      security: [{"bearer":[]}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/units/for-rent:
     get:
