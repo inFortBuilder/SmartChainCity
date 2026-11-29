@@ -28,6 +28,10 @@ export class MemoryUnitStore implements UnitStore {
       .map((u) => ({ ...u }));
   }
 
+  async allUnits() {
+    return [...this.units.values()].map((u) => ({ ...u }));
+  }
+
   async unitsOwnedBy(accountId: string) {
     return [...this.units.values()].filter((u) => u.ownerAccountId === accountId).map((u) => ({ ...u }));
   }

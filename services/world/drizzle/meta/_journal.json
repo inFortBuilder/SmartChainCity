@@ -113,6 +113,13 @@
       "when": 1795951352961,
       "tag": "0015_aluguel_casas",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795957331152,
+      "tag": "0016_iptu_condominio_unidades",
+      "breakpoints": true
     }
   ]
 }

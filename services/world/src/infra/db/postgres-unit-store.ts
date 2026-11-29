@@ -57,6 +57,10 @@ export class PostgresUnitStore implements UnitStore {
     return rows.map(toUnit);
   }
 
+  async allUnits() {
+    return (await this.db.select().from(unitT)).map(toUnit);
+  }
+
   async unitsOwnedBy(accountId: string) {
     return (await this.db.select().from(unitT).where(eq(unitT.ownerAccountId, accountId))).map(toUnit);
   }
