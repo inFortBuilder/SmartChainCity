@@ -37,6 +37,9 @@ export const routeLength = (x, z, pts) => pts.reduce((s, p, i) => s + Math.hypot
 export const roadRoute = (isRoad, from, to, opt = GPS) => findPath(isRoad, from, to, opt);
 
 export function createMinimap({ streetView, places = () => [], cars = () => [], peds = () => [], signals = () => null, opt = MINIMAP, gps = GPS }) {
+  // Destinos fora da lista do jogo (o ponto de ônibus do Coletivo, celular.js): entram com goTo().
+  const extra = [];
+  const allPlaces = () => [...places(), ...extra];
   const style = document.createElement('style');
   style.textContent = `
     .mm { position: fixed; right: 16px; top: 64px; z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -70,7 +73,7 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
   const stats = { frames: 0, routes: 0, reroutes: 0, arrived: 0, failed: 0, ms: 0 };
 
   function fillPlaces() {
-    const list = places();
+    const list = allPlaces();
     const have = [...select.options].map((o) => o.value);
     for (const p of list) {
       if (have.includes(p.id)) continue;
@@ -116,7 +119,7 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
   }
 
   function plan(fresh = false) {
-    const place = places().find((p) => p.id === select.value);
+    const place = allPlaces().find((p) => p.id === select.value);
     if (!place) return;
     const a = streetView.position();
     const t0 = performance.now();
@@ -178,7 +181,7 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
     for (const st of streetView.busStops?.() ?? []) dot(st.x, st.z, 5, '#2563eb', true);
     for (const arm of signals()?.arms?.() ?? []) dot(arm.x, arm.z, 4, arm.state === 'green' ? '#22c55e' : arm.state === 'yellow' ? '#f59e0b' : '#ef4444');
     for (const c of cars()) dot(c.x, c.z, c.bus ? 7 : 4.5, c.bus ? '#16a34a' : '#f97316');
-    for (const p of places()) dot(p.x, p.z, 6, p.id === route?.place.id ? '#facc15' : '#a855f7', true);
+    for (const p of allPlaces()) dot(p.x, p.z, 6, p.id === route?.place.id ? '#facc15' : '#a855f7', true);
     ctx.restore();
     // Seta do avatar, sempre no centro e para cima (o mapa é que gira).
     ctx.save();
@@ -256,8 +259,17 @@ export function createMinimap({ streetView, places = () => [], cars = () => [], 
       route: route && { place: route.place, points: route.points.slice() },
       light,
       frame: frame && { x0: frame.x0, z0: frame.z0, size: opt.frame },
-      places: places(),
+      places: allPlaces(),
     }),
+    /** Liga o GPS para um ponto qualquer ({id, label, x, z}), como o ponto de ônibus mais perto. */
+    goTo: (p) => {
+      const i = extra.findIndex((x) => x.id === p.id);
+      if (i >= 0) extra.splice(i, 1);
+      extra.push({ id: p.id, label: p.label, x: p.x, z: p.z });
+      fillPlaces();
+      select.value = p.id;
+      select.dispatchEvent(new Event('change'));
+    },
     /** Desliga o GPS. */
     stop: () => {
       route = null;

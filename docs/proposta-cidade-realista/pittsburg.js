@@ -30,6 +30,7 @@ import { createRoadKit } from './kit-ruas.js';
 import { applyLight, cityHour } from './ceu.js';
 import { createWeather } from './clima.js';
 import { createPlazas } from './pracas.js';
+import { createRideApp } from './ewgo.js';
 import { createCC0 } from './texturas-cc0.js';
 import { createMercado } from './mercado.js';
 
@@ -255,6 +256,8 @@ let streetStores = null;
 /** Locais de trabalho na rua, um por setor de profissão (trabalho.js, fase 4). */
 let workplaces = null;
 let plazas = null;
+/** EWgo: carro por aplicativo (ewgo.js), chamado pelo celular. */
+let rides = null;
 /** Texturas e luz de ambiente CC0 de .local/cc0 (texturas-cc0.js). ?cc0=0 desliga. */
 let cc0 = null;
 /** Pedestres nas calçadas do street view (pedestres.js, fase 3). */
@@ -910,7 +913,7 @@ try {
     // Trânsito (fase 3): carros do cliente na mão direita. ?transito=0 desliga.
     // Sons (fase 3): sintetizados, começam no primeiro gesto. ?som=0 tira o botão e o áudio.
     if (PARAMS.get('som') !== '0') sounds = createSounds({ streetView, camera, cars: () => [...(traffic?.positions() ?? []), ...(playerCar?.driving() ? [playerCar.position()] : [])], signals: () => signals });
-    if (PARAMS.get('transito') !== '0') traffic = createTraffic({ THREE, scene, streetView, graph: () => roadGraph?.graph(), others: () => multiplayer.obstacles?.() ?? [], walkers: () => pedestrians?.onRoad() ?? [], signals: () => signals?.arms() ?? [], extra: () => (playerCar && !playerCar.driving() && playerCar.position() ? [playerCar.position()] : []) });
+    if (PARAMS.get('transito') !== '0') traffic = createTraffic({ THREE, scene, streetView, graph: () => roadGraph?.graph(), others: () => multiplayer.obstacles?.() ?? [], walkers: () => pedestrians?.onRoad() ?? [], signals: () => signals?.arms() ?? [], extra: () => [...(playerCar && !playerCar.driving() && playerCar.position() ? [playerCar.position()] : []), ...(rides?.obstacles() ?? [])] });
     // O próprio carro (fase 4): o combustível de cada saída sai pelo game-core (POST /v1/avatars/:id/drive).
     playerCar = createPlayerCar({ THREE, scene, streetView, servidor, cars: () => traffic?.positions() ?? [], walkers: () => pedestrians?.onRoad() ?? [] });
     // Embarcar no ônibus: a passagem sai pelo game-core (POST /v1/avatars/:id/bus-ride).
@@ -939,8 +942,10 @@ try {
       minimap = createMinimap({ streetView, places, cars: () => traffic?.positions() ?? [], peds: () => pedestrians?.debug().peds ?? [], signals: () => signals });
     }
     weather = createWeather({ THREE, scene, camera, streetView, sky, sounds: () => sounds });
+    // EWgo (carro por aplicativo): a corrida é paga no embarque pelo game-core. ?ewgo=0 desliga.
+    if (PARAMS.get('ewgo') !== '0') rides = createRideApp({ THREE, scene, streetView, servidor });
     // Celular (C): carteira, status, GPS, carro, chat e mapa, sem sair da rua.
-    phone = createPhone({ streetView, servidor, minimap, places: () => phonePlaces(), playerCar, weather: () => weather?.current(), chat: multiplayer.chat });
+    phone = createPhone({ streetView, servidor, minimap, places: () => phonePlaces(), playerCar, weather: () => weather?.current(), chat: multiplayer.chat, rides });
     // Volta de uma visita: ?rua=x,z,rumo põe o avatar de novo na rua, onde estava.
     const rua = PARAMS.get('rua')?.split(',').map(Number);
     if (rua?.length === 3 && rua.every(Number.isFinite)) {
@@ -949,7 +954,7 @@ try {
       history.replaceState(null, '', location.pathname);
     }
   }
-  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, cc0: () => cc0, roadGraph: () => roadGraph, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
+  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, rides: () => rides, cc0: () => cc0, roadGraph: () => roadGraph, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
 
   // Spike E0.9: ?spike (ou ?spike=20) mede download, FPS e 20 prédios com LOD.
   const spikeParam = new URLSearchParams(location.search).get('spike');
@@ -1047,6 +1052,7 @@ renderer.setAnimationLoop((now) => {
   phone?.update();
   weather?.update(dt);
   plazas?.update();
+  rides?.update(dt);
   playerCar?.update(dt);
   roadGraph?.update();
   roadKit?.update();

@@ -16,7 +16,11 @@
 //   faixa verde no alto ("Em 80 m, vire à direita") e, embaixo, o tempo, a distância e a hora de chegada. A rota é
 //   a do minimapa (minimapa.js). Quando o próprio carro começa a andar, o celular abre sozinho no Mapas; fechado
 //   durante a viagem, fica fechado até a próxima.
-// O celular só mostra e atalha: nada aqui cobra ou muda o jogo.
+// - EWgo (na grade): carro por aplicativo (ewgo.js). "Para onde?" com os lugares; escolhido o destino, o orçamento
+//   (distância pelas ruas e tarifa do game-core) e "Chamar EWgo"; depois, o motorista a caminho (com Cancelar,
+//   sem cobrança), a corrida paga no embarque e a viagem até o destino. Ao lado, o Coletivo: o ponto de ônibus mais
+//   perto, a passagem e "Ir até o ponto" (liga o GPS até ele).
+// Fora a corrida do EWgo (cobrada pelo game-core no embarque), o celular só mostra e atalha.
 //
 // Visual de smartphone grande e moderno (proporção de 19,5:9, moldura de metal): ilha preta no alto, barra de
 // status (hora, sinal, Wi-Fi, bateria), papel de parede em gradiente, widget com data, hora e tempo, ícones
@@ -84,6 +88,7 @@ const GLYPH = {
   carro: '<path d="M5 13l1.6-5h10.8L19 13"/><rect x="3" y="13" width="18" height="4.5" rx="1.5" fill="#fff" stroke="none"/><circle cx="7" cy="19" r="1.6" fill="#fff" stroke="none"/><circle cx="17" cy="19" r="1.6" fill="#fff" stroke="none"/>',
   conversas: '<path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z" fill="#fff" stroke="none"/><path d="M9 9.2c.3 2.2 2.6 4.6 5 5.2l1.2-1.3" stroke="#16a34a" stroke-width="1.6"/>',
   mapas: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z" fill="#fff" stroke="none"/><circle cx="12" cy="10" r="2.4" fill="#2563eb" stroke="none"/>',
+  ewgo: '<path d="M5 14l1.8-5.2A2 2 0 0 1 8.7 7.5h6.6a2 2 0 0 1 1.9 1.3L19 14"/><rect x="3.5" y="13.5" width="17" height="4.5" rx="1.6" fill="#fff" stroke="none"/><circle cx="7.5" cy="19.2" r="1.5" fill="#fff" stroke="none"/><circle cx="16.5" cy="19.2" r="1.5" fill="#fff" stroke="none"/><path d="M9.5 4.5h5"/>',
   cidade: '<path d="M3 20h18"/><rect x="5" y="9" width="5" height="11"/><rect x="12" y="4" width="6" height="16"/><path d="M14 8h2M14 11h2M14 14h2M7 12h1M7 15h1"/>',
 };
 /** Rótulo e as duas cores do gradiente de cada app. */
@@ -92,6 +97,7 @@ const APPS = {
   status: ['Status', '#ff7a96', '#e11d48'],
   carro: ['Carro', '#ffb340', '#f06a00'],
   cidade: ['Cidade', '#7dd3fc', '#0e9f8f'],
+  ewgo: ['EWgo', '#4b5563', '#0b0f19'],
   conversas: ['Conversas', '#4ade80', '#15803d'],
   mapas: ['Mapas', '#93c5fd', '#1d4ed8'],
 };
@@ -222,6 +228,24 @@ const CSS = `
     display: grid; place-items: center; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); font: 700 17px/1 system-ui; }
   .mp-vel small { display: block; font: 600 9px system-ui; color: #5f6368; }
   .mp-vel[hidden] { display: none; }
+  /* EWgo: carro por aplicativo */
+  .ew-cab { flex: none; background: #000; color: #fff; padding: 4px 16px 14px; }
+  .ew-cab h5 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .ew-cab small { opacity: .75; }
+  .ew-corpo { flex: 1; overflow: auto; background: #fff; color: #111; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ew-card { border-radius: 14px; background: #f3f4f6; padding: 12px; }
+  .ew-card h6 { margin: 0 0 4px; font-size: 15px; }
+  .ew-card p { margin: 2px 0; font-size: 13px; color: #4b5563; }
+  .ew-preco { font-size: 24px; font-weight: 800; color: #111; }
+  .ew-btn { width: 100%; border: 0; border-radius: 12px; padding: 12px; font: 700 15px system-ui; cursor: pointer; background: #000; color: #fff; margin-top: 8px; }
+  .ew-btn.claro { background: #e5e7eb; color: #111; }
+  .ew-btn:disabled { opacity: .5; }
+  .ew-dest { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 10px 4px; cursor: pointer; color: #111; font: 15px system-ui; border-bottom: .5px solid #e5e7eb; }
+  .ew-dest i { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #e5e7eb; display: grid; place-items: center; font-style: normal; }
+  .ew-dest small { display: block; color: #6b7280; font-size: 12px; }
+  .ew-carro { display: flex; align-items: center; gap: 12px; }
+  .ew-carro span { font-size: 34px; }
+  .ew-msg { font-size: 13px; color: #b91c1c; }
   .mp-sem { margin: 0 16px 10px; padding: 10px 12px; border-radius: 12px; background: #fce8e6; color: #a50e0e; font-size: 13px; }
   .mp-rodape { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; color: #111; border-radius: 16px 16px 0 0; padding: 10px 16px 8px;
     box-shadow: 0 -2px 10px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -231,7 +255,7 @@ const CSS = `
   @media (max-width: 640px) { .cel { left: 50%; transform: translateX(-50%); width: min(300px, calc(100vw - 32px)); height: min(650px, calc(100vh - 32px)); } }
 `;
 
-export function createPhone({ streetView, servidor, minimap = null, places = () => [], playerCar = null, weather = () => null, chat = null, opt = NAV }) {
+export function createPhone({ streetView, servidor, minimap = null, places = () => [], playerCar = null, weather = () => null, chat = null, rides = null, opt = NAV }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -262,6 +286,7 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
   let autoClosed = false; // fechou o Mapas durante a viagem de carro
   let drawAt = 0;
   let filter = '';
+  let lastRideState = 'idle';
   const stats = { opens: 0, screens: {}, sent: 0, autoOpen: 0, navFrames: 0 };
   const hhmm = (d = new Date()) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -277,7 +302,7 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
     const tempo = weather()?.label;
     return `<div class="cel-home">
       <div class="cel-widget"><div><small>${esc(data)}</small><b>${hhmm()}</b></div><small data-v="tempo-widget">${tempo ? esc(tempo) : ''}</small></div>
-      <div class="cel-grade">${['carteira', 'status', 'carro', 'cidade'].map((id) => icon(id)).join('')}</div>
+      <div class="cel-grade">${['carteira', 'status', 'carro', 'ewgo', 'cidade'].filter((id) => id !== 'ewgo' || rides).map((id) => icon(id)).join('')}</div>
       <p class="cel-dica">C abre e fecha · Esc volta</p>
       <div class="cel-dock">${icon('conversas', unread())}${icon('mapas')}</div></div>`;
   }
@@ -379,6 +404,59 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
   function refreshBadge() {
     const n = unread();
     btn.textContent = n ? `Celular · ${n}` : 'Celular';
+  }
+
+  // ---------------------------------------------------------------- EWgo e Coletivo
+
+  let ewQuote = null; // orçamento escolhido
+  let ewBusy = false;
+  let ewMsg = '';
+  const nearestStop = () => {
+    const a = streetView.position();
+    let best = null;
+    for (const s of streetView.busStops?.() ?? []) {
+      const p = s.wait ?? s;
+      const d = Math.hypot(p.x - a.x, p.z - a.z);
+      if (!best || d < best.d) best = { ...p, d };
+    }
+    return best;
+  };
+
+  function ewgo() {
+    const st = rides?.status?.() ?? { state: 'idle' };
+    const head = (sub) => `<div class="ew-cab"><button type="button" data-voltar style="border:0;background:none;color:#fff;font:600 24px system-ui;padding:0;cursor:pointer">‹</button>
+      <h5>EWgo</h5><small>${esc(sub)}</small></div>`;
+    if (st.state === 'coming' || st.state === 'paying') {
+      return `${head('Carro por aplicativo')}<div class="ew-corpo">
+        <div class="ew-card"><div class="ew-carro"><span>🚘</span><div><h6>${st.state === 'paying' ? 'Chegou: embarcando' : 'Motorista a caminho'}</h6>
+          <p>Sedã preto · EWgo</p><p data-ew-eta>${st.etaS != null ? `Chega em ${Math.max(1, st.etaS)} s` : ''}</p></div></div></div>
+        <div class="ew-card"><h6>Para ${esc(st.dest?.label ?? '')}</h6><p>${distText(st.meters ?? 0)} · <b>${thaler(st.fare)} THALER</b>, pagos no embarque</p></div>
+        ${st.state === 'coming' ? '<button class="ew-btn claro" type="button" data-ew-cancelar>Cancelar (sem cobrança)</button>' : ''}</div>`;
+    }
+    if (st.state === 'riding') {
+      return `${head('Em viagem')}<div class="ew-corpo">
+        <div class="ew-card"><div class="ew-carro"><span>🚘</span><div><h6>A caminho de ${esc(st.dest?.label ?? '')}</h6>
+          <p data-ew-eta>${st.etaS != null ? `Chegada em ${st.etaS < 60 ? `${Math.max(1, st.etaS)} s` : `${Math.round(st.etaS / 60)} min`}` : ''}</p><p>Corrida paga: ${thaler(st.fare)} THALER</p></div></div></div></div>`;
+    }
+    const a = streetView.position();
+    const stop = nearestStop();
+    const ownCar = (servidor.myCars?.() ?? []).find((v) => v.state === 'ok');
+    const coletivo = `<div class="ew-card"><h6>🚌 Coletivo</h6>${
+      stop ? `<p>Ponto de ônibus a ${distText(stop.d)} daqui · passagem de 3,00 THALER (Linha 1 e Linha 2).</p><button class="ew-btn claro" type="button" data-ew-ponto>Ir até o ponto (GPS)</button>` : '<p>Nenhum ponto de ônibus nesta rua. Ande um pouco e abra de novo.</p>'
+    }</div>`;
+    if (ewQuote) {
+      return `${head('Confirme a corrida')}<div class="ew-corpo">
+        <div class="ew-card"><h6>Para ${esc(ewQuote.dest.label)}</h6><p>${distText(ewQuote.meters)} pelas ruas · cerca de ${Math.max(1, Math.round(ewQuote.etaS / 60))} min</p>
+          <div class="ew-preco" data-ew-preco>${thaler(ewQuote.fare)} THALER</div><p>Bandeirada de 5,00 + 2,00 por km. Paga no embarque; antes, dá para cancelar.</p>
+          <button class="ew-btn" type="button" data-ew-chamar ${ewBusy ? 'disabled' : ''}>Chamar EWgo</button>
+          <button class="ew-btn claro" type="button" data-ew-trocar>Outro destino</button></div>
+        ${coletivo}</div>`;
+    }
+    const ic = (id) => ({ loja: '🛍️', farmacia: '💊', mercado: '🛒', trabalho: '💼' })[id] ?? (String(id).startsWith('praca') ? '🌳' : '📍');
+    return `${head(ownCar ? 'Você tem carro em dia: o app Carro chama o seu.' : 'Carro por aplicativo')}<div class="ew-corpo">
+      ${ewMsg ? `<p class="ew-msg" data-ew-msg>${esc(ewMsg)}</p>` : ''}
+      <div class="ew-card"><h6>Para onde?</h6>${places().map((p) => `<button class="ew-dest" type="button" data-ew-dest="${esc(p.id)}" ${ewBusy ? 'disabled' : ''}><i>${ic(p.id)}</i><span>${esc(p.label)}<small>${distText(Math.hypot(p.x - a.x, p.z - a.z))} em linha reta</small></span></button>`).join('')}</div>
+      ${coletivo}</div>`;
   }
 
   // ---------------------------------------------------------------- Mapas
@@ -509,13 +587,13 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
   function render() {
     stats.screens[screen] = (stats.screens[screen] ?? 0) + 1;
     box.querySelector('[data-hora]').textContent = hhmm();
-    const claro = screen === 'mapas' || screen === 'conversas' || screen === 'conversa';
+    const claro = screen === 'mapas' || screen === 'conversas' || screen === 'conversa' || screen === 'ewgo';
     scr.classList.toggle('app', screen !== 'home' && !claro);
     scr.classList.toggle('claro', claro);
     scr.classList.toggle('verde', screen === 'conversas' || screen === 'conversa');
     tela.classList.toggle('cheia', claro);
     const nav = screen === 'home' || claro ? '' : '<div class="cel-nav"><button type="button" data-voltar>‹ Início</button></div>';
-    const views = { home, carteira, status, carro, mapas, conversas, conversa };
+    const views = { home, carteira, status, carro, mapas, conversas, conversa, ewgo };
     tela.innerHTML = nav + (views[screen]?.() ?? home());
     if (screen === 'conversa') {
       markRead();
@@ -590,6 +668,44 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
       render();
       return;
     }
+    const dest = e.target.closest('[data-ew-dest]')?.dataset.ewDest;
+    if (dest && rides && !ewBusy) {
+      const p = places().find((x) => x.id === dest);
+      ewBusy = true;
+      ewMsg = '';
+      render();
+      rides.quote(p).then((q) => {
+        ewBusy = false;
+        if (q.error) ewMsg = q.error;
+        else ewQuote = q;
+        if (screen === 'ewgo') render();
+      });
+      return;
+    }
+    if (e.target.closest('[data-ew-trocar]')) {
+      ewQuote = null;
+      render();
+      return;
+    }
+    if (e.target.closest('[data-ew-chamar]') && ewQuote) {
+      if (rides.call(ewQuote)) ewQuote = null;
+      else ewMsg = rides.status().message;
+      render();
+      return;
+    }
+    if (e.target.closest('[data-ew-cancelar]')) {
+      rides.cancel();
+      ewMsg = rides.status().message;
+      render();
+      return;
+    }
+    if (e.target.closest('[data-ew-ponto]')) {
+      const s = nearestStop();
+      if (s) minimap?.goTo?.({ id: 'ponto-onibus', label: 'Ponto de ônibus', x: s.x, z: s.z });
+      screen = 'mapas';
+      render();
+      return;
+    }
     if (e.target.closest('[data-chamar]')) {
       playerCar?.call();
       close();
@@ -643,6 +759,17 @@ export function createPhone({ streetView, servidor, minimap = null, places = () 
       else if (box.hidden && !autoClosed && Math.abs(playerCar.position()?.speed ?? 0) > 2) {
         stats.autoOpen++;
         open('mapas');
+      }
+      // EWgo: o estado da corrida muda sozinho (motorista chegando, viagem); a mensagem do fim fica na tela.
+      if (!box.hidden && screen === 'ewgo') {
+        const st = rides?.status?.();
+        const now = performance.now();
+        if (st && (st.state !== lastRideState || now - drawAt > 1000)) {
+          if (st.state === 'idle' && lastRideState && lastRideState !== 'idle') ewMsg = st.message;
+          lastRideState = st.state;
+          drawAt = now;
+          render();
+        }
       }
       if (!box.hidden && screen === 'mapas') {
         const now = performance.now();
