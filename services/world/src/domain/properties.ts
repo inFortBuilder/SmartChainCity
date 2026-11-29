@@ -258,6 +258,8 @@ export interface PropertyStore {
   getProperty(id: string): Promise<Property | null>;
   propertyOnLot(city: string, lotId: number): Promise<Property | null>;
   propertiesOf(accountId: string): Promise<Property[]>;
+  /** Imóveis ativos nestes lotes da cidade (o mapa desenha as casas de um bairro). */
+  propertiesInLots(city: string, lotIds: number[]): Promise<Property[]>;
   /** Imóveis ativos da cidade com um destes tipos (negócios de lazer), os mais antigos primeiro. */
   propertiesOfTypes(city: string, types: string[], limit: number): Promise<Property[]>;
   activateProperty(id: string): Promise<void>;

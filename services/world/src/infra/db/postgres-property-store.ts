@@ -69,6 +69,19 @@ export class PostgresPropertyStore implements PropertyStore {
     return r ? toProperty(r) : null;
   }
 
+  async propertiesInLots(city: string, lotIds: number[]) {
+    if (!lotIds.length) return [];
+    const out: Property[] = [];
+    for (let i = 0; i < lotIds.length; i += 1000) {
+      const rows = await this.db
+        .select()
+        .from(propertyT)
+        .where(and(eq(propertyT.city, city), eq(propertyT.status, 'active'), inArray(propertyT.lotId, lotIds.slice(i, i + 1000))));
+      out.push(...rows.map(toProperty));
+    }
+    return out;
+  }
+
   async propertiesOfTypes(city: string, types: string[], limit: number) {
     if (!types.length) return [];
     const rows = await this.db
