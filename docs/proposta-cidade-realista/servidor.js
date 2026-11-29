@@ -803,6 +803,18 @@ export function createServidor(map) {
           .map((t) => `<button class="btn btn--ghost pequeno" type="button" data-s="gamepass" data-l="${t}" ${off}>Nível ${t} · ${price(t)} SCITY</button>`)
           .join('')}</div>`;
       }
+      // Loja da temporada (E3.10): itens em SCITY, uma vez por temporada; o de evento só durante o evento.
+      const shop = pass.shop ?? [];
+      if (shop.length) {
+        const row = (i) =>
+          i.owned
+            ? `<span class="pequeno">✅ <strong>${esc(i.label)}</strong>${effect(i)}</span>`
+            : i.on_sale
+              ? `<button class="btn btn--ghost pequeno" type="button" data-s="loja-temporada" data-i="${esc(i.code)}" ${off}>${esc(i.label)}${effect(i)} · ${scity(i.price_wei)} SCITY</button>`
+              : `<span class="muted pequeno">${esc(i.label)}${effect(i)} (só no evento)</span>`;
+        html += `<p class="pequeno" style="margin-bottom:4px">🛒 Loja da temporada:</p><div class="linha moradia-opcoes" data-loja-temporada>${shop.map(row).join('')}</div>
+          <p class="muted pequeno">Valem até o fim da temporada, somados aos do GamePass (até −60% de dano e +15% de ganho).</p>`;
+      }
     }
     return html;
   };
@@ -1825,6 +1837,13 @@ export function createServidor(map) {
       return act(async () => {
         const r = await call(API.game, '/v1/gamepass', { method: 'POST', token: session.token, body: { level } });
         message = `GamePass nível ${r.level}: −${scity(r.wei)} SCITY. Dano no turno −${Math.round(r.damage_cut * 100)}%${r.earn_bonus ? `, ganho +${Math.round(r.earn_bonus * 100)}%` : ''}.`;
+        messageOk = true;
+      });
+    }
+    if (what === 'loja-temporada') {
+      return act(async () => {
+        const r = await call(API.game, `/v1/gamepass/shop/${encodeURIComponent(b.dataset.i)}`, { method: 'POST', token: session.token });
+        message = `${r.item.label}: −${scity(r.wei)} SCITY. Dano no turno −${Math.round(r.damage_cut * 100)}%${r.earn_bonus ? `, ganho +${Math.round(r.earn_bonus * 100)}%` : ''}.`;
         messageOk = true;
       });
     }
