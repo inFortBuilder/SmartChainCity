@@ -12,6 +12,11 @@
 //    cruzamentos ligados por um trecho mais curto que a rua mais larga deles viram um só (o afinamento parte o
 //    cruzamento em ângulo agudo em dois T); e os nós que ficam com 2 trechos se juntam.
 //
+// 6. Curvas: cada dobra de um trecho vira um arco (concordância), no lugar do canto vivo que o Douglas-Peucker
+//    deixa. O raio é o maior possível com o arco usando até 45% de cada lado da dobra e passando a no máximo
+//    35% da largura da rua (ou 0,5 m) do canto: a curva fica longa e suave e não sai do asfalto. A fita do kit,
+//    os carros e a guia da calçada seguem essas curvas (`shape`, abaixo).
+//
 // Cada nó diz o tipo: "cruz" (4 braços), "T" (3), "fim" (1), "borda" (1, na borda da grade: a rua segue)
 // ou "outro" (5 ou mais), e os rumos dos braços.
 // A grade é alinhada ao mundo: o mesmo trecho dá o mesmo grafo, vindo de qualquer lado.
@@ -20,7 +25,94 @@
 // largura sai; cruzamentos a menos de 1,2 vez a rua mais larga viram um, ou a menos de 2 vezes se os 4 braços
 // juntos formam duas ruas retas (braços opostos a menos de 25°: o X em ângulo agudo).
 
-export const GRAPH = { cell: 1, size: 240, simplify: 1, spur: 1.5, joinJunctions: 1.2, joinCross: 2, straight: (25 * Math.PI) / 180 };
+export const GRAPH = { cell: 1, size: 240, simplify: 1, spur: 1.5, joinJunctions: 1.2, joinCross: 2, straight: (25 * Math.PI) / 180, smooth: true };
+
+/** As curvas: desvio máximo do canto (fração da largura), parte de cada lado da dobra, passo do arco (m). */
+export const CURVES = { maxDev: 0.35, minDev: 0.5, legShare: 0.45, step: 1.5, minTurn: 0.02 };
+
+/**
+ * Troca cada dobra da linha por um arco tangente aos dois lados (as pontas ficam). O raio é o maior que cabe:
+ * o arco usa até `legShare` de cada lado e passa a no máximo `maxDev` × largura (ou `minDev`) do canto.
+ */
+export function smoothLine(pts, width, o = CURVES) {
+  if (pts.length < 3) return pts.slice();
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+    const ax = p0.x - p1.x, az = p0.z - p1.z, bx = p2.x - p1.x, bz = p2.z - p1.z;
+    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+    if (la < 1e-6 || lb < 1e-6) continue;
+    // Ângulo entre os dois lados, no canto (π = reta).
+    const inner = Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (la * lb))));
+    if (Math.PI - inner < o.minTurn) { out.push(p1); continue; }
+    const half = inner / 2;
+    const dev = Math.max(o.minDev, o.maxDev * width);
+    const R = Math.min(dev / (1 / Math.sin(half) - 1), o.legShare * Math.min(la, lb) * Math.tan(half));
+    const d = R / Math.tan(half);
+    const ua = { x: ax / la, z: az / la }, ub = { x: bx / lb, z: bz / lb };
+    const t1 = { x: p1.x + ua.x * d, z: p1.z + ua.z * d }, t2 = { x: p1.x + ub.x * d, z: p1.z + ub.z * d };
+    const bl = Math.hypot(ua.x + ub.x, ua.z + ub.z);
+    const cd = R / Math.sin(half);
+    const c = { x: p1.x + ((ua.x + ub.x) / bl) * cd, z: p1.z + ((ua.z + ub.z) / bl) * cd };
+    const a1 = Math.atan2(t1.z - c.z, t1.x - c.x);
+    let da = Math.atan2(t2.z - c.z, t2.x - c.x) - a1;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    const n = Math.max(2, Math.ceil((Math.abs(da) * R) / o.step));
+    for (let k = 0; k <= n; k++) {
+      const a = a1 + (da * k) / n;
+      out.push({ x: c.x + R * Math.cos(a), z: c.z + R * Math.sin(a) });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/**
+ * A forma das ruas pelo grafo (com as curvas): rua é o que fica a meia largura da linha do meio de um trecho.
+ * Perto de um cruzamento (ou fim de rua) e fora do quadrado do grafo (com 10 m de folga), vale o asfalto do OSM
+ * (`raw`). Índice dos trechos em baldes de 10 m.
+ */
+export function roadShape(graph, raw, { bucket = 10, margin = 10 } = {}) {
+  const { n, x0, z0, cell } = graph.raster;
+  const minX = x0 + margin, minZ = z0 + margin, maxX = x0 + n * cell - margin, maxZ = z0 + n * cell - margin;
+  const cols = Math.ceil((maxX - minX) / bucket) + 1;
+  const buckets = new Map();
+  const add = (k, item) => (buckets.get(k) ?? buckets.set(k, []).get(k)).push(item);
+  const span = (ax, az, bx, bz, r, item) => {
+    const c0 = Math.floor((Math.min(ax, bx) - r - minX) / bucket), c1 = Math.floor((Math.max(ax, bx) + r - minX) / bucket);
+    const r0 = Math.floor((Math.min(az, bz) - r - minZ) / bucket), r1 = Math.floor((Math.max(az, bz) + r - minZ) / bucket);
+    for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) add(rr * cols + cc, item);
+  };
+  for (const e of graph.edges) {
+    for (let i = 1; i < e.points.length; i++) {
+      const a = e.points[i - 1], b = e.points[i];
+      span(a.x, a.z, b.x, b.z, e.width / 2, { seg: true, a, b, h: e.width / 2 });
+    }
+  }
+  for (const nd of graph.nodes) {
+    if (nd.kind === 'borda') continue;
+    const w = Math.max(...nd.edges.map((id) => graph.edges[id].width));
+    const r = nd.kind === 'fim' ? w * 0.6 + 1 : w * 0.75 + 1.5;
+    span(nd.x, nd.z, nd.x, nd.z, r, { seg: false, x: nd.x, z: nd.z, r });
+  }
+  const segDist = (px, pz, a, b) => {
+    const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / l2)) : 0;
+    return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
+  };
+  return (x, z) => {
+    if (x < minX || z < minZ || x > maxX || z > maxZ) return raw(x, z);
+    const list = buckets.get(Math.floor((z - minZ) / bucket) * cols + Math.floor((x - minX) / bucket));
+    if (!list) return raw(x, z);
+    let road = false;
+    for (const it of list) {
+      if (!it.seg) {
+        if (Math.hypot(x - it.x, z - it.z) <= it.r) return raw(x, z);
+      } else if (!road && segDist(x, z, it.a, it.b) <= it.h) road = true;
+    }
+    return road;
+  };
+}
 
 /** Grade de rua (1) ou não (0), alinhada a múltiplos da célula, centrada em (cx, cz). */
 export function roadRaster(isRoad, cx, cz, opt = GRAPH) {
@@ -264,6 +356,8 @@ export function roadGraph(isRoad, cx, cz, opt = GRAPH) {
     node.merged = true;
   }
   const finalEdges = merged.filter((e) => !gone.has(e)).map((e, i) => ({ ...e, id: i }));
+  // Curvas longas e suaves no lugar dos cantos vivos (as pontas, nos nós, ficam).
+  if (opt.smooth) for (const e of finalEdges) e.points = smoothLine(e.points, e.width);
   const keep = nodes.filter((nd) => !nd.merged && finalEdges.some((e) => e.a === nd.id || e.b === nd.id));
   for (const nd of keep) {
     nd.edges = finalEdges.filter((e) => e.a === nd.id || e.b === nd.id).map((e) => e.id);
@@ -297,6 +391,7 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
   scene.add(group);
   let graph = null;
   let center = null;
+  let shape = null; // { id, fn }: a forma das ruas deste grafo (roadShape)
   const stats = { builds: 0, ms: 0 };
 
   function draw() {
@@ -321,7 +416,9 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
 
   function rebuild(x, z) {
     const t0 = performance.now();
-    graph = roadGraph((px, pz) => streetView.isRoad(px, pz), x, z, opt);
+    const raw = (px, pz) => streetView.isRoad(px, pz);
+    graph = roadGraph(raw, x, z, opt);
+    shape = { id: stats.builds + 1, fn: roadShape(graph, raw) };
     stats.ms = Math.round(performance.now() - t0);
     stats.builds++;
     center = { x, z };
@@ -338,6 +435,8 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
     },
     /** O grafo de agora (null antes de entrar no street view). */
     graph: () => graph,
+    /** A forma das ruas com as curvas ({ id, fn(x, z) }), para a calçada e a guia (street view, `roadShape`). */
+    shape: () => shape,
     debug: () => graph && {
       ...stats,
       nodes: graph.nodes.reduce((acc, n) => ((acc[n.kind] = (acc[n.kind] ?? 0) + 1), acc), {}),

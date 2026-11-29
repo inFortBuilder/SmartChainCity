@@ -931,6 +931,8 @@ try {
       cameraClamp: (p, h) => houses?.cameraClamp(p, h),
       clickY: () => houses?.clickY() ?? null,
       findPathOverride: (a, b) => houses?.findPath(a, b),
+      // As ruas com as curvas do grafo (ruas-grafo.js): a calçada e a guia acompanham a fita do kit.
+      roadShape: () => roadGraph?.shape?.() ?? null,
     });
     // Mercado na rua (fase 2): entra-se pela porta, pega-se o pacote na gôndola e paga-se no caixa.
     streetView.isRoad(0, 0); // monta o índice das ruas, para saber a altura do chão

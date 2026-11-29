@@ -166,6 +166,8 @@ export function sidewalkMesh(grid, top, bottom, { isRoad = null, blocked = null,
     return (lo + hi) / 2;
   };
   const tri = (out, a, b, c, ny = 1) => {
+    // Sempre virado para cima (no sentido anti-horário visto de cima): a luz bate do lado certo.
+    if ((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) > 0) [b, c] = [c, b];
     out.pos.push(...a, ...b, ...c);
     for (let i = 0; i < 3; i++) out.nor.push(0, ny, 0);
   };
@@ -219,8 +221,12 @@ export function sidewalkMesh(grid, top, bottom, { isRoad = null, blocked = null,
       const edge = MS_EDGE[code];
       for (let i = 0; i < edge.length; i += 2) {
         const a = edge[i], b = edge[i + 1];
-        if (road[a] && road[b]) {
-          // Guia: a face do meio-fio, a faixa clara no alto (para dentro) e a sarjeta no asfalto (para fora).
+        // Guia: a face do meio-fio no concreto da guia se um dos lados do trecho é a beira do asfalto (o trecho que
+        // vira da rua para a borda de fora também, senão sobrava um risco claro no meio da guia); a faixa do alto
+        // e a sarjeta só onde o trecho todo segue a beira (no que vira, a sarjeta sairia de través no asfalto).
+        if (road[a] !== road[b]) {
+          wall(curb, px[a], pz[a], px[b], pz[b], bottom, top);
+        } else if (road[a] && road[b]) {
           let [nx, nz] = wall(curb, px[a], pz[a], px[b], pz[b], bottom, top);
           // Para fora é para o asfalto.
           const mx = (px[a] + px[b]) / 2, mz = (pz[a] + pz[b]) / 2;
@@ -327,6 +333,8 @@ export function createStreetView({
   cameraClamp = null,
   /** Altura do plano do clique para andar (o andar da casa em que o avatar está); null = a rua. */
   clickY = () => null,
+  /** A forma das ruas com as curvas (ruas-grafo.js): { id, fn(x, z) } ou null = o asfalto do OSM. */
+  roadShape = () => null,
   /** Caminho do clique de outro jeito (dentro de uma casa, imoveis.js): (de, até) → pontos, ou undefined = o da rua. */
   findPathOverride = () => undefined,
 }) {
@@ -508,8 +516,12 @@ export function createStreetView({
   const rebuildWalk = (x, z) => {
     const t0 = performance.now();
     refreshBoxes(x, z);
-    walk = buildSidewalkGrid(index.isRoad, x, z, insideBox);
-    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y, { isRoad: index.isRoad, blocked: insideBox });
+    // A calçada e a guia seguem as ruas com as curvas do grafo, quando ele já existe.
+    const shape = roadShape();
+    const isR = shape?.fn ?? index.isRoad;
+    walk = buildSidewalkGrid(isR, x, z, insideBox);
+    walk.shapeId = shape?.id ?? null;
+    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y, { isRoad: isR, blocked: insideBox });
     tiles.geometry.dispose();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
@@ -823,7 +835,7 @@ export function createStreetView({
     avatar.speed = moving ? (run ? SPEED.run : SPEED.walk) : 0;
     // Calçada nova quando o avatar se afasta do centro da grade.
     const o = avatar.obj.position;
-    if (!walk || Math.hypot(o.x - walk.cx, o.z - walk.cz) > SIDEWALK.rebuildAt) rebuildWalk(o.x, o.z);
+    if (!walk || Math.hypot(o.x - walk.cx, o.z - walk.cz) > SIDEWALK.rebuildAt || (roadShape()?.id ?? null) !== walk.shapeId) rebuildWalk(o.x, o.z);
     // Chão: rua ou meio-fio; no ar, a gravidade.
     const floor = floorAt(o.x, o.z);
     if (pose) {
