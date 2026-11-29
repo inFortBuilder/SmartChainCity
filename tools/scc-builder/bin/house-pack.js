@@ -28,7 +28,9 @@ const args = process.argv.slice(2);
 const flag = (name, dflt) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? dflt;
 const [input, outDir, code] = args.filter((a) => !a.startsWith('--'));
 if (!input || !outDir || !code) {
-  console.error('Uso: node bin/house-pack.js <modelo.glb> <pasta-de-saída> <código> [--width=12] [--tris=80000] [--tex=2048] [--yaw=0]');
+  console.error(
+    'Uso: node bin/house-pack.js <modelo.glb> <pasta-de-saída> <código> [--width=12] [--tris=80000] [--tex=2048] [--yaw=0]'
+  );
   process.exit(1);
 }
 const stage = flag('stage', 'all');
@@ -40,7 +42,9 @@ if (stage === 'all') {
   const self = fileURLToPath(import.meta.url);
   const extra = args.filter((a) => a.startsWith('--') && !a.startsWith('--stage='));
   const run = (st, from) => {
-    const r = spawnSync(process.execPath, [self, from, outDir, code, `--stage=${st}`, ...extra], { stdio: 'inherit' });
+    const r = spawnSync(process.execPath, [self, from, outDir, code, `--stage=${st}`, ...extra], {
+      stdio: 'inherit',
+    });
     if (r.status !== 0) process.exit(r.status ?? 1);
   };
   run('tex', input);
@@ -72,7 +76,8 @@ if (stage === 'tex') {
 }
 
 // Etapa 2: a malha. Simplifica, normaliza (escala, giro, centro e chão) e comprime com meshopt.
-const { dedup, getBounds, meshopt, prune, simplify, weld } = await import('@gltf-transform/functions');
+const { dedup, getBounds, meshopt, prune, simplify, weld } =
+  await import('@gltf-transform/functions');
 const { EXTMeshoptCompression } = await import('@gltf-transform/extensions');
 const { MeshoptEncoder, MeshoptSimplifier } = await import('meshoptimizer');
 await MeshoptSimplifier.ready;
@@ -80,15 +85,29 @@ await MeshoptEncoder.ready;
 const width = Number(flag('width', 12));
 const targetTris = Number(flag('tris', 80000));
 const yaw = (Number(flag('yaw', 0)) * Math.PI) / 180;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const t0 = Date.now();
 const doc = await io.read(input);
 const root = doc.getRoot();
 const triangles = () =>
-  root.listMeshes().reduce(
-    (s, m) => s + m.listPrimitives().reduce((t, p) => t + (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3, 0),
-    0,
-  );
+  root
+    .listMeshes()
+    .reduce(
+      (s, m) =>
+        s +
+        m
+          .listPrimitives()
+          .reduce(
+            (t, p) =>
+              t +
+              (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) /
+                3,
+            0
+          ),
+      0
+    );
 const before = Math.round(triangles());
 
 // A malha precisa estar soldada para o simplificador funcionar.
@@ -126,7 +145,13 @@ const info = {
     height: +(b.max[1] - b.min[1]).toFixed(2),
   },
   triangles: { before, after: Math.round(triangles()) },
-  textures: root.listTextures().map((t) => ({ name: t.getName(), mime: t.getMimeType(), bytes: t.getImage()?.byteLength ?? 0 })),
+  textures: root
+    .listTextures()
+    .map((t) => ({
+      name: t.getName(),
+      mime: t.getMimeType(),
+      bytes: t.getImage()?.byteLength ?? 0,
+    })),
   bytes: statSync(glb).size,
   seconds: Math.round((Date.now() - t0) / 1000),
 };
