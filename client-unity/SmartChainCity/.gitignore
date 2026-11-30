@@ -47,3 +47,7 @@ sysinfo.txt
 # Modelos comprados (CGTrader e afins): licença sem redistribuição, ficam fora do git (ADR-0017)
 /[Aa]ssets/_ThirdParty/
 /[Aa]ssets/_ThirdParty.meta
+
+# O quarteirão exportado do modelo da cidade (tools/scc-builder/bin/unity-block.js): dado gerado de .local/, fora do git
+/[Aa]ssets/[Ss]treaming[Aa]ssets/[Qq]uarteirao/
+/[Aa]ssets/[Ss]treaming[Aa]ssets/[Qq]uarteirao.meta

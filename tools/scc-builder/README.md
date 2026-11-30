@@ -461,6 +461,21 @@ node bin/city-chunks.js ../../.local/cidades/pittsburg
 
 Grava `lotes/b<bairro>.bin` (formato em `bin/lib/lot-chunks.js`, lido pelo mapa com o mesmo código), `lotes-bairros.bin` (o bairro de cada lote) e a lista `blocos` no `lotes.json`. O número de cada lote não muda. Em Pittsburg: 198 blocos em 0,2 s, mediano de 65 KB e maior de 154 KB, contra 13,6 MB do `lotes.bin` inteiro, que fica para as ferramentas.
 
+#### Quarteirão para o cliente Unity
+
+`bin/unity-block.js` recorta um quarteirão da cidade importada para o cliente Unity ([ADR-0017](../../docs/adr/0017-cliente-unity6-urp.md)). O JSON leva:
+- as ruas, o terreno, a água e os prédios do modelo da cidade;
+- os lotes;
+- o grafo das ruas: a linha do meio com as curvas, as larguras e os cruzamentos, o mesmo de `docs/proposta-cidade-realista/ruas-grafo.js`.
+
+```bash
+node bin/unity-block.js ../../.local/cidades/pittsburg ../../client-unity/SmartChainCity/Assets/StreamingAssets/Quarteirao/quarteirao.json --x=-241.6 --z=4462.6 --radius=160
+```
+
+As coordenadas saem em metros, com a origem no centro do recorte e já no sistema do Unity: o z do Three.js vira -z, e os triângulos trocam de ordem. As malhas e os polígonos vão em listas planas, porque o `JsonUtility` não lê listas de listas. O JSON gerado fica fora do git, como os dados da cidade.
+
+Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB em ~2 s: 296 triângulos de rua, 52 lotes e um grafo com 10 nós e 9 trechos. O modelo da cidade não tem prédios nem terreno nesse recorte.
+
 #### Centro Administrativo
 
 `bin/city-civic.js` põe um prédio público no centro da cidade. Ele procura, do centro para fora, o primeiro lugar onde a base do prédio, mais uma margem de praça, fica inteira sobre lotes, sem cruzar rua nem água (`bin/lib/civic.js`). Os lotes cobertos saem da venda e passam a ser da Prefeitura:
