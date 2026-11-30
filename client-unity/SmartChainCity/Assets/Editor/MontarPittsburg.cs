@@ -33,6 +33,21 @@ namespace SmartChainCity.EditorTools
             return Salvar(m, nome);
         }
 
+        static Material DoisLados(Material m)
+        {
+            // Como o side: DoubleSide da web: a face do meio-fio pode vir virada para qualquer lado.
+            m.SetFloat("_Cull", (float)CullMode.Off);
+            m.doubleSidedGI = true;
+            return m;
+        }
+
+        static Material Metal(string nome, Color cor)
+        {
+            var m = Lit(nome, cor, 0.45f);
+            m.SetFloat("_Metallic", 0.6f);
+            return m;
+        }
+
         static Material CorDoVertice(string nome, Color cor, bool transparente)
         {
             var m = new Material(Shader.Find("SmartChainCity/CorDoVertice"));
@@ -47,6 +62,24 @@ namespace SmartChainCity.EditorTools
             }
             return Salvar(m, nome);
         }
+
+        /// <summary>O perfil de pós-processamento da web: ACES e exposição 0,85 (-0,23 EV), nada mais.</summary>
+        static VolumeProfile PerfilDaWeb()
+        {
+            const string caminho = PastaMateriais + "/PerfilDaWeb.asset";
+            AssetDatabase.DeleteAsset(caminho);
+            var perfil = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(perfil, caminho);
+            var tm = perfil.Add<Tonemapping>(true);
+            tm.mode.Override(TonemappingMode.ACES);
+            var cor = perfil.Add<ColorAdjustments>(true);
+            cor.postExposure.Override(Mathf.Log(0.85f, 2));
+            foreach (var c in perfil.components) AssetDatabase.AddObjectToAsset(c, perfil);
+            EditorUtility.SetDirty(perfil);
+            return perfil;
+        }
+
+        static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
         [MenuItem("SmartChainCity/Montar cena de Pittsburg")]
         public static string Montar()
@@ -75,7 +108,7 @@ namespace SmartChainCity.EditorTools
             RenderSettings.fogStartDistance = 9000f;
             RenderSettings.fogEndDistance = 42000f;
 
-            var perfil = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
+            var perfil = PerfilDaWeb();
             var vol = new GameObject("Global Volume").AddComponent<Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = perfil;
@@ -97,8 +130,8 @@ namespace SmartChainCity.EditorTools
             cam.nearClipPlane = 2f;
             cam.farClipPlane = 120000f;
             camGo.AddComponent<AudioListener>();
-            // Sem pós-processamento no mapa (o bloom estourava as cores claras); fundo na cor da névoa, como na web.
-            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+            // Só o tone mapping da web (ACES, exposição 0,85), sem bloom: o bloom estourava as cores claras do mapa.
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = RenderSettings.fogColor;
             var mapa = camGo.AddComponent<CameraMapa>();
@@ -124,6 +157,21 @@ namespace SmartChainCity.EditorTools
             hud.cameraMapa = mapa;
             hud.streetView = sv;
             hud.materialDestaque = CorDoVertice("LoteDestaque", Color.white, false);
+
+            // A rua em volta do avatar no street view: calçada com guia, faixas, postes e árvores (as cores da web).
+            var rua = new GameObject("RuaViva").AddComponent<RuaViva>();
+            rua.cidade = cidade;
+            rua.streetView = sv;
+            rua.ciclo = ciclo;
+            rua.calcada = DoisLados(Lit("Calcada", Hex(0xeeeae2), 0.1f));
+            rua.guia = DoisLados(Lit("Guia", Hex(0xc4c5c2), 0.2f));
+            rua.listra = Lit("FaixaListra", Hex(0xf4f4f0), 0.3f);
+            rua.metal = Metal("PosteMetal", Hex(0x3b4048));
+            rua.luminaria = Lit("PosteLuminaria", Hex(0xf5f0e0), 0.6f);
+            rua.tronco = Lit("ArvoreTronco", Hex(0x5b4330), 0f);
+            rua.copa = Lit("ArvoreCopa", Hex(0x4f7f38), 0.1f);
+            EditorUtility.SetDirty(rua.calcada);
+            EditorUtility.SetDirty(rua.guia);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(cena, Caminho);
