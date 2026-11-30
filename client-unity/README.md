@@ -51,6 +51,28 @@ O andar pelo teclado não foi testado pelo agente (as teclas são do usuário).
 
 **Próximos passos:** modelos realistas no lugar das peças simples (CGTrader, ADR-0017), a calçada com a guia, os interiores e a ligação com os serviços (`world`, `game-core`).
 
+## Onde colocar os assets
+
+| O que é | Onde | No git? |
+|---|---|---|
+| **Comprado** (CGTrader e outras lojas), licença Royalty Free | `SmartChainCity/Assets/_ThirdParty/CGTrader/<Categoria>/<NomeDoModelo>/` | **Não** (licença sem redistribuição, ADR-0017) |
+| **CC0** (Kenney, Quaternius, Poly Haven, ambientCG) | `SmartChainCity/Assets/Art/CC0/<Fonte>/` | Sim |
+| **Próprio ou encomendado** com cessão de direitos (o SCC Kit, o que pode ser vendido e virar NFT) | `SmartChainCity/Assets/Art/SCCKit/<Categoria>/` | Sim |
+| **Original pesado** baixado da loja (zip, `.max`, `.blend`, `.c4d`) | `.local/assets-brutos/<loja>/` na raiz do repositório, fora do Unity | Não |
+| GLB carregado **em tempo de execução** (avatar, prédios de construtores) | `SmartChainCity/Assets/StreamingAssets/` | Só o que for CC0 ou próprio |
+
+**Categorias** já criadas em `_ThirdParty/CGTrader/`: `Veiculos`, `MobiliarioUrbano`, `Casas`, `Predios`, `Interiores`, `Vegetacao` e `Pessoas`.
+
+**Cada modelo numa pasta,** com:
+- os arquivos que o Unity importa: `.fbx` (preferido), `.obj`, `.glb` ou `.gltf` (pelo glTFast), e as texturas em `.png`, `.jpg` ou `.tga`;
+- um `LICENCA.txt` com o tipo de licença (só **Royalty Free**; nada de **Editorial**, como carro com marca), o link do produto e a data da compra.
+
+**Cuidados ao importar:**
+- **Arquivos fora do Unity:** `.max`, `.c4d` e `.blend` não vão para `Assets/`. O Unity não lê `.max` nem `.c4d`, e só lê `.blend` com o Blender instalado. Exporte FBX do programa de origem e guarde o original em `.local/assets-brutos/`.
+- **Material:** o do FBX entra como material padrão. No URP, converta para `Universal Render Pipeline/Lit` (Inspector do modelo → aba *Materials* → *Extract Materials*, ou o conversor do URP). Material de V-Ray ou Corona não funciona em tempo real e precisa ser refeito em PBR.
+- **Escala:** confira no Inspector (*Model* → *Scale Factor*) que 1 unidade = 1 m. Um carro tem ~4,5 m, e uma porta, ~2,1 m.
+- **Tamanho:** modelo de cenário de até ~20 mil triângulos (carro, banco, poste), prédio de até 300 mil (doc 13), texturas de até 2048 px.
+
 O build legado 0.0.23 (`C:\SmartChainCity\scc_web`) não tem projeto-fonte e não é a base.
 
 Os builds **não** são versionados aqui; o CI publica no CDN. Os modelos comprados (CGTrader) ficam fora do git.
