@@ -20,7 +20,20 @@ namespace SmartChainCity.Cidade
         public StreetViewCidade streetView;
         public Material materialDestaque;
 
-        static readonly CultureInfo Br = new CultureInfo("pt-BR");
+        static readonly CultureInfo Br = CulturaBr();
+
+        /// <summary>pt-BR; no navegador (WebGL), sem os dados de cultura, um formato com o mesmo ponto e a mesma vírgula.</summary>
+        static CultureInfo CulturaBr()
+        {
+            try { return new CultureInfo("pt-BR"); }
+            catch (CultureNotFoundException)
+            {
+                var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                c.NumberFormat.NumberDecimalSeparator = ",";
+                c.NumberFormat.NumberGroupSeparator = ".";
+                return c;
+            }
+        }
         static readonly Dictionary<string, bool> ligadas = new Dictionary<string, bool>();
 
         static readonly (string chave, string rotulo)[] Lista =
@@ -41,6 +54,7 @@ namespace SmartChainCity.Cidade
         void Start()
         {
             if (cameraMapa) cameraMapa.AoClicar = Clicou;
+            CameraMapa.PainelEm = PainelEm;
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -155,14 +169,17 @@ namespace SmartChainCity.Cidade
                 Boneco(w, h);
             }
 
-            // O mouse sobre um painel não mexe na câmera.
-            if (Event.current.type == EventType.Repaint)
-            {
-                var m = Event.current.mousePosition * escala;
-                var sobre = false;
-                foreach (var p in paineis) if (p.Contains(m)) sobre = true;
-                CameraMapa.SobreHud = sobre;
-            }
+        }
+
+        /// <summary>
+        /// O ponto da tela (em pixels, y de baixo para cima, como o Input System) cai num painel? Medido na hora do
+        /// clique: um clique que chega junto com o movimento do mouse (num quadro só) não usa a posição velha.
+        /// </summary>
+        bool PainelEm(Vector2 tela)
+        {
+            var p = new Vector2(tela.x, Screen.height - tela.y);
+            foreach (var r in paineis) if (r.Contains(p)) return true;
+            return false;
         }
 
         void Cabecalho(float w)

@@ -12,10 +12,15 @@
 // No street view, a forma das ruas (ruas-grafo.js, `roadShape`) inclui o anel e tira a ilha: a calçada e a
 // guia contornam os dois. Os carros dão a volta na ilha (vias.js, `connector` com o anel).
 //
+// Planta da ilha: com um GLB (`setModel`, a Monstera deliciosa de .local/modelos/monstera, ver
+// client-unity/README.md), ele entra no lugar dos coqueiros, nos mesmos pontos, com escala de 0,8 a 1,3. Sem o
+// arquivo (é comprado e fica fora do git), ficam os coqueiros.
+//
 // PREMISSAS: coqueiro de 6 a 9 m, tronco curvo até 0,6 m para o lado; ilha com 1 coqueiro até 3,5 m de raio,
-// 2 até 5 m e 3 acima disso.
+// 2 até 5 m e 3 acima disso; com o modelo, as 40 plantas mais perto, a até 250 m. O modelo vai inteiro (92 mil
+// triângulos): as folhas são geometria, e os LODs simplificados (25% e 5%) viravam espetos.
 
-export const ROUNDABOUT = { disc: 0.04, island: 0.17, palmsMax: 600, palmsRadius: 700, refreshAt: 40, mapLift: 1.8 };
+export const ROUNDABOUT = { disc: 0.04, island: 0.17, palmsMax: 600, palmsRadius: 700, modelMax: 40, modelRadius: 250, refreshAt: 40, mapLift: 1.8 };
 
 /** Sorteio fixo de 0 a 1 por número inteiro (a mesma rotatória sempre dá os mesmos coqueiros). */
 const hash = (n) => {
@@ -122,15 +127,34 @@ export function createRoundabouts({ THREE, scene, groundY, list, mergeGeometries
   }
   trunks.name = 'coqueiros';
   let center = null;
-  const stats = { rotatorias: list.length, coqueiros: all.length, perto: 0 };
+  const stats = { rotatorias: list.length, coqueiros: all.length, perto: 0, modelo: false };
+  // O modelo da planta (setModel): uma InstancedMesh por malha do GLB, com a matriz dela dentro do modelo.
+  let model = null;
+  const m4b = new THREE.Matrix4();
 
   function placePalms(cx, cz) {
     center = { x: cx, z: cz };
+    const radius = model ? opt.modelRadius : opt.palmsRadius;
+    const cap = model ? Math.min(opt.modelMax, all.length) : max;
     const near = all
       .map((pl) => ({ pl, d: Math.hypot(pl.x - cx, pl.z - cz) }))
-      .filter((o) => o.d <= opt.palmsRadius)
+      .filter((o) => o.d <= radius)
       .sort((a, b) => a.d - b.d)
-      .slice(0, max);
+      .slice(0, cap);
+    if (model) {
+      near.forEach(({ pl }, k) => {
+        q.setFromAxisAngle(up, pl.yaw);
+        const sc = 0.8 + ((pl.height - 6) / 3) * 0.5;
+        m4.compose(p.set(pl.x, groundY + opt.island, pl.z), q, s.set(sc, sc, sc));
+        for (const part of model) part.im.setMatrixAt(k, m4b.multiplyMatrices(m4, part.local));
+      });
+      for (const part of model) {
+        part.im.count = near.length;
+        part.im.instanceMatrix.needsUpdate = true;
+      }
+      stats.perto = near.length;
+      return;
+    }
     near.forEach(({ pl }, k) => {
       const base = groundY + opt.island;
       q.setFromAxisAngle(up, pl.yaw);
@@ -176,6 +200,31 @@ export function createRoundabouts({ THREE, scene, groundY, list, mergeGeometries
       group.position.y = overLots ? opt.mapLift : 0;
       if (!target) return;
       if (!center || Math.hypot(target.x - center.x, target.z - center.z) > opt.refreshAt) placePalms(target.x, target.z);
+    },
+    /**
+     * Troca os coqueiros pelo modelo (a cena de um GLB já carregado). Devolve quantas malhas ele tem; com 0, ficam os
+     * coqueiros.
+     */
+    setModel(root) {
+      root.updateMatrixWorld(true);
+      const parts = [];
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        const im = new THREE.InstancedMesh(o.geometry, o.material, opt.modelMax);
+        im.name = `rotatorias-planta-${parts.length}`;
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.frustumCulled = false;
+        im.count = 0;
+        group.add(im);
+        parts.push({ im, local: o.matrixWorld.clone() });
+      });
+      if (!parts.length) return 0;
+      for (const m of [trunks, crowns, nuts]) m.visible = false;
+      model = parts;
+      stats.modelo = true;
+      center = null; // refaz no próximo update, já com o modelo
+      return parts.length;
     },
     debug: () => ({ ...stats }),
   };

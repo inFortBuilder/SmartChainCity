@@ -48,6 +48,9 @@ namespace SmartChainCity.Quarteirao
             // Cápsula provisória, até o modelo chegar.
             var capsula = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             Destroy(capsula.GetComponent<Collider>());
+            // O material do pipeline em uso (URP): o padrão do CreatePrimitive é do Built-in e sai magenta num build.
+            var padrao = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.defaultMaterial;
+            if (padrao) capsula.GetComponent<MeshRenderer>().sharedMaterial = padrao;
             capsula.transform.SetParent(transform, false);
             capsula.transform.localPosition = new Vector3(0, 0.875f, 0);
             capsula.transform.localScale = new Vector3(0.6f, 0.875f, 0.6f);

@@ -18,6 +18,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.Rendering;
 
 namespace SmartChainCity.Cidade
@@ -29,6 +30,10 @@ namespace SmartChainCity.Cidade
 
         public string nome = "Pittsburg, Califórnia";
         public string prefixoLote = "PIT";
+
+        [Tooltip("A planta das ilhas das rotatórias (GLB, comprado e fora do git), relativa à pasta do projeto no Editor. " +
+                 "Num build: StreamingAssets/Modelos. Sem o arquivo, ficam os coqueiros.")]
+        public string planta = "../../.local/modelos/monstera/monstera.glb";
 
         [Header("Materiais (criados pelo menu SmartChainCity > Montar cena de Pittsburg)")]
         public Material materialLinhas;
@@ -84,34 +89,79 @@ namespace SmartChainCity.Cidade
         /// <summary>Do Unity para o Three.js (x, z).</summary>
         public static Vector2 ParaWeb(Vector3 p) => new Vector2(-p.x, p.z);
 
-        string Caminho(string arquivo)
+        /// <summary>
+        /// O endereço de um arquivo da cidade: no Editor, a pasta .local do repositório (se existir); no build,
+        /// StreamingAssets/Pittsburg (no navegador, um endereço http; no PC, um arquivo).
+        /// </summary>
+        string Url(string arquivo)
         {
+#if UNITY_EDITOR
             var noProjeto = Path.GetFullPath(Path.Combine(Application.dataPath, "..", pasta, arquivo));
-            if (File.Exists(noProjeto) || Directory.Exists(Path.GetDirectoryName(noProjeto) ?? "")) return noProjeto;
-            return Path.Combine(Application.streamingAssetsPath, "Pittsburg", arquivo);
+            if (File.Exists(noProjeto)) return new Uri(noProjeto).AbsoluteUri;
+#endif
+            var sa = Application.streamingAssetsPath + "/Pittsburg/" + arquivo;
+            return sa.Contains("://") ? sa : new Uri(sa).AbsoluteUri;
         }
+
+        /// <summary>Baixa o arquivo (null se não existe), pelo mesmo caminho no Editor, no PC e no navegador.</summary>
+        IEnumerator Baixar(string arquivo, Action<byte[]> pronto)
+        {
+            using (var req = UnityWebRequest.Get(Url(arquivo)))
+            {
+                yield return req.SendWebRequest();
+                pronto(req.result == UnityWebRequest.Result.Success ? req.downloadHandler.data : null);
+            }
+        }
+
+        /// <summary>
+        /// Roda numa thread de fundo; no navegador (WebGL), onde não há threads, roda aqui mesmo.
+        /// </summary>
+        public static Task<T> Rodar<T>(Func<T> trabalho)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            try { return Task.FromResult(trabalho()); }
+            catch (Exception e) { return Task.FromException<T>(e); }
+#else
+            return Task.Run(trabalho);
+#endif
+        }
+
+        byte[] binPredios, binLotesJson, binCivico, binLotes, binRotatorias;
 
         IEnumerator Start()
         {
             var t0 = Time.realtimeSinceStartup;
             // 1) Os JSON pequenos e o binário dos lotes.
+            Etapa = "Baixando os lotes...";
+            yield return Baixar("predios.json", b => binPredios = b);
+            yield return Baixar("lotes.json", b => binLotesJson = b);
+            yield return Baixar("civico.json", b => binCivico = b);
+            yield return Baixar("rotatorias.json", b => binRotatorias = b);
+            yield return Baixar("lotes.bin", b => binLotes = b);
+            if (binPredios == null || binLotesJson == null || binLotes == null)
+            {
+                Falhar($"Sem os dados da cidade em {Url("")}: gere com o tools/scc-builder.");
+                yield break;
+            }
             Etapa = "Lendo os lotes...";
-            var leitura = Task.Run(LerDados);
+            yield return null;
+            var leitura = Rodar(() => { LerDados(); return true; });
             while (!leitura.IsCompleted) yield return null;
             if (leitura.Exception != null)
             {
-                Falhar($"Sem os dados da cidade em {Caminho("")}: gere com o tools/scc-builder ({leitura.Exception.InnerException?.Message})");
+                Falhar($"Os dados da cidade não leram ({leitura.Exception.InnerException?.Message}).");
                 yield break;
             }
+            binLotes = null;
 
             // 2) O modelo da cidade (camadas).
             Etapa = "Carregando o modelo da cidade...";
             var gltf = new GLTFast.GltfImport();
-            var carga = gltf.Load(new Uri(Caminho("cidade.glb")));
+            var carga = gltf.Load(Url("cidade.glb"));
             while (!carga.IsCompleted) yield return null;
             if (!carga.Result)
             {
-                Falhar($"O cidade.glb não carregou ({Caminho("cidade.glb")}).");
+                Falhar($"O cidade.glb não carregou ({Url("cidade.glb")}).");
                 yield break;
             }
             var modelo = new GameObject("Modelo da cidade");
@@ -135,6 +185,7 @@ namespace SmartChainCity.Cidade
             Etapa = "Montando as rotatórias...";
             yield return null;
             MontarRotatorias();
+            StartCoroutine(CarregarPlanta());
             Pronto = true;
             StartCoroutine(MontarIndiceDasRuas());
             Etapa = null;
@@ -185,16 +236,16 @@ namespace SmartChainCity.Cidade
 
         void LerDados()
         {
-            ResumoCidade = JsonUtility.FromJson<Predios>(File.ReadAllText(Caminho("predios.json"))).resumo;
-            LotesInfo = JsonUtility.FromJson<Lotes>(File.ReadAllText(Caminho("lotes.json")));
-            var civico = Caminho("civico.json");
-            if (File.Exists(civico)) CivicoInfo = JsonUtility.FromJson<Civico>(File.ReadAllText(civico));
+            string Texto(byte[] b) => System.Text.Encoding.UTF8.GetString(b);
+            ResumoCidade = JsonUtility.FromJson<Predios>(Texto(binPredios)).resumo;
+            LotesInfo = JsonUtility.FromJson<Lotes>(Texto(binLotesJson));
+            if (binCivico != null) CivicoInfo = JsonUtility.FromJson<Civico>(Texto(binCivico));
             if (CivicoInfo?.lotes != null) lotesCivicos = new HashSet<int>(CivicoInfo.lotes);
             var c = ResumoCidade?.centro;
             Centro = c != null && c.Length == 2 ? ParaUnity(c[0], 0, c[1]) : Vector3.zero;
 
             // lotes.bin: polígonos (N × 16 × 2 Float32), áreas (Float32), zonas (Uint8), vazio (Uint8), bairro (Uint16).
-            var bin = File.ReadAllBytes(Caminho("lotes.bin"));
+            var bin = binLotes;
             var n = LotesInfo.resumo.total;
             var p = LotesInfo.pontos > 0 ? LotesInfo.pontos : Pontos;
             if (p != Pontos) throw new Exception($"lotes.bin com {p} pontos por lote (esperado {Pontos})");
@@ -359,9 +410,9 @@ namespace SmartChainCity.Cidade
         /// </summary>
         void MontarRotatorias()
         {
-            var arq = Caminho("rotatorias.json");
-            if (!File.Exists(arq)) return;
-            var lista = JsonUtility.FromJson<ListaRotatorias>(File.ReadAllText(arq))?.rotatorias;
+            if (binRotatorias == null) return;
+            var lista = JsonUtility.FromJson<ListaRotatorias>(System.Text.Encoding.UTF8.GetString(binRotatorias))?.rotatorias;
+            binRotatorias = null;
             if (lista == null) return;
             Rotatorias = lista.Length;
             foreach (var rb in lista) rotatoriasWeb.Add((rb.x, rb.z, rb.R, rb.r));
@@ -428,6 +479,149 @@ namespace SmartChainCity.Cidade
             grama.Fechar(true);
             tronco.Fechar(true);
             folha.Fechar(true);
+        }
+
+        // ------------------------------------------------------------ planta das ilhas (GLB)
+
+        // PREMISSAS (as do rotatorias.js): os mesmos pontos e o mesmo sorteio da web (palmsOf); escala de 0,8 a 1,3;
+        // as 40 plantas mais perto da câmera, a até 250 m, refeitas quando a câmera anda 40 m. O modelo vai inteiro:
+        // as folhas são geometria, e os LODs simplificados viravam espetos.
+        const int PlantasMax = 40;
+        const float PlantasRaio = 250f, PlantasRefaz = 40f, IlhaTopo = 0.22f;
+
+        struct PecaPlanta
+        {
+            public Mesh malha;
+            public Material[] mats;
+            public Matrix4x4 local;
+        }
+
+        PecaPlanta[] pecasPlanta;
+        readonly List<Matrix4x4> instancias = new List<Matrix4x4>();
+        Vector3 centroPlantas = new Vector3(float.NaN, 0, 0);
+        List<(float x, float z, float yaw, float escala)> plantasWeb;
+
+        /// <summary>O sorteio fixo do rotatorias.js (hash de um inteiro, de 0 a 1).</summary>
+        static double HashWeb(int n)
+        {
+            var h = (uint)n * 2654435761u;
+            h = (h ^ (h >> 15)) * 2246822507u;
+            return (h ^ (h >> 13)) / 4294967296.0;
+        }
+
+        /// <summary>Onde vão as plantas de cada rotatória: o palmsOf do rotatorias.js (1 a 3 pelo raio da ilha).</summary>
+        List<(float, float, float, float)> PlantasDaWeb()
+        {
+            var l = new List<(float, float, float, float)>();
+            for (var i = 0; i < rotatoriasWeb.Count; i++)
+            {
+                var rb = rotatoriasWeb[i];
+                var n = rb.r >= 5 ? 3 : rb.r >= 3.5f ? 2 : 1;
+                for (var k = 0; k < n; k++)
+                {
+                    var a = HashWeb(i * 7 + k) * Math.PI * 2 + k * Math.PI * 2 / n;
+                    var d = n == 1 ? 0 : rb.r * 0.45f;
+                    var altura = 6 + HashWeb(i * 13 + k) * 3;
+                    var yaw = HashWeb(i * 31 + k) * Math.PI * 2;
+                    l.Add((rb.x + (float)Math.Sin(a) * d, rb.z + (float)Math.Cos(a) * d, (float)yaw, 0.8f + (float)((altura - 6) / 3 * 0.5)));
+                }
+            }
+            return l;
+        }
+
+        string UrlPlanta()
+        {
+#if UNITY_EDITOR
+            var noProjeto = Path.GetFullPath(Path.Combine(Application.dataPath, "..", planta));
+            if (File.Exists(noProjeto)) return new Uri(noProjeto).AbsoluteUri;
+#endif
+            var sa = Application.streamingAssetsPath + "/Modelos/" + Path.GetFileName(planta);
+            return sa.Contains("://") ? sa : new Uri(sa).AbsoluteUri;
+        }
+
+        IEnumerator CarregarPlanta()
+        {
+            if (rotatoriasWeb.Count == 0 || string.IsNullOrEmpty(planta)) yield break;
+            Debug.Log($"[Pittsburg] carregando a planta das rotatórias: {UrlPlanta()}");
+            var gltf = new GLTFast.GltfImport();
+            var carga = gltf.Load(UrlPlanta());
+            while (!carga.IsCompleted) yield return null;
+            if (!carga.Result)
+            {
+                Debug.Log($"[Pittsburg] sem a planta das rotatórias ({UrlPlanta()}): ficam os coqueiros");
+                yield break;
+            }
+            var raiz = new GameObject("Planta (modelo)");
+            raiz.transform.SetParent(transform, false);
+            var inst = gltf.SceneCount > 0 ? gltf.InstantiateSceneAsync(raiz.transform, 0) : gltf.InstantiateMainSceneAsync(raiz.transform);
+            while (!inst.IsCompleted) yield return null;
+            var pecas = new List<PecaPlanta>();
+            var w2l = raiz.transform.worldToLocalMatrix;
+            foreach (var mr in raiz.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mf = mr.GetComponent<MeshFilter>();
+                if (!mf || !mf.sharedMesh) continue;
+                foreach (var m in mr.sharedMaterials) if (m) m.enableInstancing = true;
+                pecas.Add(new PecaPlanta { malha = mf.sharedMesh, mats = mr.sharedMaterials, local = w2l * mr.transform.localToWorldMatrix });
+            }
+            raiz.SetActive(false);
+            if (pecas.Count == 0) yield break;
+            pecasPlanta = pecas.ToArray();
+            plantasWeb = PlantasDaWeb();
+            // Os coqueiros procedurais saem: a planta entra nos lugares da web.
+            foreach (var nome in new[] { "Rotatorias/Troncos", "Rotatorias/Folhas" })
+            {
+                var t = transform.Find(nome);
+                if (t) t.gameObject.SetActive(false);
+            }
+            var tris = 0;
+            foreach (var p in pecasPlanta) for (var s = 0; s < p.malha.subMeshCount; s++) tris += (int)p.malha.GetIndexCount(s) / 3;
+            Debug.Log($"[Pittsburg] planta das rotatórias: {pecasPlanta.Length} malhas, {tris} triângulos, {plantasWeb.Count} lugares");
+        }
+
+        /// <summary>As plantas mais perto da câmera, refeitas quando ela anda 40 m.</summary>
+        void ColocarPlantas(Vector3 cam)
+        {
+            centroPlantas = cam;
+            var w = ParaWeb(cam);
+            var perto = new List<(float d, int i)>();
+            for (var i = 0; i < plantasWeb.Count; i++)
+            {
+                var p = plantasWeb[i];
+                var d = Mathf.Sqrt((p.x - w.x) * (p.x - w.x) + (p.z - w.y) * (p.z - w.y));
+                if (d <= PlantasRaio) perto.Add((d, i));
+            }
+            perto.Sort((a, b) => a.d.CompareTo(b.d));
+            instancias.Clear();
+            var topo = AlturaRuas + 0.02f + IlhaTopo - 0.02f;
+            for (var k = 0; k < Mathf.Min(PlantasMax, perto.Count); k++)
+            {
+                var p = plantasWeb[perto[k].i];
+                // O giro do Three.js vira o contrário no Unity, por causa do espelho do x.
+                instancias.Add(Matrix4x4.TRS(ParaUnity(p.x, topo, p.z), Quaternion.Euler(0, -p.yaw * Mathf.Rad2Deg, 0), Vector3.one * p.escala));
+            }
+        }
+
+        public int PlantasPerto => instancias.Count;
+
+        void Update()
+        {
+            if (pecasPlanta == null || !Camera.main) return;
+            if (Camadas.TryGetValue("rotatorias", out var rbs) && !rbs.activeInHierarchy) return;
+            var cam = Camera.main.transform.position;
+            if (float.IsNaN(centroPlantas.x) || Vector2.Distance(new Vector2(cam.x, cam.z), new Vector2(centroPlantas.x, centroPlantas.z)) > PlantasRefaz)
+                ColocarPlantas(cam);
+            if (instancias.Count == 0) return;
+            var lista = new Matrix4x4[instancias.Count];
+            foreach (var p in pecasPlanta)
+            {
+                for (var i = 0; i < lista.Length; i++) lista[i] = instancias[i] * p.local;
+                for (var s = 0; s < p.malha.subMeshCount && s < p.mats.Length; s++)
+                {
+                    var rp = new RenderParams(p.mats[s]) { shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+                    Graphics.RenderMeshInstanced(rp, p.malha, s, lista);
+                }
+            }
         }
 
         static void Coqueiro(MalhaJunta tronco, MalhaJunta folha, Vector3 pe, float alt, float giro)
@@ -517,7 +711,8 @@ namespace SmartChainCity.Cidade
             var v = mf.sharedMesh.vertices;
             var idx = mf.sharedMesh.triangles;
             var mundo = mf.transform.localToWorldMatrix;
-            var tarefa = Task.Run(() => new RuasIndice(v, idx, mundo, rotatoriasWeb));
+            yield return null;
+            var tarefa = Rodar(() => new RuasIndice(v, idx, mundo, rotatoriasWeb));
             while (!tarefa.IsCompleted) yield return null;
             if (tarefa.Exception != null)
             {
@@ -560,10 +755,8 @@ namespace SmartChainCity.Cidade
             var corte = new[] { 0.25f, 0.06f, 0.004f };
             for (var k = 0; k < c.modelo.lods.Length; k++)
             {
-                var arq = Caminho(c.modelo.lods[k]);
-                if (!File.Exists(arq)) continue;
                 var gltf = new GLTFast.GltfImport();
-                var carga = gltf.Load(new Uri(arq));
+                var carga = gltf.Load(Url(c.modelo.lods[k]));
                 while (!carga.IsCompleted) yield return null;
                 if (!carga.Result) continue;
                 var nivel = new GameObject($"LOD{k}");

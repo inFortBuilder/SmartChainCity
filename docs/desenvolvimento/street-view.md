@@ -57,7 +57,8 @@ Parte da fase 1 do [mundo aberto em terceira pessoa](mundo-aberto-terceira-pesso
   - postes de luz no meio-fio, um a cada ~24 m, com o braço para a rua; árvores no lado de dentro da calçada, a cada ~11 m;
   - a posição sai de um sorteio fixo pela posição no mundo, e refazer a grade não tira nada do lugar;
   - são 5 malhas procedurais instanciadas, sem arquivo externo; um GLB CC0 entra no lugar quando o SCC Kit tiver a peça;
-  - poste e árvore ocupam a célula da calçada, e o avatar contorna.
+  - poste e árvore ocupam a célula da calçada, e o avatar contorna;
+  - **árvore de verdade:** com o `.local/modelos/arvore/arvore.glb`, um plátano comprado (SpeedTree, exportado pelo Unity), a árvore procedural sai, e o modelo entra nos mesmos pontos, com o mesmo giro e a mesma escala (`setTreeModel`). A árvore fica com 10 m e 8,2 mil triângulos, com as folhas recortadas pelo alfa. Sem o arquivo, ficam as procedurais; `?arvore=0` também volta a elas. O cliente Unity usa o mesmo plátano (ver `client-unity/README.md`). Testado em 2026-11-30 no cruzamento de (-232; 4.958): 35 árvores, 60 quadros por segundo.
 - **Céu** (`ceu.js`):
   - no street view, o sol, o céu, a exposição e a neblina seguem a hora de Brasília (o mesmo fuso da agenda do realtime); `?hora=HH` força uma hora para testar;
   - o sol nasce às 6 h e se põe às 18 h e sobe a 70° ao meio-dia, com luz quente quando está baixo;
@@ -689,7 +690,16 @@ Todo fim de rua sem saída com 6 m ou mais de largura ganha uma rotatória. O ca
 - **A ilha fica fora da calçada** (`extraBlocked`): não recebe poste, árvore nem pedestre.
 - **Os carros:** a faixa para na borda do anel, e a volta é pelo meio dele (`ringConnector`), com a ilha à esquerda (mão direita), entrando e saindo sem degrau.
 
+**Planta da ilha (Monstera deliciosa):** quando existe o `.local/modelos/monstera/monstera.glb`, a planta entra no lugar dos coqueiros, nos mesmos pontos (`setModel`), com escala de 0,8 a 1,3.
+- O modelo é comprado (CGTrader) e fica fora do git. Sem o arquivo, ficam os coqueiros.
+- **Como o GLB é feito:** o FBX vai para o Unity, e o menu **SmartChainCity → Exportar Monstera das rotatórias** liga as texturas (a cor da folha com a máscara no alfa), deixa a planta com 3,2 m e exporta. O `tools/scc-builder` faz os LODs (`convert.js --preset scc`) e marca o recorte das folhas (`model-alpha-mask.js`, porque o exportador do glTFast as deixa opacas).
+- **O modelo vai inteiro** (92 mil triângulos): as folhas são geometria, e os LODs simplificados (25% e 5%) viravam espetos. Por isso, só as 40 plantas mais perto da câmera, a até 250 m.
+- O cliente Unity usa o mesmo GLB, nos mesmos pontos (o mesmo sorteio da web).
+- `?planta=0` volta aos coqueiros.
+
 `?rotatorias=0` desliga. `__pittsburg.roundabouts().debug()` mostra as contagens.
+
+**Planta testada** em 2026-11-30 na rotatória de (-163; 5.045): 5.071 lugares na cidade, 7 plantas perto da câmera, e 60 quadros por segundo com 3,25 milhões de triângulos na tela.
 
 **Testado** em 2026-11-29 na rotatória de (-155, 4396), no fim de uma rua de 8,8 m (anel de 10,1 m, ilha de 4,4 m):
 - no mapa, o anel, a ilha com grama e o coqueiro aparecem acima dos lotes;

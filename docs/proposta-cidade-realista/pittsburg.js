@@ -937,6 +937,11 @@ try {
       roadShape: () => roadGraph?.shape?.() ?? null,
       extraBlocked: (x, z) => !!roundabouts?.isIsland(x, z),
     });
+    // A árvore da calçada (plátano comprado, fora do git): sem o arquivo, ficam as árvores procedurais.
+    if (PARAMS.get('arvore') !== '0')
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('../../.local/modelos/arvore/arvore.glb')
+        .then((g) => streetView.treeModel(g.scene))
+        .catch(() => {});
     // Mercado na rua (fase 2): entra-se pela porta, pega-se o pacote na gôndola e paga-se no caixa.
     streetView.isRoad(0, 0); // monta o índice das ruas, para saber a altura do chão
     streetMarket = createStreetMarket({ THREE, scene, city: 'pittsburg', groundY: streetView.groundY(), servidor, streetView });
@@ -987,6 +992,11 @@ try {
           if (!data?.rotatorias?.length) return;
           roundabouts = createRoundabouts({ THREE, scene, groundY: streetView.groundY(), list: data.rotatorias, mergeGeometries });
           roadGraph.setRoundabouts(data.rotatorias);
+          // A planta das ilhas (comprada, fora do git): sem o arquivo, ficam os coqueiros.
+          if (PARAMS.get('planta') !== '0')
+            new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('../../.local/modelos/monstera/monstera.glb')
+              .then((g) => roundabouts.setModel(g.scene))
+              .catch(() => {});
         })
         .catch(() => {});
     }

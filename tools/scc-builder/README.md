@@ -487,6 +487,16 @@ O mapa roda a 60 quadros por segundo, com 2,4 milhões de triângulos na tela.
 
 Depois, importe os lotes no `world` (`services/world/scripts/import-city.ts`). O número de cada lote muda, então os dados de teste ligados a lotes antigos deixam de valer.
 
+#### Recorte pelo alfa (folhas)
+
+`bin/model-alpha-mask.js` marca como recorte pelo alfa (`alphaMode: MASK`, corte em 0,5) os materiais com textura PNG que ainda estão opacos. O exportador do glTFast deixa opaco o URP/Lit com "Alpha Clipping", e a folha vira um quadrado. A compressão Meshopt continua.
+
+```bash
+node bin/model-alpha-mask.js ../../.local/modelos/monstera/monstera.glb ../../.local/modelos/monstera/monstera-lod1.glb
+```
+
+Usado na planta das rotatórias (`docs/desenvolvimento/street-view.md`, "Rotatórias").
+
 #### Rotatórias nos finais de rua
 
 `bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`).
