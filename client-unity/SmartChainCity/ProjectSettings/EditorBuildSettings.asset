@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Pittsburg.unity
+    guid: 906b37ca36fdb274bbde9df77d857d38
+  - enabled: 1
     path: Assets/Scenes/Quarteirao.unity
     guid: 72f0e9e6f6291784ebc117f8edc19a77
   - enabled: 1

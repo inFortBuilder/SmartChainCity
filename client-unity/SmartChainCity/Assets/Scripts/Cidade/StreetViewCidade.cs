@@ -1,0 +1,134 @@
+// O street view de Pittsburg, com os controles do mapa web: o avatar entra num ponto do mapa (o boneco do canto,
+// depois um clique no mapa), anda com WASD ou as setas, corre com Shift, pula com Espaço e vai andando até onde se
+// clica no chão. Arrastar com o mouse gira a câmera, a roda aproxima. "Voltar ao mapa" devolve a câmera do mapa.
+//
+// PREMISSAS: o chão do street view é um plano em y = 1,25 m (a altura das ruas do cidade.glb), invisível; no street
+// view os lotes (as linhas em y = 3 m) ficam escondidos, como no mapa web; câmera a 4,5 m (2 a 14), cabeça a 1,6 m,
+// inclinação de -20° a 70°.
+using SmartChainCity.Quarteirao;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace SmartChainCity.Cidade
+{
+    public class StreetViewCidade : MonoBehaviour
+    {
+        public CidadePittsburg cidade;
+        public CameraMapa cameraMapa;
+        public Jogador jogador;
+
+        [Header("Câmera")]
+        public float distancia = 4.5f;
+        public float minimo = 2f, maximo = 14f;
+        public float altura = 1.6f;
+        public float yaw, pitch = 12f;
+        public float sensibilidade = 0.2f;
+
+        public bool Ativo { get; private set; }
+
+        /// <summary>Esperando o clique no mapa que põe o avatar na rua.</summary>
+        public bool Escolhendo { get; set; }
+
+        Vector2 inicio;
+        bool arrastou;
+        GameObject chao;
+
+        void Start()
+        {
+            // O chão: uma caixa fina do tamanho da cidade, só para a colisão.
+            chao = new GameObject("Chao do street view");
+            chao.transform.SetParent(transform, false);
+            chao.transform.position = new Vector3(0, CidadePittsburg.AlturaRuas - 0.5f, 0);
+            var caixa = chao.AddComponent<BoxCollider>();
+            caixa.size = new Vector3(80000, 1, 80000);
+            if (jogador) jogador.gameObject.SetActive(false);
+        }
+
+        /// <summary>Põe o avatar no ponto (no Unity) e troca para a câmera de terceira pessoa.</summary>
+        public void Entrar(Vector3 ponto)
+        {
+            if (!jogador) return;
+            Escolhendo = false;
+            var cc = jogador.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            jogador.transform.position = new Vector3(ponto.x, CidadePittsburg.AlturaRuas + 0.05f, ponto.z);
+            if (cc) cc.enabled = true;
+            jogador.destino = null;
+            jogador.gameObject.SetActive(true);
+            jogador.cameraRef = cameraMapa.transform;
+            cameraMapa.ativa = false;
+            yaw = cameraMapa.rumo;
+            pitch = 12f;
+            Mostrar("lotes", false);
+            Ativo = true;
+        }
+
+        public void Sair()
+        {
+            if (!Ativo) return;
+            Ativo = false;
+            jogador.gameObject.SetActive(false);
+            Mostrar("lotes", true);
+            // O mapa volta olhando para onde o avatar estava, a 400 m.
+            cameraMapa.alvo = jogador.transform.position;
+            cameraMapa.distancia = 400f;
+            cameraMapa.elevacao = 45f;
+            cameraMapa.rumo = yaw;
+            cameraMapa.ativa = true;
+        }
+
+        void Mostrar(string camada, bool sim)
+        {
+            if (cidade && cidade.Camadas.TryGetValue(camada, out var go)) go.SetActive(sim && HudCidade.CamadaLigada(camada));
+        }
+
+        void Update()
+        {
+            if (Ativo && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Sair();
+        }
+
+        void LateUpdate()
+        {
+            if (!Ativo || !jogador) return;
+            var mouse = Mouse.current;
+            if (mouse != null && !CameraMapa.SobreHud)
+            {
+                var pos = mouse.position.ReadValue();
+                if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+                {
+                    inicio = pos;
+                    arrastou = false;
+                }
+                if ((mouse.leftButton.isPressed || mouse.rightButton.isPressed) && (pos - inicio).sqrMagnitude > 16) arrastou = true;
+                if ((mouse.leftButton.isPressed || mouse.rightButton.isPressed) && arrastou)
+                {
+                    var d = mouse.delta.ReadValue();
+                    yaw += d.x * sensibilidade;
+                    pitch = Mathf.Clamp(pitch - d.y * sensibilidade, -20f, 70f);
+                }
+                // Clique sem arrastar: anda até o ponto do chão (ou do prédio) clicado.
+                if (mouse.leftButton.wasReleasedThisFrame && !arrastou)
+                {
+                    var raio = cameraMapa.GetComponent<Camera>().ScreenPointToRay(pos);
+                    if (Physics.Raycast(raio, out var hit, 500f, ~0, QueryTriggerInteraction.Ignore) && hit.transform.root != jogador.transform.root)
+                        jogador.destino = hit.point;
+                }
+                var roda = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(roda) > 0.01f) distancia = Mathf.Clamp(distancia * (roda > 0 ? 0.89f : 1.12f), minimo, maximo);
+            }
+            var cam = cameraMapa.transform;
+            var cabeca = jogador.transform.position + Vector3.up * altura;
+            var rot = Quaternion.Euler(pitch, yaw, 0);
+            var quer = cabeca - rot * Vector3.forward * distancia;
+            // Não atravessa prédio: para 0,3 m antes do que estiver entre a cabeça e a câmera.
+            var dir = quer - cabeca;
+            if (Physics.SphereCast(cabeca, 0.2f, dir.normalized, out var obst, dir.magnitude, ~0, QueryTriggerInteraction.Ignore) && obst.transform.root != jogador.transform.root && obst.collider.gameObject != chao)
+                quer = cabeca + dir.normalized * Mathf.Max(0.6f, obst.distance - 0.3f);
+            if (quer.y < CidadePittsburg.AlturaRuas + 0.3f) quer.y = CidadePittsburg.AlturaRuas + 0.3f;
+            cam.SetPositionAndRotation(quer, Quaternion.LookRotation(cabeca - quer));
+            var c = cam.GetComponent<Camera>();
+            c.nearClipPlane = 0.1f;
+            c.farClipPlane = 4000f;
+        }
+    }
+}
