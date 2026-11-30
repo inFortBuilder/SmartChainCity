@@ -23,6 +23,9 @@ namespace SmartChainCity.Quarteirao
         /// <summary>Um ponto para ir andando (o clique no chão do street view); as teclas cancelam.</summary>
         public Vector3? destino;
 
+        /// <summary>Quando verdadeiro, o teclado é de outra coisa (um campo de texto aberto): o avatar não anda nem pula.</summary>
+        public static System.Func<bool> TecladoOcupado;
+
         CharacterController cc;
         Animation anim;
         Transform corpo;
@@ -88,7 +91,7 @@ namespace SmartChainCity.Quarteirao
 
         void Update()
         {
-            var kb = Keyboard.current;
+            var kb = TecladoOcupado != null && TecladoOcupado() ? null : Keyboard.current;
             var entrada = Vector2.zero;
             if (kb != null)
             {

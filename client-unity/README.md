@@ -196,8 +196,30 @@ Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Asset
 
 O chain-indexer de verdade não estava rodando: ele precisa da chain local (anvil) com os contratos.
 
+### Celular (etapa 2)
+
+O celular do street view (`Celular.cs`), como o `celular.js`.
+
+- **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
+- **Visual:** um smartphone 19,5:9, com moldura, ilha, barra de status com a hora do jogo, papel de parede em gradiente, widget de data e hora, grade de ícones, dock com Conversas e Mapas, e telas pretas com "‹ Início" e listas em cartões.
+- **Carteira:** THALER e SCITY do economy (atualiza ao abrir).
+- **Status:** a profissão, a raridade, a hora e as barras dos atributos.
+- **Cidade:** volta ao mapa visto de cima.
+- **Conversas:** o grupo do bairro (o chat do `ChatBairro.cs`) e os avisos da Prefeitura, com a última mensagem, a hora e as não lidas. Na conversa, os balões (os seus à direita, em verde) e o campo com o botão de enviar.
+- **Mapas:**
+  - **Lugares:** "Para onde?", com busca, mostra os lugares do mapa web, nas mesmas coordenadas (`Lugares.cs`): a Loja do jogo, a Farmácia, o Mercado da Prefeitura, o trabalho do setor da profissão e a Praça da Prefeitura.
+  - **Navegação:** com o destino, a faixa verde ("Vire à esquerda"), a seta girada para o destino, os minutos e a distância a pé, um marcador azul de 30 m no lugar e o "Ir andando" (o avatar vai em linha reta).
+- **Carro e EWgo:** na grade, com o aviso de que chegam com o carro do jogador e as corridas.
+- **Teclado:** com um campo de texto aberto (chat, busca), o avatar não anda nem pula com as teclas.
+
+A rota pelas ruas (a do minimapa da web) depende do grafo das ruas no Unity. Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GPS leva até o ponto da frente deles.
+
+**Testado no Editor** em 2026-11-30, no street view perto do Mercado da Prefeitura, (-1.395; 4.850):
+- o início, a Carteira (THALER 0,00 e SCITY 1.000,00 do servidor) e a conversa do bairro 6;
+- o Mapas com os 5 lugares e a navegação até "Trabalho: Clínica Pet" ("Vire à esquerda", 100 m, 2 min);
+- o console ficou sem erros.
+
 **Próximas etapas:**
-- o celular (Carteira, Status, Carro, Conversas, Mapas e EWgo);
 - o login por carteira (SIWE);
 - o turno de trabalho, os carros, a fazenda e a moradia;
 - os outros jogadores no mapa e na rua (o estado da sala);
