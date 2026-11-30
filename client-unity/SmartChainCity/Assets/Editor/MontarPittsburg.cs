@@ -165,6 +165,19 @@ namespace SmartChainCity.EditorTools
             hud.streetView = sv;
             hud.materialDestaque = CorDoVertice("LoteDestaque", Color.white, false);
 
+            // Os serviços do jogo (como no mapa web): a sessão (login por e-mail, avatar e saldos), o chat do bairro
+            // (realtime) e o mercado (leilões do chain-indexer).
+            var servicos = new GameObject("Servicos");
+            var sessao = servicos.AddComponent<SmartChainCity.Servicos.Sessao>();
+            var chat = servicos.AddComponent<SmartChainCity.Servicos.ChatBairro>();
+            chat.cidade = cidade;
+            chat.cameraMapa = mapa;
+            chat.streetView = sv;
+            var leilao = servicos.AddComponent<SmartChainCity.Servicos.Leilao>();
+            hud.sessao = sessao;
+            hud.chat = chat;
+            hud.leilao = leilao;
+
             // A rua em volta do avatar no street view: calçada com guia, faixas, postes e árvores (as cores da web).
             var rua = new GameObject("RuaViva").AddComponent<RuaViva>();
             rua.cidade = cidade;

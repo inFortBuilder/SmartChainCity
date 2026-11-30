@@ -166,6 +166,44 @@ As árvores do street view são o plátano comprado (SpeedTree 8, em `Assets/_Th
   - Não vem das sombras: sem elas, dá 22.
   - O Editor em segundo plano também derruba a medida. A medida que vale é a do build Web, no navegador.
 
+### Jogo, chat do bairro e mercado (etapa 1 dos serviços)
+
+Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Assets/Scripts/Servicos/`, e o HUD em `HudCidade.cs`.
+
+- **Cortinas Jogo e Camadas** (como o `cortinas.js`): painéis colados na borda esquerda, um aberto por vez, pelas abas; o × fecha.
+- **Jogo** (`Sessao.cs`, o login do `servidor.js`):
+  - **Login:** entra com um código de 6 dígitos mandado por e-mail; na máquina local, o código sai no log do gateway. O captcha do gateway (ALTCHA, SHA-256) é resolvido aqui, como na web.
+  - **Painel:** logado, mostra o e-mail, a profissão e a raridade do avatar (game-core), os saldos THALER e SCITY (economy) e as barras dos atributos.
+  - **Desenvolvimento:** os botões "Pegar avatar de teste" e "+1.000 SCITY de teste".
+  - **Token:** fica no aparelho (`PlayerPrefs`) até vencer.
+- **Chat do bairro** (`ChatBairro.cs`, o chat do `multiplayer.js`), dentro das Camadas, abaixo da descrição:
+  - **Cliente:** um cliente mínimo do protocolo do Colyseus 0.18, sem o SDK. Faz o `matchmake/joinOrCreate/district` com o token, abre o WebSocket com `sessionId` e `_authToken`, confirma o `JOIN_ROOM` e troca `chat` em MessagePack (`MsgPack.cs`).
+  - **Sala:** é a do bairro do lote para onde a câmera olha, ou do mais perto até 40 m; troca de sala ao mudar de bairro.
+  - **Mensagens:** as suas ficam em verde; chegam também os avisos da Prefeitura (`event`) e as recusas da moderação (`chat_error`).
+  - **WebSocket** (`SocketWeb.cs`): o `ClientWebSocket` do .NET no Editor e no PC; no navegador, o do próprio navegador, pela ponte `Plugins/WebGL/SccPonte.jslib`.
+- **Mercado** (`Leilao.cs`, o `mercado.js`), no botão "Mercado":
+  - **Listas:** as abas Leilões e À venda, lidas do chain-indexer, com o lance mínimo já preenchido e o "Ver no mapa".
+  - **Lance:** no navegador, a ponte usa a carteira do mapa web (o `carteira.js`, com a MetaMask ou a carteira de teste no anvil). Ela confere o mínimo e o saldo, autoriza o SCITY e dá o lance (`bid`).
+  - **No PC e no Editor:** só a lista, por enquanto.
+- **Endereços:** os mesmos do mapa web (gateway 8000, economy 8010, game-core 8020, world 8030, indexer 8040, realtime 8050). No navegador, `?gateway=`, `?indexer=`... trocam cada um (`Api.cs`).
+
+**Testado no Editor** em 2026-11-30, contra os serviços locais:
+- o captcha foi resolvido e o código pedido; o login com o código do log do gateway funcionou;
+- o avatar de teste saiu (Tosador, common), e o SCITY de teste somou 1.000;
+- a sessão continuou depois de reiniciar o Play mode;
+- o chat entrou no bairro 1, mandou "Olá do Unity!" e recebeu a própria mensagem de volta do servidor;
+- o Mercado leu um leilão e uma venda de um indexer de teste, no formato do chain-indexer: "Lote PIT-090501, a partir de 120,00 SCITY, 0 lances, termina em 26 h".
+
+O chain-indexer de verdade não estava rodando: ele precisa da chain local (anvil) com os contratos.
+
+**Próximas etapas:**
+- o celular (Carteira, Status, Carro, Conversas, Mapas e EWgo);
+- o login por carteira (SIWE);
+- o turno de trabalho, os carros, a fazenda e a moradia;
+- os outros jogadores no mapa e na rua (o estado da sala);
+- comprar, vender, encerrar e cancelar no Mercado;
+- a carteira no PC (WalletConnect).
+
 **Ainda não veio da web:**
 - no street view: as faixas pintadas e a linha amarela (o kit de ruas), os semáforos, as placas, o trânsito, os pedestres e os ônibus;
 - as lojas, o mercado, as casas por dentro, o celular e o chat;
