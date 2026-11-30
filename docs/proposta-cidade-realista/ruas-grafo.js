@@ -29,6 +29,63 @@
 // largura sai; cruzamentos a menos de 1,2 vez a rua mais larga viram um, ou a menos de 2 vezes se os 4 braços
 // juntos formam duas ruas retas (braços opostos a menos de 25°: o X em ângulo agudo).
 
+/** Raio da guia nas esquinas dos cruzamentos (m) e o máximo que a curva avança por cada rua (m). */
+export const CURB_RADIUS = 4;
+export const CURB_REACH = 10;
+
+/**
+ * As esquinas de um cruzamento em (x, z) com os braços `arms` ({h: rumo, half: meia largura da rua}). Entre dois
+ * braços vizinhos, as guias (a meia largura de cada rua) se encontram num canto `c`; o canto vira um arco de raio
+ * `R` (até `radius`), tangente às duas guias em `t1` e `t2`, com centro `o`. O pedaço entre o canto e o arco passa
+ * a ser rua. Braços quase em linha reta (160° ou mais) ou quase juntos (menos de 20°) não têm esquina. Usada pelo
+ * street view (roadShape) e pela malha das ruas do mapa (tools/scc-builder/bin/city-streets-lots.js).
+ */
+export function curbFillets(x, z, arms, { radius = CURB_RADIUS, reach = CURB_REACH, step = 0.2 } = {}) {
+  const sorted = [...arms].sort((a, b) => a.h - b.h);
+  const out = [];
+  for (let i = 0; i < sorted.length && sorted.length > 1; i++) {
+    const A = sorted[i], B = sorted[(i + 1) % sorted.length];
+    let alpha = B.h - A.h;
+    if (i === sorted.length - 1) alpha += Math.PI * 2;
+    if (alpha < (20 * Math.PI) / 180 || alpha > (160 * Math.PI) / 180) continue;
+    const u1 = { x: Math.sin(A.h), z: Math.cos(A.h) }, u2 = { x: Math.sin(B.h), z: Math.cos(B.h) };
+    // A guia de A do lado de B (rumo + 90°) e a de B do lado de A (rumo - 90°).
+    const p1 = { x: x + Math.cos(A.h) * A.half, z: z - Math.sin(A.h) * A.half };
+    const p2 = { x: x - Math.cos(B.h) * B.half, z: z + Math.sin(B.h) * B.half };
+    const den = u1.x * u2.z - u1.z * u2.x;
+    if (Math.abs(den) < 1e-6) continue;
+    const k = ((p2.x - p1.x) * u2.z - (p2.z - p1.z) * u2.x) / den;
+    const c = { x: p1.x + u1.x * k, z: p1.z + u1.z * k };
+    let R = radius, d = R / Math.tan(alpha / 2);
+    if (d > reach) { d = reach; R = d * Math.tan(alpha / 2); }
+    const t1 = { x: c.x + u1.x * d, z: c.z + u1.z * d }, t2 = { x: c.x + u2.x * d, z: c.z + u2.z * d };
+    const bl = Math.hypot(u1.x + u2.x, u1.z + u2.z), ob = R / Math.sin(alpha / 2);
+    const o = { x: c.x + ((u1.x + u2.x) / bl) * ob, z: c.z + ((u1.z + u2.z) / bl) * ob };
+    const a1 = Math.atan2(t1.z - o.z, t1.x - o.x);
+    let da = Math.atan2(t2.z - o.z, t2.x - o.x) - a1;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    const steps = Math.max(4, Math.ceil(Math.abs(da) / step));
+    const arc = [];
+    for (let s = 0; s <= steps; s++) arc.push({ x: o.x + Math.cos(a1 + (da * s) / steps) * R, z: o.z + Math.sin(a1 + (da * s) / steps) * R });
+    out.push({ c, o, R, t1, t2, arc });
+  }
+  return out;
+}
+
+/** O ponto (x, z) cai no pedaço de uma esquina que vira rua (entre o canto e o arco)? */
+export function inFillet(f, x, z) {
+  const quad = [f.c, f.t1, f.o, f.t2];
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = quad[i], b = quad[(i + 1) % 4];
+    const cr = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
+    if (Math.abs(cr) < 1e-9) continue;
+    if (sign && Math.sign(cr) !== sign) return false;
+    sign = Math.sign(cr);
+  }
+  return Math.hypot(x - f.o.x, z - f.o.z) > f.R;
+}
+
 export const GRAPH = { cell: 1, size: 240, simplify: 1, spur: 1.5, joinJunctions: 1.2, joinCross: 2, straight: (25 * Math.PI) / 180, smooth: true, axisFar: 15, clearNode: 0.8, simplifyWidth: 0.3, armAt: 12 };
 
 /** Ponto a `d` metros do começo da linha ({x, z}). */
@@ -172,17 +229,22 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = []
     }
     return null;
   };
-  /** Dentro do quadrado de uma peça: true/false (asfalto dela ou não); fora de todas: null. */
+  // As esquinas de cada peça, pelas guias das próprias ruas (rumo e largura de cada braço do nó).
+  const nodeById = new Map(graph.nodes.map((nd) => [nd.id, nd]));
+  const fillets = new Map(junctions.map((j) => {
+    const nd = nodeById.get(j.node);
+    return [j, nd ? curbFillets(nd.x, nd.z, nd.edges.map((id, i) => ({ h: nd.arms[i], half: graph.edges[id].width / 2 }))) : []];
+  }));
+  /**
+   * Dentro do quadrado de uma peça: true na esquina arredondada; 'arm' no resto (vale a própria rua, pela linha do
+   * meio, para a guia seguir reta mesmo quando a rua chega torta à peça); fora de todas: null.
+   */
   const inJunction = (x, z) => {
     for (const j of junctions) {
       const dx = x - j.x, dz = z - j.z, c = Math.cos(j.yaw), s = Math.sin(j.yaw);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       if (Math.abs(lx) > j.hx || Math.abs(lz) > j.hz) continue;
-      const inZ = Math.abs(lx) <= j.ax, inX = Math.abs(lz) <= j.bz;
-      if (inZ && inX) return true;
-      if (inZ) return j.slots[lz >= 0 ? 0 : 2];
-      if (inX) return j.slots[lx >= 0 ? 1 : 3];
-      return false;
+      return fillets.get(j).some((f) => inFillet(f, x, z)) || 'arm';
     }
     return null;
   };
@@ -217,13 +279,14 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = []
     const ring = rings.length ? inRing(x, z) : null;
     if (ring !== null) return ring;
     const kit = junctions.length ? inJunction(x, z) : null;
-    if (kit !== null) return kit;
-    if (x < minX || z < minZ || x > maxX || z > maxZ) return raw(x, z);
+    if (kit === true) return true;
+    if (!kit && (x < minX || z < minZ || x > maxX || z > maxZ)) return raw(x, z);
     const list = buckets.get(Math.floor((z - minZ) / bucket) * cols + Math.floor((x - minX) / bucket));
-    if (!list) return raw(x, z);
+    if (!list) return kit ? false : raw(x, z);
     let road = false;
     for (const it of list) {
       if (!it.seg) {
+        if (kit) continue;
         if (Math.hypot(x - it.x, z - it.z) <= it.r) return raw(x, z);
       } else if (!road && segDist(x, z, it.a, it.b) <= it.h) road = true;
     }
