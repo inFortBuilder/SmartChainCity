@@ -35,6 +35,8 @@ namespace SmartChainCity.Servicos
         public string AvatarNome { get; private set; }
         public string AvatarId { get; private set; }
         public string Profissao { get; private set; }
+        /// <summary>O código da profissão (job.code), para achar o local de trabalho.</summary>
+        public string ProfissaoCodigo { get; private set; }
         public Dictionary<string, object> Atributos { get; private set; }
         public decimal Thaler { get; private set; }
         public decimal Scity { get; private set; }
@@ -186,6 +188,7 @@ namespace SmartChainCity.Servicos
                 AvatarId = Json.Texto(a, "id", null);
                 AvatarNome = Json.Texto(a, "rarity", null);
                 Profissao = Json.Texto(a, "job.label", null);
+                ProfissaoCodigo = Json.Texto(a, "job.code", null);
                 Atributos = Json.Em(a, "attributes") as Dictionary<string, object>;
             }
             if (saldos.Ok)

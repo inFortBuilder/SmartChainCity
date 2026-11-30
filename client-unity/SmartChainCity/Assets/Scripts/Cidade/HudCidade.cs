@@ -187,6 +187,8 @@ namespace SmartChainCity.Cidade
         {
             var p = new Vector2(tela.x, Screen.height - tela.y);
             foreach (var r in paineis) if (r.Contains(p)) return true;
+            // O celular (street view) desenha por conta própria: a área dele também segura o clique.
+            if (streetView && streetView.Ativo && Celular.AreaNaTela.Contains(p)) return true;
             return false;
         }
 
@@ -570,7 +572,7 @@ namespace SmartChainCity.Cidade
         {
             var r = Painel(new Rect(10, 10, w - 20, 46));
             if (GUI.Button(new Rect(r.x + 10, r.y + 8, 130, 30), "← Voltar ao mapa", botao)) streetView.Sair();
-            GUI.Label(new Rect(r.x + 156, r.y + 6, r.width - 170, 36),
+            GUI.Label(new Rect(r.x + 156, r.y + 6, r.width - 290, 36),
                 "W A S D ou setas para andar · Shift corre · Espaço pula · clique na rua ou na calçada para ir até lá · arraste para olhar · roda aproxima · Esc volta ao mapa", mudo);
         }
     }

@@ -178,6 +178,15 @@ namespace SmartChainCity.EditorTools
             hud.chat = chat;
             hud.leilao = leilao;
 
+            // O celular do street view (Carteira, Status, Cidade, Conversas e Mapas), como o celular.js.
+            var celular = hud.gameObject.AddComponent<Celular>();
+            celular.streetView = sv;
+            celular.cidade = cidade;
+            celular.cameraMapa = mapa;
+            celular.ciclo = ciclo;
+            celular.sessao = sessao;
+            celular.chat = chat;
+
             // A rua em volta do avatar no street view: calçada com guia, faixas, postes e árvores (as cores da web).
             var rua = new GameObject("RuaViva").AddComponent<RuaViva>();
             rua.cidade = cidade;

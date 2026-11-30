@@ -84,7 +84,8 @@ namespace SmartChainCity.Cidade
 
         void Update()
         {
-            if (Ativo && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Sair();
+            // O Esc fecha antes o celular (se aberto); só sai da rua com ele fechado.
+            if (Ativo && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && !Celular.Aberto && Celular.EscNoQuadro != Time.frameCount) Sair();
         }
 
         void LateUpdate()
