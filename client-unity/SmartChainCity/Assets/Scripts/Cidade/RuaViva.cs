@@ -44,6 +44,12 @@ namespace SmartChainCity.Cidade
             {
                 var a = Instantiate(arvoreModelo, raiz.transform);
                 a.name = $"Arvore {arvores.Count}";
+                // O colisor do SpeedTree cobre a copa e prendia a câmera do street view: fica só o tronco (o avatar contorna).
+                foreach (var c in a.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                var tronco = a.AddComponent<CapsuleCollider>();
+                tronco.center = new Vector3(0, 2f, 0);
+                tronco.height = 4f;
+                tronco.radius = 0.4f;
                 arvores.Add(a);
             }
             return arvores[i];

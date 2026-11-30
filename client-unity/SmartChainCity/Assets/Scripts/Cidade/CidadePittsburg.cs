@@ -103,6 +103,9 @@ namespace SmartChainCity.Cidade
             return sa.Contains("://") ? sa : new Uri(sa).AbsoluteUri;
         }
 
+        /// <summary>O endereço de um arquivo da pasta da cidade (para os outros componentes, como o grafo das ruas).</summary>
+        public string UrlDe(string arquivo) => Url(arquivo);
+
         /// <summary>Baixa o arquivo (null se não existe), pelo mesmo caminho no Editor, no PC e no navegador.</summary>
         IEnumerator Baixar(string arquivo, Action<byte[]> pronto)
         {

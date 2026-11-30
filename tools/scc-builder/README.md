@@ -487,6 +487,26 @@ O mapa roda a 60 quadros por segundo, com 2,4 milhões de triângulos na tela.
 
 Depois, importe os lotes no `world` (`services/world/scripts/import-city.ts`). O número de cada lote muda, então os dados de teste ligados a lotes antigos deixam de valer.
 
+#### Grafo das ruas da cidade inteira
+
+`bin/city-road-graph.js` grava `ruas-grafo.bin` e `ruas-grafo.json` na pasta da cidade: os nós (cruzamentos e fins de rua) e os trechos (a linha do meio com as curvas e a largura). O cliente Unity usa o grafo para o GPS do celular (`client-unity/README.md`), e depois para o trânsito.
+
+```bash
+node --max-old-space-size=8000 bin/city-road-graph.js ../../.local/cidades/pittsburg
+```
+
+- **Grafo:** é o mesmo do street view (`ruas-grafo.js`), nos mesmos quadrados do `city-streets-lots.js` (300 m, a cada 200 m) e sobre o mesmo asfalto (`cidade-osm.glb`). As ruas do grafo coincidem com a malha de ruas do `cidade.glb`.
+- **Corte:** cada trecho é cortado no miolo de 200 m do quadrado, então os vizinhos se encontram na mesma linha.
+- **Nós:** as pontas viram nós, juntando as que ficam a até 2,5 m.
+- **Pontas soltas:** a até 6 m de outra rua, ganham a ligação. A outra rua é cortada no ponto mais perto, porque na costura a ponta de um quadrado cai no meio do trecho do vizinho.
+- **Nós de passagem:** os de grau 2 somem, e o trecho vai de cruzamento a cruzamento.
+- **Formato:** o do `.bin` está no cabeçalho da ferramenta.
+
+**Em Pittsburg**, em 71 s, saíram 17.592 nós, 22.894 trechos e 554.629 pontos, com 2.960 km de rua e 4,9 MB.
+- **Pontas ligadas:** 1.024. Sem essa ligação, eram 594 pedaços separados, e o maior tinha 61% dos nós.
+- **Componentes:** a maior componente ficou com 85% dos nós, entre 346 componentes.
+- **Fins de rua:** 4.919, perto dos 4.548 do asfalto original. Nenhum fica a 6 m ou menos de outra componente; os 28 que ficam a até 10 m são vãos do próprio OSM.
+
 #### Recorte pelo alfa (folhas)
 
 `bin/model-alpha-mask.js` marca como recorte pelo alfa (`alphaMode: MASK`, corte em 0,5) os materiais com textura PNG que ainda estão opacos. O exportador do glTFast deixa opaco o URP/Lit com "Alpha Clipping", e a folha vira um quadrado. A compressão Meshopt continua.
