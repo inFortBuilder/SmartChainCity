@@ -55,6 +55,8 @@ namespace SmartChainCity.Cidade
         {
             if (cameraMapa) cameraMapa.AoClicar = Clicou;
             CameraMapa.PainelEm = PainelEm;
+            // ?email= na URL já preenche o e-mail do login (um link de convite, por exemplo).
+            campoEmail = SmartChainCity.Servicos.Api.Parametro("email") ?? "";
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -128,6 +130,11 @@ namespace SmartChainCity.Cidade
             rotulo = new GUIStyle(texto) { normal = { textColor = new Color(0.6f, 0.65f, 0.73f) } };
             valor = new GUIStyle(texto) { alignment = TextAnchor.UpperRight, wordWrap = false, normal = { textColor = Color.white } };
             botao = new GUIStyle(GUI.skin.button) { fontSize = 12, padding = new RectOffset(10, 10, 6, 6), normal = { background = Cor(new Color(0.16f, 0.2f, 0.28f)), textColor = Color.white }, hover = { background = Cor(new Color(0.22f, 0.27f, 0.36f)), textColor = Color.white } };
+            minha = new GUIStyle(texto) { normal = { textColor = new Color(0.55f, 0.86f, 0.42f) } };
+            cartao = new GUIStyle(GUI.skin.box) { normal = { background = Cor(new Color(1f, 1f, 1f, 0.05f)) } };
+            preco = new GUIStyle(texto) { fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = new Color(0.98f, 0.75f, 0.14f) } };
+            fundoBarra = Cor(new Color(1f, 1f, 1f, 0.12f));
+            cheioBarra = Cor(new Color(0.55f, 0.86f, 0.05f));
             botaoAzul = new GUIStyle(botao) { fontStyle = FontStyle.Bold, normal = { background = Cor(new Color(0.23f, 0.51f, 0.96f)), textColor = Color.white }, hover = { background = Cor(new Color(0.15f, 0.39f, 0.92f)), textColor = Color.white } };
         }
 
@@ -164,8 +171,9 @@ namespace SmartChainCity.Cidade
             else
             {
                 Cabecalho(w);
-                Camadas();
-                Ficha(w);
+                Cortinas(w, h);
+                if (!mercadoAberto) Ficha(w);
+                Mercado(w, h);
                 Boneco(w, h);
             }
 
@@ -196,15 +204,166 @@ namespace SmartChainCity.Cidade
             }
         }
 
-        void Camadas()
+        // ------------------------------------------------------------ cortinas (Jogo e Camadas)
+
+        // Como o cortinas.js do mapa web: painéis colados na borda esquerda, do topo até a base; uma aberta por vez,
+        // pelas abas na borda; o × fecha. Começa com o Jogo aberto.
+        string cortina = "jogo";
+        const float LarguraCortina = 300f;
+
+        void Cortinas(float w, float h)
         {
-            var r = Painel(new Rect(10, 66, 210, 292));
-            GUI.Label(new Rect(r.x + 14, r.y + 10, 180, 22), "Camadas", titulo);
-            var y = r.y + 38;
+            if (cortina == null)
+            {
+                // Fechadas: as abas na borda.
+                var a = Painel(new Rect(10, 66, 92, 76));
+                if (GUI.Button(new Rect(a.x + 6, a.y + 6, 80, 30), "Jogo", botao)) cortina = "jogo";
+                if (GUI.Button(new Rect(a.x + 6, a.y + 40, 80, 30), "Camadas", botao)) cortina = "camadas";
+                return;
+            }
+            var r = Painel(new Rect(10, 66, LarguraCortina, h - 76));
+            // As duas abas no alto da cortina aberta, e o × para fechar.
+            if (GUI.Button(new Rect(r.x + 10, r.y + 10, 90, 28), "Jogo", cortina == "jogo" ? botaoAzul : botao)) cortina = "jogo";
+            if (GUI.Button(new Rect(r.x + 104, r.y + 10, 90, 28), "Camadas", cortina == "camadas" ? botaoAzul : botao)) cortina = "camadas";
+            if (GUI.Button(new Rect(r.x + r.width - 38, r.y + 10, 28, 28), "×", botao)) cortina = null;
+            var area = new Rect(r.x + 14, r.y + 50, r.width - 28, r.height - 60);
+            if (cortina == "jogo") Jogo(area);
+            else Camadas(area);
+        }
+
+        // ------------------------------------------------------------ Jogo (sessão, avatar e saldos)
+
+        public SmartChainCity.Servicos.Sessao sessao;
+        public SmartChainCity.Servicos.ChatBairro chat;
+        public SmartChainCity.Servicos.Leilao leilao;
+
+        string campoEmail = "", campoCodigo = "", campoChat = "";
+        Vector2 rolagemChat, rolagemJogo;
+        int linhasVistas;
+
+        void Jogo(Rect a)
+        {
+            var y = a.y;
+            var s = sessao;
+            if (!s)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 40), "Sem a sessão nesta cena (monte de novo pelo menu).", mudo);
+                return;
+            }
+            if (!s.Logado)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 22), "Entrar no jogo", titulo);
+                y += 28;
+                GUI.Label(new Rect(a.x, y, a.width, 52), "Com um código de 6 dígitos mandado para o seu e-mail. Quem decide é o servidor: nada aqui é simulado.", mudo);
+                y += 56;
+                GUI.Label(new Rect(a.x, y, a.width, 18), "E-mail", rotulo);
+                y += 18;
+                GUI.enabled = !s.Ocupado && !s.AguardandoCodigo;
+                campoEmail = GUI.TextField(new Rect(a.x, y, a.width, 26), campoEmail ?? "", 120);
+                y += 32;
+                if (!s.AguardandoCodigo)
+                {
+                    GUI.enabled = !s.Ocupado && campoEmail.Contains("@");
+                    if (GUI.Button(new Rect(a.x, y, a.width, 30), s.Ocupado ? "Enviando..." : "Enviar código", botaoAzul)) s.EnviarCodigo(campoEmail);
+                    y += 36;
+                }
+                else
+                {
+                    GUI.enabled = !s.Ocupado;
+                    GUI.Label(new Rect(a.x, y, a.width, 18), "Código", rotulo);
+                    y += 18;
+                    campoCodigo = GUI.TextField(new Rect(a.x, y, a.width, 26), campoCodigo ?? "", 6);
+                    y += 32;
+                    GUI.enabled = !s.Ocupado && campoCodigo.Trim().Length == 6;
+                    if (GUI.Button(new Rect(a.x, y, a.width * 0.6f - 4, 30), "Entrar", botaoAzul)) s.Entrar(campoCodigo);
+                    GUI.enabled = !s.Ocupado;
+                    if (GUI.Button(new Rect(a.x + a.width * 0.6f, y, a.width * 0.4f, 30), "Trocar e-mail", botao))
+                    {
+                        s.Sair();
+                        campoCodigo = "";
+                    }
+                    y += 36;
+                }
+                GUI.enabled = true;
+                if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), s.Mensagem, texto);
+                return;
+            }
+
+            // Logado: quem é, o avatar e os saldos (do servidor).
+            GUI.Label(new Rect(a.x, y, a.width, 22), "Você", titulo);
+            y += 26;
+            GUI.Label(new Rect(a.x, y, a.width, 18), s.Email, mudo);
+            y += 26;
+            Linha(a, ref y, "Profissão", s.Profissao ?? "—");
+            Linha(a, ref y, "Raridade", s.AvatarNome ?? "—");
+            Linha(a, ref y, "THALER", s.Thaler.ToString("N2", SmartChainCity.Servicos.Formato.Br));
+            Linha(a, ref y, "SCITY", s.Scity.ToString("N2", SmartChainCity.Servicos.Formato.Br));
+            if (s.Atributos != null && s.Atributos.Count > 0)
+            {
+                y += 6;
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Atributos", titulo);
+                y += 24;
+                foreach (var kv in s.Atributos)
+                {
+                    var v = SmartChainCity.Servicos.Json.Numero(kv.Value, "", 0);
+                    if (kv.Value is double d) v = d;
+                    var max = kv.Key == "education" ? 100 : 10;
+                    GUI.Label(new Rect(a.x, y, 110, 18), NomeAtributo(kv.Key), rotulo);
+                    // A barra: o fundo e a parte cheia.
+                    var barra = new Rect(a.x + 112, y + 5, a.width - 160, 8);
+                    GUI.DrawTexture(barra, fundoBarra);
+                    GUI.DrawTexture(new Rect(barra.x, barra.y, barra.width * Mathf.Clamp01((float)(v / max)), barra.height), cheioBarra);
+                    GUI.Label(new Rect(a.x + a.width - 44, y, 44, 18), $"{v:0}/{max}", valor);
+                    y += 20;
+                }
+            }
+            y += 8;
+            GUI.enabled = !s.Ocupado;
+            // Desenvolvimento, como no mapa web: o avatar de teste (conta nova) e o SCITY de teste.
+            if (!s.TemAvatar && GUI.Button(new Rect(a.x, y, a.width, 28), "Pegar avatar de teste", botaoAzul)) s.PegarAvatarDeTeste();
+            if (!s.TemAvatar) y += 34;
+            if (GUI.Button(new Rect(a.x, y, a.width, 28), "+1.000 SCITY de teste", botao)) s.Torneira();
+            y += 34;
+            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 28), s.Ocupado ? "Lendo..." : "Atualizar", botao)) s.Recarregar();
+            if (GUI.Button(new Rect(a.x + a.width * 0.5f, y, a.width * 0.5f, 28), "Sair", botao)) s.Sair();
+            GUI.enabled = true;
+            y += 36;
+            if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 48), s.Mensagem, texto);
+            y += 4;
+            GUI.Label(new Rect(a.x, a.yMax - 34, a.width, 34), "Login por carteira (SIWE), turno, carros, fazenda e moradia chegam nas próximas etapas.", mudo);
+        }
+
+        Texture2D fundoBarra, cheioBarra;
+
+        void Linha(Rect a, ref float y, string nome, string v)
+        {
+            GUI.Label(new Rect(a.x, y, 110, 20), nome, rotulo);
+            GUI.Label(new Rect(a.x + 110, y, a.width - 110, 20), v, valor);
+            y += 22;
+        }
+
+        static string NomeAtributo(string k) => k switch
+        {
+            "energy" => "Energia",
+            "health" => "Saúde",
+            "food" => "Alimentação",
+            "happiness" => "Felicidade",
+            "hygiene" => "Higiene",
+            "education" => "Educação",
+            "social" => "Social",
+            _ => k,
+        };
+
+        // ------------------------------------------------------------ Camadas (com o chat do bairro)
+
+        void Camadas(Rect a)
+        {
+            var r = a;
+            var y = r.y;
             foreach (var (chave, nome) in Lista)
             {
                 var antes = CamadaLigada(chave);
-                var agora = GUI.Toggle(new Rect(r.x + 14, y, 180, 20), antes, " " + nome);
+                var agora = GUI.Toggle(new Rect(r.x, y, 180, 20), antes, " " + nome);
                 if (agora != antes)
                 {
                     ligadas[chave] = agora;
@@ -216,9 +375,129 @@ namespace SmartChainCity.Cidade
             }
             var civico = cidade ? cidade.CivicoInfo : null;
             GUI.enabled = civico != null && cidade.Pronto;
-            if (GUI.Button(new Rect(r.x + 14, y + 6, 182, 28), $"Ir ao {(civico != null ? civico.nome : "Centro Administrativo")}", botao)) IrAoCentro();
+            if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), $"Ir ao {(civico != null ? civico.nome : "Centro Administrativo")}", botao)) IrAoCentro();
             GUI.enabled = true;
-            GUI.Label(new Rect(r.x + 14, y + 42, 182, 80), "Arraste para girar. Clique direito para mover. Roda aproxima. Clique num lote verde para ver a ficha.", mudo);
+            GUI.Label(new Rect(r.x, y + 40, r.width, 48), "Arraste para girar. Clique direito para mover. Roda aproxima. Clique num lote verde para ver a ficha.", mudo);
+            ChatDoBairro(new Rect(r.x, y + 92, r.width, r.yMax - (y + 92)));
+        }
+
+        /// <summary>O chat do bairro, logo abaixo da descrição das Camadas (como no mapa web).</summary>
+        void ChatDoBairro(Rect a)
+        {
+            if (!chat || a.height < 120) return;
+            var y = a.y;
+            GUI.Label(new Rect(a.x, y, a.width, 22), chat.Bairro >= 0 ? $"Bairro {chat.Bairro + 1}" : "Chat do bairro", titulo);
+            GUI.Label(new Rect(a.x + 120, y + 3, a.width - 120, 18), chat.Conectado ? "conectado" : "", valor);
+            y += 26;
+            if (!string.IsNullOrEmpty(chat.Estado))
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 34), chat.Estado, mudo);
+                y += 36;
+            }
+            // As mensagens, com rolagem; a nova leva para o fim.
+            var caixa = new Rect(a.x, y, a.width, a.yMax - y - 40);
+            var altura = 0f;
+            var linhas = chat.Linhas;
+            foreach (var l in linhas) altura += texto.CalcHeight(new GUIContent(TextoDaLinha(l)), a.width - 20) + 2;
+            if (linhas.Count != linhasVistas)
+            {
+                linhasVistas = linhas.Count;
+                rolagemChat.y = Mathf.Max(0, altura - caixa.height);
+            }
+            rolagemChat = GUI.BeginScrollView(caixa, rolagemChat, new Rect(0, 0, a.width - 20, Mathf.Max(altura, caixa.height)));
+            var ly = 0f;
+            foreach (var l in linhas)
+            {
+                var c = new GUIContent(TextoDaLinha(l));
+                var hl = texto.CalcHeight(c, a.width - 20);
+                GUI.Label(new Rect(0, ly, a.width - 20, hl), c, l.sistema ? mudo : l.minha ? minha : texto);
+                ly += hl + 2;
+            }
+            GUI.EndScrollView();
+            // O campo e o Enviar (Enter também envia).
+            var campo = new Rect(a.x, a.yMax - 32, a.width - 76, 28);
+            GUI.enabled = chat.Conectado;
+            GUI.SetNextControlName("chat");
+            var enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "chat";
+            campoChat = GUI.TextField(campo, campoChat ?? "", 200);
+            if (GUI.Button(new Rect(a.xMax - 70, a.yMax - 32, 70, 28), "Enviar", botaoAzul) || enter)
+            {
+                chat.Enviar(campoChat);
+                campoChat = "";
+                if (enter) Event.current.Use();
+            }
+            GUI.enabled = true;
+        }
+
+        static string TextoDaLinha(SmartChainCity.Servicos.ChatBairro.Linha l) =>
+            l.sistema && string.IsNullOrEmpty(l.nome) ? $"{l.hora} · {l.texto}" : $"{l.hora} {l.nome}: {l.texto}";
+
+        GUIStyle minha;
+
+        // ------------------------------------------------------------ Mercado (leilões)
+
+        bool mercadoAberto;
+        string abaMercado = "leilao";
+        readonly Dictionary<string, string> lances = new Dictionary<string, string>();
+        Vector2 rolagemMercado;
+
+        void Mercado(float w, float h)
+        {
+            var b = new Rect(w - 130, h - 100, 120, 36);
+            paineis.Add(new Rect(b.x * escala, b.y * escala, b.width * escala, b.height * escala));
+            if (GUI.Button(b, mercadoAberto ? "Fechar mercado" : "Mercado", botao))
+            {
+                mercadoAberto = !mercadoAberto;
+                if (mercadoAberto) leilao?.Atualizar();
+            }
+            if (!mercadoAberto || !leilao) return;
+            var r = Painel(new Rect(w - 370, 66, 360, h - 180));
+            GUI.Label(new Rect(r.x + 14, r.y + 10, 200, 22), "Mercado", titulo);
+            if (GUI.Button(new Rect(r.xMax - 96, r.y + 8, 82, 26), leilao.Carregando ? "Lendo..." : "Atualizar", botao)) leilao.Atualizar();
+            if (GUI.Button(new Rect(r.x + 14, r.y + 40, 160, 28), $"Leilões ({leilao.Leiloes.Count})", abaMercado == "leilao" ? botaoAzul : botao)) abaMercado = "leilao";
+            if (GUI.Button(new Rect(r.x + 178, r.y + 40, 160, 28), $"À venda ({leilao.AVenda.Count})", abaMercado == "venda" ? botaoAzul : botao)) abaMercado = "venda";
+            var y = r.y + 76;
+            if (!string.IsNullOrEmpty(leilao.Mensagem))
+            {
+                GUI.Label(new Rect(r.x + 14, y, r.width - 28, 46), leilao.Mensagem, texto);
+                y += 48;
+            }
+            var lista = abaMercado == "leilao" ? leilao.Leiloes : leilao.AVenda;
+            var caixa = new Rect(r.x + 14, y, r.width - 28, r.yMax - y - 10);
+            var alturaItem = abaMercado == "leilao" ? 96f : 72f;
+            rolagemMercado = GUI.BeginScrollView(caixa, rolagemMercado, new Rect(0, 0, caixa.width - 20, Mathf.Max(caixa.height, lista.Count * alturaItem)));
+            var iy = 0f;
+            foreach (var it in lista)
+            {
+                var c = new Rect(0, iy, caixa.width - 20, alturaItem - 6);
+                GUI.Box(c, GUIContent.none, cartao);
+                GUI.Label(new Rect(c.x + 8, c.y + 6, c.width - 16, 18), it.rotulo, titulo);
+                GUI.Label(new Rect(c.x + 8, c.y + 26, c.width - 16, 18), it.preco, preco);
+                if (abaMercado == "leilao")
+                {
+                    GUI.Label(new Rect(c.x + 8, c.y + 44, c.width - 16, 18), it.situacao, mudo);
+                    if (it.lote >= 0 && GUI.Button(new Rect(c.x + 8, c.y + 64, 90, 24), "Ver no mapa", botao)) VerLote(it.lote);
+                    if (!it.terminou)
+                    {
+                        if (!lances.TryGetValue(it.id, out var v)) v = it.minimo;
+                        lances[it.id] = GUI.TextField(new Rect(c.x + 104, c.y + 64, 80, 24), v ?? "", 20);
+                        GUI.enabled = !leilao.Ocupado;
+                        if (GUI.Button(new Rect(c.x + 190, c.y + 64, c.width - 198, 24), "Dar lance", botaoAzul)) leilao.DarLance(it, lances[it.id]);
+                        GUI.enabled = true;
+                    }
+                }
+                else if (it.lote >= 0 && GUI.Button(new Rect(c.x + 8, c.y + 44, 90, 20), "Ver no mapa", botao)) VerLote(it.lote);
+                iy += alturaItem;
+            }
+            GUI.EndScrollView();
+        }
+
+        GUIStyle cartao, preco;
+
+        void VerLote(int lote)
+        {
+            cameraMapa.IrPara(cidade.CentroDoLote(lote), 250f);
+            Escolher(lote);
         }
 
         void Ficha(float w)
