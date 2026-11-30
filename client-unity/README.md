@@ -73,13 +73,18 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
 - `StreetViewCidade.cs`: o botão **Street view** e depois um clique numa rua põem o avatar ali, e **Voltar ao mapa** (ou Esc) devolve o mapa.
   - Os controles são os da web: WASD ou as setas, Shift corre, Espaço pula, o clique no chão anda até o ponto, arrastar gira a câmera e a roda aproxima.
   - O avatar é o `Jogador.cs` do Quarteirão (1,5 m/s andando e 4,2 m/s correndo), que agora também anda até um ponto clicado.
+- **A rua em volta do avatar** (`RuaViva.cs`, `Calcada.cs` e `RuasIndice.cs`): a calçada com o meio-fio de 15 cm, a guia de concreto e a sarjeta, as faixas de pedestre, os postes e as árvores. Tudo num raio de 40 m, refeito a cada 20 m numa thread de fundo.
+  - O `Calcada.cs` é o porte para C# das funções puras da web, com os mesmos números: `buildSidewalkGrid` e `sidewalkMesh` do `streetview.js`, `findCrosswalks` do `faixas.js`, e `placeFurniture` e `cellHash` do `mobiliario.js`. Elas rodam nas coordenadas do Three.js; o desenho troca o sinal do x e inverte a ordem dos triângulos.
+  - **"É rua?"** vem do `RuasIndice.cs`: os triângulos da camada `roads` numa grade de 8 m, mais o anel das rotatórias. A camada `roads` já tem as curvas e as esquinas arredondadas do `city-streets-lots.js`. A ilha das rotatórias e a base do Centro Administrativo não viram calçada.
+  - A calçada tem colisor: o avatar sobe o meio-fio. À noite, a luminária do poste acende.
+- O pós-processamento é só o da web: ACES com exposição de 0,85 (`PerfilDaWeb.asset`). O bloom da cena base saiu, porque estourava as cores claras.
 - `Art/Shaders/CorDoVertice.shader` desenha as linhas e o preenchimento dos lotes com a cor de cada vértice, sem luz, como o `vertexColors` do Three.js.
 
 **PREMISSAS:**
 - **Eixos:** o glTFast troca o sinal do x (o glTF tem mão direita, o Unity tem mão esquerda). Por isso o ponto (x, z) dos JSON e do `lotes.bin` vai para (-x, z), e o giro do Centro Administrativo passa de -ângulo para +ângulo.
 - **Alturas:** ruas a 1,25 m e lotes a 3 m, como na web.
 - **Faces:** a malha das camadas tem triângulos virados para baixo (a web desenha os dois lados). Ao carregar, cada um é virado para cima.
-- **Luz:** sem pós-processamento no mapa, porque o bloom estourava as cores claras. Luz ambiente do céu e do chão, e névoa de 9 a 42 km na cor do fundo da web.
+- **Luz:** ACES sem bloom, luz ambiente do céu e do chão, e névoa de 9 a 42 km na cor do fundo da web.
 
 **Testado no Editor** em 2026-11-30, em Play mode, com o estado lido por `script run` e as imagens pelo `capture game_view`:
 - a cidade montou em ~4 s: 5 camadas, 152.892 lotes, 2.274 rotatórias e o Centro Administrativo com 3 LODs em (244,5; 3; 5.179,6);
@@ -89,10 +94,17 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
 - **Voltar ao mapa** devolveu a câmera do mapa a 400 m;
 - o console ficou sem erros.
 
+**A rua no street view**, testada em 2026-11-30 no cruzamento de (-226; 4.969):
+- o índice das ruas ficou pronto em 1,8 s, com 1.719.884 triângulos;
+- em volta do avatar saíram 2.958 células de calçada (12.736 triângulos), 3 faixas, 13 postes e 31 árvores. A montagem levou 39 ms numa thread de fundo, e a cena ficou em ~100 quadros por segundo;
+- o avatar subiu o meio-fio até a calçada (y = 1,38 m). Depois de 36 m andados, a rua foi refeita em 20 ms;
+- as guias ficaram retas e as esquinas, em curva, como na web;
+- o console ficou sem erros.
+
 O teclado e o mouse não foram testados pelo agente: as teclas e os cliques são do usuário. O agente chamou os mesmos métodos que eles chamam.
 
 **Ainda não veio da web:**
-- no street view: a calçada com a guia, as árvores, os postes, as faixas de pedestre, o kit de ruas, o trânsito, os pedestres e os ônibus;
+- no street view: as faixas pintadas e a linha amarela (o kit de ruas), os semáforos, as placas, o trânsito, os pedestres e os ônibus;
 - as lojas, o mercado, as casas por dentro, o celular e o chat;
 - a ligação com os serviços (login, carteira e compra de lote).
 

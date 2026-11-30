@@ -59,6 +59,11 @@ namespace SmartChainCity.Cidade
 
         public Transform PredioCivico { get; private set; }
 
+        /// <summary>O índice das ruas para o street view (null até ficar pronto, logo depois do modelo).</summary>
+        public RuasIndice Ruas { get; private set; }
+
+        readonly List<(float x, float z, float R, float r)> rotatoriasWeb = new List<(float, float, float, float)>();
+
         float[] poligonos;
         float[] areas;
         byte[] zonas;
@@ -131,6 +136,7 @@ namespace SmartChainCity.Cidade
             yield return null;
             MontarRotatorias();
             Pronto = true;
+            StartCoroutine(MontarIndiceDasRuas());
             Etapa = null;
             Debug.Log($"[Pittsburg] {TotalLotes} lotes, {Rotatorias} rotatórias, camadas: {string.Join(", ", Camadas.Keys)} em {Time.realtimeSinceStartup - t0:0.0} s");
             yield return CarregarCivico();
@@ -358,6 +364,7 @@ namespace SmartChainCity.Cidade
             var lista = JsonUtility.FromJson<ListaRotatorias>(File.ReadAllText(arq))?.rotatorias;
             if (lista == null) return;
             Rotatorias = lista.Length;
+            foreach (var rb in lista) rotatoriasWeb.Add((rb.x, rb.z, rb.R, rb.r));
             var grupo = new GameObject("Rotatorias");
             grupo.transform.SetParent(transform, false);
             Camadas["rotatorias"] = grupo;
@@ -497,6 +504,43 @@ namespace SmartChainCity.Cidade
                 r.sharedMaterial = mat;
                 r.shadowCastingMode = sombra ? ShadowCastingMode.On : ShadowCastingMode.Off;
             }
+        }
+
+        // ------------------------------------------------------------ street view
+
+        IEnumerator MontarIndiceDasRuas()
+        {
+            if (!Camadas.TryGetValue("roads", out var ruas)) yield break;
+            var mf = ruas.GetComponent<MeshFilter>();
+            if (!mf || !mf.sharedMesh || !mf.sharedMesh.isReadable) yield break;
+            var t0 = Time.realtimeSinceStartup;
+            var v = mf.sharedMesh.vertices;
+            var idx = mf.sharedMesh.triangles;
+            var mundo = mf.transform.localToWorldMatrix;
+            var tarefa = Task.Run(() => new RuasIndice(v, idx, mundo, rotatoriasWeb));
+            while (!tarefa.IsCompleted) yield return null;
+            if (tarefa.Exception != null)
+            {
+                Debug.LogWarning("[Pittsburg] índice das ruas: " + tarefa.Exception.InnerException?.Message);
+                yield break;
+            }
+            Ruas = tarefa.Result;
+            Debug.Log($"[Pittsburg] índice das ruas: {Ruas.Triangulos} triângulos em {Time.realtimeSinceStartup - t0:0.0} s");
+        }
+
+        /// <summary>
+        /// Chão que não é calçada (Three.js): a ilha das rotatórias e a base do Centro Administrativo (o retângulo do
+        /// prédio, girado como no civico.json).
+        /// </summary>
+        public bool Bloqueado(float x, float z)
+        {
+            if (Ruas != null && Ruas.Anel(x, z) == false) return true;
+            var c = CivicoInfo;
+            if (c?.centro == null || c.modelo?.tamanho_m == null || c.modelo.tamanho_m.Length < 3) return false;
+            float dx = x - c.centro[0], dz = z - c.centro[1];
+            float cos = Mathf.Cos(c.angulo), sin = Mathf.Sin(c.angulo);
+            float lx = dx * cos + dz * sin, lz = -dx * sin + dz * cos;
+            return Mathf.Abs(lx) <= c.modelo.tamanho_m[0] / 2 && Mathf.Abs(lz) <= c.modelo.tamanho_m[2] / 2;
         }
 
         // ------------------------------------------------------------ Centro Administrativo
