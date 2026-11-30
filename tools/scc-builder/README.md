@@ -461,6 +461,18 @@ node bin/city-chunks.js ../../.local/cidades/pittsburg
 
 Grava `lotes/b<bairro>.bin` (formato em `bin/lib/lot-chunks.js`, lido pelo mapa com o mesmo código), `lotes-bairros.bin` (o bairro de cada lote) e a lista `blocos` no `lotes.json`. O número de cada lote não muda. Em Pittsburg: 198 blocos em 0,2 s, mediano de 65 KB e maior de 154 KB, contra 13,6 MB do `lotes.bin` inteiro, que fica para as ferramentas.
 
+#### Rotatórias nos finais de rua
+
+`bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`).
+
+```bash
+node bin/city-roundabouts.js ../../.local/cidades/pittsburg
+```
+
+Ele roda o grafo das ruas do street view (`ruas-grafo.js`) em quadrados de 240 m, a cada 200 m, com o asfalto do `cidade.glb` lido por `bin/lib/road-index.js`. Fica só com as ruas de 6 m ou mais e com os trechos de 25 m ou mais, e tira os anéis que encostariam em outra rua.
+
+Em Pittsburg: 4.567 finais de rua viraram 1.898 rotatórias, em 69 s.
+
 #### Quarteirão para o cliente Unity
 
 `bin/unity-block.js` recorta um quarteirão da cidade importada para o cliente Unity ([ADR-0017](../../docs/adr/0017-cliente-unity6-urp.md)). O JSON leva:

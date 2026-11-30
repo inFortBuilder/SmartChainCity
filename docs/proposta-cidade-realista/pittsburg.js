@@ -30,6 +30,7 @@ import { createRoadKit } from './kit-ruas.js';
 import { applyLight, cityHour } from './ceu.js';
 import { createWeather } from './clima.js';
 import { createPlazas } from './pracas.js';
+import { createRoundabouts } from './rotatorias.js';
 import { createRideApp } from './ewgo.js';
 import { createHouses } from './imoveis.js';
 import { createCasaJogo } from './casa-jogo.js';
@@ -282,6 +283,7 @@ let playerCar = null;
 let phone = null;
 /** Grafo das ruas em volta do avatar, para o kit de ruas (ruas-grafo.js). ?grafo=1 desenha. */
 let roadGraph = null;
+let roundabouts = null;
 /** As ruas com as peças do kit, se ele estiver em .local/rouds (kit-ruas.js). ?kit=0 desliga. */
 let roadKit = null;
 let mercado = null;
@@ -933,6 +935,7 @@ try {
       findPathOverride: (a, b) => houses?.findPath(a, b),
       // As ruas com as curvas do grafo (ruas-grafo.js): a calçada e a guia acompanham a fita do kit.
       roadShape: () => roadGraph?.shape?.() ?? null,
+      extraBlocked: (x, z) => !!roundabouts?.isIsland(x, z),
     });
     // Mercado na rua (fase 2): entra-se pela porta, pega-se o pacote na gôndola e paga-se no caixa.
     streetView.isRoad(0, 0); // monta o índice das ruas, para saber a altura do chão
@@ -976,6 +979,17 @@ try {
     // Embarcar no ônibus: a passagem sai pelo game-core (POST /v1/avatars/:id/bus-ride).
     if (traffic) busRide = createBusRide({ streetView, traffic, servidor });
     roadGraph = createRoadGraph({ THREE, scene, streetView, show: PARAMS.get('grafo') === '1' });
+    // Rotatórias nos finais de rua (tools/scc-builder/bin/city-roundabouts.js); sem o arquivo, nada muda. ?rotatorias=0 desliga.
+    if (PARAMS.get('rotatorias') !== '0') {
+      fetch(`${BASE}/rotatorias.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.rotatorias?.length) return;
+          roundabouts = createRoundabouts({ THREE, scene, groundY: streetView.groundY(), list: data.rotatorias, mergeGeometries });
+          roadGraph.setRoundabouts(data.rotatorias);
+        })
+        .catch(() => {});
+    }
     if (PARAMS.get('kit') !== '0') roadKit = createRoadKit({ THREE, scene, streetView, roadGraph, roads: roadsMesh, loadGltf: (url) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url) });
     if (PARAMS.get('cc0') !== '0') {
       cc0 = createCC0({ THREE, renderer, scene });
@@ -1026,7 +1040,7 @@ try {
       history.replaceState(null, '', location.pathname);
     }
   }
-  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, rides: () => rides, houses: () => houses, cc0: () => cc0, roadGraph: () => roadGraph, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
+  window.__pittsburg = { scene, camera, controls, renderer, buildings, light: () => streetLight, market: () => streetMarket, stores: () => streetStores, workplaces: () => workplaces, pedestrians: () => pedestrians, traffic: () => traffic, signals: () => signals, sounds: () => sounds, busRide: () => busRide, minimap: () => minimap, phone: () => phone, weather: () => weather, plazas: () => plazas, rides: () => rides, houses: () => houses, cc0: () => cc0, roadGraph: () => roadGraph, roundabouts: () => roundabouts, roadKit: () => roadKit, playerCar: () => playerCar, pick, showBuilding, pickLot, showLot, getLots: () => lots, gestao, civicBuilding, progressiveBuilding, loadLotsFor, servidor, multiplayer, streetView, lotAt, mercado };
 
   // Spike E0.9: ?spike (ou ?spike=20) mede download, FPS e 20 prédios com LOD.
   const spikeParam = new URLSearchParams(location.search).get('spike');
@@ -1128,6 +1142,8 @@ renderer.setAnimationLoop((now) => {
   houses?.update();
   playerCar?.update(dt);
   roadGraph?.update();
+  // Os coqueiros perto de onde se olha: o avatar no street view, o alvo da câmera no mapa.
+  roundabouts?.update(streetView?.active() ? streetView.position() : controls.target, !streetView?.active() && lotLayer.visible);
   roadKit?.update();
   if (!streetView?.tick(dt)) {
     controls.update();

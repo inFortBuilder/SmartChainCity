@@ -664,6 +664,38 @@ O modelo é só a casca de fora: não tem lajes, paredes de dentro nem escada. O
   - a porta da suíte abriu sozinha no caminho;
   - o E na cama deitou o avatar e chamou o descanso: "Dormindo 8 h…", e depois "O avatar já está dormindo.".
 
+## Rotatórias nos finais de rua
+
+Todo fim de rua sem saída com 6 m ou mais de largura ganha uma rotatória. O carro dá a volta nela em vez de manobrar.
+
+**Onde ficam**
+- O `tools/scc-builder/bin/city-roundabouts.js` roda o grafo das ruas (`ruas-grafo.js`) na cidade inteira, em quadrados de 240 m a cada 200 m, e grava `rotatorias.json` ao lado do `cidade.glb`, fora do git.
+- Em Pittsburg, em 69 s:
+  - 8.831 quadrados com rua e 4.567 finais de rua;
+  - **1.898 rotatórias**. O resto saiu: ruas de 4 a 5 m (becos e acessos de serviço, cerca de 1.560), trechos com menos de 25 m (sobra do esqueleto), anéis que encostariam em outra rua e anéis sobrepostos.
+- O centro fica 35% do raio além do fim da rua.
+- O raio do anel é o maior entre 9 m e 1,15 × a largura da rua. A ilha é o raio menos a pista, que é a maior entre 5,5 m e 0,65 × a largura.
+
+**Como é** (`rotatorias.js`)
+- **Asfalto:** um disco 4 cm acima da rua, por cima da fita do kit.
+- **Ilha:** um canteiro de 17 cm com guia de concreto e grama.
+- **Coqueiros:** de 1 a 3, pelo tamanho da ilha, com tronco curvo, 9 folhas caídas e cocos.
+- **Instâncias:** os discos e as ilhas da cidade inteira saem de uma vez. Os coqueiros (4.065 na cidade) saem só os 600 mais perto, a até 700 m, refeitos quando a câmera anda 40 m.
+- **No mapa visto de cima,** a rotatória sobe 1,8 m, acima da camada translúcida dos lotes (que fica a 3 m).
+
+**No street view**
+- **A forma das ruas** (`roadShape`) inclui o anel e tira a ilha: a calçada e a guia contornam o anel por fora.
+- **A ilha fica fora da calçada** (`extraBlocked`): não recebe poste, árvore nem pedestre.
+- **Os carros:** a faixa para na borda do anel, e a volta é pelo meio dele (`ringConnector`), com a ilha à esquerda (mão direita), entrando e saindo sem degrau.
+
+`?rotatorias=0` desliga. `__pittsburg.roundabouts().debug()` mostra as contagens.
+
+**Testado** em 2026-11-29 na rotatória de (-155, 4396), no fim de uma rua de 8,8 m (anel de 10,1 m, ilha de 4,4 m):
+- no mapa, o anel, a ilha com grama e o coqueiro aparecem acima dos lotes;
+- no street view, a forma diz rua no anel e não rua na ilha e fora dele;
+- a grade da calçada fica com a ilha vazia, o anel como rua e calçada por fora;
+- a volta do carro tem 46 m e passa entre 7,3 e 7,7 m do centro, entre a ilha (4,4 m) e a borda (10,1 m).
+
 ## Praça da Prefeitura
 
 `pracas.js` faz chão andável fora da rua e da calçada. A primeira praça é a da Prefeitura: os lotes do Centro Administrativo (que não estão à venda) viram a praça onde a cidade faz os eventos.

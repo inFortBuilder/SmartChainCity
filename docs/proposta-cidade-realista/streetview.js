@@ -335,6 +335,8 @@ export function createStreetView({
   clickY = () => null,
   /** A forma das ruas com as curvas (ruas-grafo.js): { id, fn(x, z) } ou null = o asfalto do OSM. */
   roadShape = () => null,
+  /** Chão que não vira calçada além dos prédios: a ilha das rotatórias (rotatorias.js). */
+  extraBlocked = () => false,
   /** Caminho do clique de outro jeito (dentro de uma casa, imoveis.js): (de, até) → pontos, ou undefined = o da rua. */
   findPathOverride = () => undefined,
 }) {
@@ -519,9 +521,10 @@ export function createStreetView({
     // A calçada e a guia seguem as ruas com as curvas do grafo, quando ele já existe.
     const shape = roadShape();
     const isR = shape?.fn ?? index.isRoad;
-    walk = buildSidewalkGrid(isR, x, z, insideBox);
+    const blocked = (px, pz) => insideBox(px, pz) || extraBlocked(px, pz);
+    walk = buildSidewalkGrid(isR, x, z, blocked);
     walk.shapeId = shape?.id ?? null;
-    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y, { isRoad: isR, blocked: insideBox });
+    const m = sidewalkMesh(walk, index.y + SIDEWALK.curb, index.y, { isRoad: isR, blocked });
     tiles.geometry.dispose();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
