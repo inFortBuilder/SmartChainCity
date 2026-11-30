@@ -5,10 +5,51 @@ Cliente do jogo em **Unity 6 LTS** com **URP**, para **web, PC e console** ([ADR
 - Caminho de desenvolvimento: [docs/desenvolvimento/trilha-client-unity.md](../docs/desenvolvimento/trilha-client-unity.md)
 - Especificação: [docs/05](../docs/05-arquitetura-tecnica.md#3-cliente--unity-webgl) · [docs/08](../docs/08-metaverso-webgl.md)
 
-**Estado:** vazio. Os primeiros passos estão no ADR-0017:
-1. Instalar o Unity Hub e o Unity 6 LTS.
-2. Criar aqui o projeto URP, com perfis de qualidade para PC, console e web.
-3. Montar o quarteirão de teste com os dados do `world`.
+**Projeto:** [`SmartChainCity/`](SmartChainCity/), criado em 2026-11-29 com o Unity CLI:
+- Unity **6000.3.29f1** (6.3 LTS), com os módulos Web e Windows (IL2CPP);
+- template URP 3D (`com.unity.template.urp-blank` 17.0.14), sem ligação com a Unity Cloud (o backend é o nosso);
+- pacotes do template e mais Pipeline (`com.unity.pipeline` 1.0.1, que deixa um agente operar o Editor pela linha de comando) e Cinemachine 3.1.8;
+- perfis de qualidade `PC` (em uso) e `Mobile` (para a web).
+
+Base visual da cena `Assets/Scenes/SampleScene.unity`: volume global com tone mapping ACES, bloom 0,7 com limiar 0,9 e vinheta 0,2; luz direcional com sombra suave; espaço de cor Linear.
+
+Abrir: no Unity Hub, "Add project from disk" com a pasta `client-unity/SmartChainCity`, ou `unity open client-unity/SmartChainCity`.
+
+## Quarteirão de teste (`Assets/Scenes/Quarteirao.unity`)
+
+A primeira cena jogável é um quarteirão de Pittsburg, com 160 m de raio em volta do cruzamento de (-241,6; 4462,6).
+
+**Para rodar:**
+1. Gere os dados do quarteirão. Eles vêm de `.local/` e ficam fora do git:
+   ```bash
+   node tools/scc-builder/bin/unity-block.js .local/cidades/pittsburg client-unity/SmartChainCity/Assets/StreamingAssets/Quarteirao/quarteirao.json
+   ```
+2. Abra a cena `Quarteirao` e dê Play. O menu **SmartChainCity → Montar cena do Quarteirão** refaz a cena do zero.
+
+**O que tem** (scripts em `Assets/Scripts/Quarteirao/`):
+- `Quarteirao.cs`:
+  - o chão da calçada, as ruas do modelo da cidade (2 cm acima do chão) e a linha amarela de cada trecho do grafo;
+  - os 52 lotes com gramado e um prédio simples em cada um (o lote encolhido para 62%, com a altura pela zona);
+  - a **Casa T1**, um GLB carregado pelo glTFast em tempo de execução, 30% maior e de frente para a rua. A casa vem de `.local/imoveis/house-t1/house-t1-unity.glb`, uma cópia com as texturas em JPEG e PNG, porque o glTFast não lê WebP. Sem o arquivo, o lote fica só com o gramado.
+- `Jogador.cs`: o avatar CC0 da Universal Animation Library (`StreamingAssets/Avatar`), carregado pelo glTFast com as animações em modo legado. Anda com WASD ou as setas, corre com Shift e pula com Espaço, a 1,5 m/s andando e 4,2 m/s correndo, como no street view web.
+- `CameraTerceira.cs`: câmera atrás e acima do avatar. O botão direito gira e a roda aproxima; a câmera para antes de uma parede.
+- `CarroLoop.cs`: um carro de peças simples, de 4,4 × 1,8 m, que vai e volta pelo trecho mais comprido do grafo, na faixa da direita, a 36 km/h.
+- `CicloDia.cs`: o sol gira com a hora, com 1 h de jogo a cada 10 s. À noite fica a luz da lua; N acelera o tempo.
+- `Hud.cs`: a hora e os comandos, em uGUI.
+
+**Pacotes adicionados:** glTFast (`com.unity.cloud.gltfast` 6.21.0) e o meshopt (`com.unity.meshopt.decompress` 0.3.0-exp.1, experimental), porque os GLB do projeto usam `EXT_meshopt_compression`.
+
+**Testado no Editor** em 2026-11-29, em Play mode, com o estado lido por `script eval` e a imagem pelo `capture game_view`:
+- os frames avançaram;
+- o quarteirão montou 107 peças, e a casa carregou com as texturas;
+- o avatar ficou no chão, com o modelo e o clipe `Idle_Loop`;
+- o carro andou 944 m na faixa da direita;
+- a hora correu de 11 h a 16 h 50, com a luz baixa no fim da tarde;
+- o console ficou sem erros e sem avisos.
+
+O andar pelo teclado não foi testado pelo agente (as teclas são do usuário).
+
+**Próximos passos:** modelos realistas no lugar das peças simples (CGTrader, ADR-0017), a calçada com a guia, os interiores e a ligação com os serviços (`world`, `game-core`).
 
 O build legado 0.0.23 (`C:\SmartChainCity\scc_web`) não tem projeto-fonte e não é a base.
 
