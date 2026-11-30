@@ -79,7 +79,14 @@ export function createMultiplayer(map) {
       <button class="btn" type="submit">Enviar</button>
     </form>
     <p class="muted pequeno" data-mp-status></p>`;
-  document.body.append(panel);
+  // No mapa, o chat do bairro fica dentro da aba Camadas, logo abaixo da descrição: solto no canto, ele cobria
+  // os botões (o boneco do street view, o Mercado). Sem a aba (outra página), fica no canto como antes.
+  const layers = document.querySelector('.layers');
+  if (layers) {
+    panel.classList.remove('glass');
+    panel.classList.add('mp-embutido');
+    layers.append(panel);
+  } else document.body.append(panel);
   const chatEl = panel.querySelector('[data-mp-chat]');
   const statusEl = panel.querySelector('[data-mp-status]');
 
