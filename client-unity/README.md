@@ -51,6 +51,51 @@ O andar pelo teclado não foi testado pelo agente (as teclas são do usuário).
 
 **Próximos passos:** modelos realistas no lugar das peças simples (CGTrader, ADR-0017), a calçada com a guia, os interiores e a ligação com os serviços (`world`, `game-core`).
 
+## Pittsburg inteira (`Assets/Scenes/Pittsburg.unity`)
+
+A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com os mesmos dados e controles. A cena é a primeira do build; o Quarteirão continua na lista.
+
+**Para rodar:**
+1. Gere a cidade com o `tools/scc-builder` (ver o README dele). Os dados ficam em `.local/cidades/pittsburg`, fora do git, e o Unity lê de lá direto. Num build, os mesmos arquivos vão em `StreamingAssets/Pittsburg/`.
+2. Abra a cena `Pittsburg` e dê Play. O menu **SmartChainCity → Montar cena de Pittsburg** refaz a cena e os materiais do zero.
+
+**O que vem do mapa web** (scripts em `Assets/Scripts/Cidade/`):
+- `CidadePittsburg.cs` carrega:
+  - o `cidade.glb` pelo glTFast, com as camadas `ground`, `land`, `water`, `rail` e `roads`;
+  - os 152.892 lotes do `lotes.bin`, em linhas com a cor do lote. Os lotes à venda e os da Prefeitura ganham preenchimento a 35%, com as cores da web: verde à venda, cinza em bairro fechado, amarelo da Prefeitura e a cor da zona quando ocupado;
+  - as 2.274 rotatórias (anel de asfalto, ilha com grama e 3 coqueiros);
+  - o **Centro Administrativo**, com os 3 LODs num `LODGroup`, no centro e no ângulo do `civico.json`.
+- `CameraMapa.cs` repete os controles do mapa: arrastar gira, o botão direito move, a roda aproxima, e a câmera desliza até parar. A câmera começa no mesmo enquadramento da web.
+- `HudCidade.cs` tem:
+  - a barra com o resumo da cidade;
+  - o painel **Camadas** (Ruas, Água, Uso do solo, Ferrovias, Terreno e Lotes) e o **Ir ao Centro Administrativo**;
+  - a **ficha do lote** ao clicar (situação, bairro, zona, área, gabarito, coeficiente, recuo, área construível e preço), com o lote contornado em branco.
+- `StreetViewCidade.cs`: o botão **Street view** e depois um clique numa rua põem o avatar ali, e **Voltar ao mapa** (ou Esc) devolve o mapa.
+  - Os controles são os da web: WASD ou as setas, Shift corre, Espaço pula, o clique no chão anda até o ponto, arrastar gira a câmera e a roda aproxima.
+  - O avatar é o `Jogador.cs` do Quarteirão (1,5 m/s andando e 4,2 m/s correndo), que agora também anda até um ponto clicado.
+- `Art/Shaders/CorDoVertice.shader` desenha as linhas e o preenchimento dos lotes com a cor de cada vértice, sem luz, como o `vertexColors` do Three.js.
+
+**PREMISSAS:**
+- **Eixos:** o glTFast troca o sinal do x (o glTF tem mão direita, o Unity tem mão esquerda). Por isso o ponto (x, z) dos JSON e do `lotes.bin` vai para (-x, z), e o giro do Centro Administrativo passa de -ângulo para +ângulo.
+- **Alturas:** ruas a 1,25 m e lotes a 3 m, como na web.
+- **Faces:** a malha das camadas tem triângulos virados para baixo (a web desenha os dois lados). Ao carregar, cada um é virado para cima.
+- **Luz:** sem pós-processamento no mapa, porque o bloom estourava as cores claras. Luz ambiente do céu e do chão, e névoa de 9 a 42 km na cor do fundo da web.
+
+**Testado no Editor** em 2026-11-30, em Play mode, com o estado lido por `script run` e as imagens pelo `capture game_view`:
+- a cidade montou em ~4 s: 5 camadas, 152.892 lotes, 2.274 rotatórias e o Centro Administrativo com 3 LODs em (244,5; 3; 5.179,6);
+- **Ir ao Centro Administrativo** voou até o prédio e abriu a ficha dele (10 lotes unidos, 86 × 89 m, 272 m);
+- o lote PIT-090421 foi achado pelo ponto e abriu a ficha: bairro 3 de 244, 2ª fase, 336 m² e 262 SCITY;
+- no street view, no cruzamento de (-226; 4.969) da web, o avatar andou até um ponto a 15 m a 1,5 m/s com o clipe `Walk_Loop`, parou nele e voltou ao `Idle_Loop`, a 80–90 quadros por segundo;
+- **Voltar ao mapa** devolveu a câmera do mapa a 400 m;
+- o console ficou sem erros.
+
+O teclado e o mouse não foram testados pelo agente: as teclas e os cliques são do usuário. O agente chamou os mesmos métodos que eles chamam.
+
+**Ainda não veio da web:**
+- no street view: a calçada com a guia, as árvores, os postes, as faixas de pedestre, o kit de ruas, o trânsito, os pedestres e os ônibus;
+- as lojas, o mercado, as casas por dentro, o celular e o chat;
+- a ligação com os serviços (login, carteira e compra de lote).
+
 ## Onde colocar os assets
 
 | O que é | Onde | No git? |

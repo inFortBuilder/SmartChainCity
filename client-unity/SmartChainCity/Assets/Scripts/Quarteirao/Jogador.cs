@@ -20,6 +20,9 @@ namespace SmartChainCity.Quarteirao
         public string avatarGlb = "Avatar/avatar-man.glb";
         public Transform cameraRef;
 
+        /// <summary>Um ponto para ir andando (o clique no chão do street view); as teclas cancelam.</summary>
+        public Vector3? destino;
+
         CharacterController cc;
         Animation anim;
         Transform corpo;
@@ -92,10 +95,18 @@ namespace SmartChainCity.Quarteirao
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) entrada.x -= 1;
             }
             var correndo = kb != null && kb.leftShiftKey.isPressed;
+            if (entrada.sqrMagnitude > 0) destino = null;
             // Para frente é para onde a câmera olha, no plano do chão.
             var frente = cameraRef ? Vector3.ProjectOnPlane(cameraRef.forward, Vector3.up).normalized : Vector3.forward;
             var direita = new Vector3(frente.z, 0, -frente.x);
             var dir = (frente * entrada.y + direita * entrada.x);
+            if (destino.HasValue)
+            {
+                // Andando até o ponto clicado: para a 30 cm dele.
+                var falta = Vector3.ProjectOnPlane(destino.Value - transform.position, Vector3.up);
+                if (falta.magnitude < 0.3f) destino = null;
+                else dir = falta.normalized;
+            }
             if (dir.sqrMagnitude > 1) dir.Normalize();
             var vel = correndo ? correr : andar;
             if (cc.isGrounded)

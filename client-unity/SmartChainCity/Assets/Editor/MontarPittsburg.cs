@@ -1,0 +1,137 @@
+// Monta a cena de Pittsburg (menu SmartChainCity > Montar cena de Pittsburg, ou pela linha de comando:
+// unity command script eval 'return SmartChainCity.EditorTools.MontarPittsburg.Montar();'). Refaz a cena e os
+// materiais do zero toda vez. Os dados da cidade não entram na cena: são lidos de .local/cidades/pittsburg ao dar Play.
+using System.Linq;
+using SmartChainCity.Cidade;
+using SmartChainCity.Quarteirao;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace SmartChainCity.EditorTools
+{
+    public static class MontarPittsburg
+    {
+        public const string Caminho = "Assets/Scenes/Pittsburg.unity";
+        const string PastaMateriais = "Assets/Art/Materiais/Pittsburg";
+
+        static Material Salvar(Material m, string nome)
+        {
+            var caminho = $"{PastaMateriais}/{nome}.mat";
+            AssetDatabase.DeleteAsset(caminho);
+            AssetDatabase.CreateAsset(m, caminho);
+            return m;
+        }
+
+        static Material Lit(string nome, Color cor, float suavidade = 0.1f)
+        {
+            var m = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial);
+            m.SetColor("_BaseColor", cor);
+            m.SetFloat("_Smoothness", suavidade);
+            return Salvar(m, nome);
+        }
+
+        static Material CorDoVertice(string nome, Color cor, bool transparente)
+        {
+            var m = new Material(Shader.Find("SmartChainCity/CorDoVertice"));
+            m.SetColor("_Color", cor);
+            if (transparente)
+            {
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0);
+                m.SetFloat("_Cull", (float)CullMode.Off);
+                m.renderQueue = (int)RenderQueue.Transparent;
+            }
+            return Salvar(m, nome);
+        }
+
+        [MenuItem("SmartChainCity/Montar cena de Pittsburg")]
+        public static string Montar()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Materiais")) AssetDatabase.CreateFolder("Assets/Art", "Materiais");
+            if (!AssetDatabase.IsValidFolder(PastaMateriais)) AssetDatabase.CreateFolder("Assets/Art/Materiais", "Pittsburg");
+
+            var cena = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var solGo = new GameObject("Sol");
+            var sol = solGo.AddComponent<Light>();
+            sol.type = LightType.Directional;
+            sol.shadows = LightShadows.Soft;
+            sol.intensity = 1.2f;
+            solGo.transform.rotation = Quaternion.Euler(50, -30, 0);
+            RenderSettings.sun = sol;
+            // A luz e a névoa do mapa web: sol 0xfff4e6, céu branco e chão 0xa89f8c, névoa 0xcfe0ef de 9 a 42 km.
+            sol.color = new Color(1f, 0.957f, 0.902f);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.6f, 0.6f, 0.62f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.52f, 0.5f);
+            RenderSettings.ambientGroundColor = new Color(0.4f, 0.37f, 0.33f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.81f, 0.878f, 0.937f);
+            RenderSettings.fogStartDistance = 9000f;
+            RenderSettings.fogEndDistance = 42000f;
+
+            var perfil = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
+            var vol = new GameObject("Global Volume").AddComponent<Volume>();
+            vol.isGlobal = true;
+            vol.sharedProfile = perfil;
+
+            var cidadeGo = new GameObject("Pittsburg");
+            var cidade = cidadeGo.AddComponent<CidadePittsburg>();
+            // Linhas dos lotes com a cor do lote; preenchimento a 35%, como no mapa web.
+            cidade.materialLinhas = CorDoVertice("LotesLinhas", Color.white, false);
+            cidade.materialPreenchimento = CorDoVertice("LotesPreenchimento", new Color(1, 1, 1, 0.35f), true);
+            cidade.materialAnel = Lit("RotatoriaAnel", new Color(0.2f, 0.2f, 0.22f), 0.3f);
+            cidade.materialGrama = Lit("RotatoriaGrama", new Color(0.3f, 0.55f, 0.22f));
+            cidade.materialTronco = Lit("CoqueiroTronco", new Color(0.45f, 0.33f, 0.22f));
+            cidade.materialFolha = Lit("CoqueiroFolha", new Color(0.2f, 0.5f, 0.18f));
+
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 42f;
+            cam.nearClipPlane = 2f;
+            cam.farClipPlane = 120000f;
+            camGo.AddComponent<AudioListener>();
+            // Sem pós-processamento no mapa (o bloom estourava as cores claras); fundo na cor da névoa, como na web.
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = RenderSettings.fogColor;
+            var mapa = camGo.AddComponent<CameraMapa>();
+
+            var jogadorGo = new GameObject("Jogador");
+            var jogador = jogadorGo.AddComponent<Jogador>();
+            jogador.cameraRef = camGo.transform;
+
+            var svGo = new GameObject("StreetView");
+            var sv = svGo.AddComponent<StreetViewCidade>();
+            sv.cidade = cidade;
+            sv.cameraMapa = mapa;
+            sv.jogador = jogador;
+
+            // Um dia por minuto, como o relógio do mapa web ("1 dia por minuto").
+            var ciclo = new GameObject("CicloDia").AddComponent<CicloDia>();
+            ciclo.sol = sol;
+            ciclo.segundosPorHora = 2.5f;
+            ciclo.hora = 10f;
+
+            var hud = new GameObject("HUD").AddComponent<HudCidade>();
+            hud.cidade = cidade;
+            hud.cameraMapa = mapa;
+            hud.streetView = sv;
+            hud.materialDestaque = CorDoVertice("LoteDestaque", Color.white, false);
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.SaveScene(cena, Caminho);
+            // Pittsburg vira a primeira cena do build; o quarteirão continua na lista.
+            var lista = EditorBuildSettings.scenes.Where(s => s.path != Caminho).ToList();
+            lista.Insert(0, new EditorBuildSettingsScene(Caminho, true));
+            EditorBuildSettings.scenes = lista.ToArray();
+            return $"{Caminho} salva · perfil {(perfil ? perfil.name : "nenhum")} · {lista.Count} cena(s) no build";
+        }
+    }
+}
