@@ -64,6 +64,8 @@ export function buildLanes(graph, o = ROUTE) {
   // Quanto cada cruzamento ocupa a partir do centro.
   const radius = new Map();
   for (const n of graph.nodes) {
+    // Fim de rua com rotatória: a faixa para na borda do anel (o resto é a volta na ilha, `connector`).
+    if (n.rotatoria) radius.set(n.id, Math.max(0, n.rotatoria.R - Math.hypot(n.x - n.rotatoria.x, n.z - n.rotatoria.z)));
     if (n.edges.length < 3) continue;
     radius.set(n.id, o.junction * Math.max(...n.edges.map((id) => graph.edges[id].width)));
   }
@@ -130,11 +132,39 @@ export function lineDraw(net, lane, line) {
 export const chooseLine = (net, lane, line, o = ROUTE) => chooseNext(net, lane, () => lineDraw(net, lane, line), o);
 
 /**
- * A curva pelo cruzamento, do fim de `a` ao começo de `b`: Bézier quadrática com o controle onde as duas
- * tangentes se cruzam (ou no meio, quando são quase paralelas). Na volta, o controle vai à frente do fim.
- * Devolve os pontos (12) e o comprimento.
+ * A volta na rotatória de um fim de rua: do fim de `a` ao começo de `b` (a mesma rua, no outro sentido), pelo
+ * meio do anel (entre a ilha `r` e a borda `R`), com a ilha à esquerda do motorista (mão direita). O raio vai do
+ * da chegada até o do meio do anel nos primeiros 40° e volta ao da saída nos últimos 40°, sem degrau.
  */
-export function connector(a, b) {
+export function ringConnector(a, b, ring, step = 1.5) {
+  const p0 = along(a.pts, a.length), p2 = along(b.pts, 0);
+  const rc = (ring.r + ring.R) / 2;
+  const ang = (p) => Math.atan2(p.z - ring.z, p.x - ring.x);
+  const f0 = ang(p0), f2 = ang(p2);
+  const r0 = Math.hypot(p0.x - ring.x, p0.z - ring.z), r2 = Math.hypot(p2.x - ring.x, p2.z - ring.z);
+  // Ilha à esquerda: o ângulo (em x, z) diminui. A volta vai de f0 até f2 nesse sentido.
+  let sweep = (((f0 - f2) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  if (sweep < 0.3) sweep += 2 * Math.PI;
+  const n = Math.max(8, Math.ceil((sweep * rc) / step));
+  const blend = (40 * Math.PI) / 180;
+  const pts = [{ x: p0.x, z: p0.z }];
+  for (let k = 1; k < n; k++) {
+    const s = (sweep * k) / n;
+    const f = f0 - s;
+    const rad = s < blend ? r0 + (rc - r0) * (s / blend) : sweep - s < blend ? r2 + (rc - r2) * ((sweep - s) / blend) : rc;
+    pts.push({ x: ring.x + Math.cos(f) * rad, z: ring.z + Math.sin(f) * rad });
+  }
+  pts.push({ x: p2.x, z: p2.z });
+  return { pts, length: len(pts) };
+}
+
+/**
+ * A curva pelo cruzamento, do fim de `a` ao começo de `b`: Bézier quadrática com o controle onde as duas
+ * tangentes se cruzam (ou no meio, quando são quase paralelas). Na volta, o controle vai à frente do fim; no fim
+ * de rua com rotatória (`ring`), a volta é pelo anel (`ringConnector`). Devolve os pontos e o comprimento.
+ */
+export function connector(a, b, ring = null) {
+  if (ring && a.edge === b.edge) return ringConnector(a, b, ring);
   const p0 = along(a.pts, a.length), p2 = along(b.pts, 0);
   const d0 = { x: Math.sin(p0.h), z: Math.cos(p0.h) }, d2 = { x: Math.sin(p2.h), z: Math.cos(p2.h) };
   let c;

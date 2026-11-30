@@ -160,8 +160,18 @@ export function smoothLine(pts, width, o = CURVES) {
  * cruzamento, rua é o asfalto dela (a cruz: o centro e os braços que existem); o braço que falta num T fica
  * calçada.
  */
-export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = [] } = {}) {
+export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = [], roundabouts = [] } = {}) {
   const kitNodes = new Set(junctions.map((j) => j.node));
+  // Rotatórias perto deste grafo (rotatorias.js): o anel é rua, a ilha não.
+  const { n: gn, x0: gx0, z0: gz0, cell: gcell } = graph.raster;
+  const rings = roundabouts.filter((rb) => rb.x > gx0 - rb.R && rb.z > gz0 - rb.R && rb.x < gx0 + gn * gcell + rb.R && rb.z < gz0 + gn * gcell + rb.R);
+  const inRing = (x, z) => {
+    for (const rb of rings) {
+      const d = Math.hypot(x - rb.x, z - rb.z);
+      if (d <= rb.R) return d > rb.r;
+    }
+    return null;
+  };
   /** Dentro do quadrado de uma peça: true/false (asfalto dela ou não); fora de todas: null. */
   const inJunction = (x, z) => {
     for (const j of junctions) {
@@ -193,7 +203,7 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = []
     }
   }
   for (const nd of graph.nodes) {
-    if (nd.kind === 'borda' || kitNodes.has(nd.id)) continue;
+    if (nd.kind === 'borda' || kitNodes.has(nd.id) || nd.rotatoria) continue;
     const w = Math.max(...nd.edges.map((id) => graph.edges[id].width));
     const r = nd.kind === 'fim' ? w * 0.6 + 1 : w * 0.75 + 1.5;
     span(nd.x, nd.z, nd.x, nd.z, r, { seg: false, x: nd.x, z: nd.z, r });
@@ -204,6 +214,8 @@ export function roadShape(graph, raw, { bucket = 10, margin = 10, junctions = []
     return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
   };
   return (x, z) => {
+    const ring = rings.length ? inRing(x, z) : null;
+    if (ring !== null) return ring;
     const kit = junctions.length ? inJunction(x, z) : null;
     if (kit !== null) return kit;
     if (x < minX || z < minZ || x > maxX || z > maxZ) return raw(x, z);
@@ -506,6 +518,7 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
   let shape = null; // { id, fn }: a forma das ruas deste grafo (roadShape)
   let shapeIds = 0;
   let rawFn = null;
+  let rounds = []; // rotatórias da cidade (rotatorias.js)
   const stats = { builds: 0, ms: 0 };
 
   function draw() {
@@ -532,7 +545,13 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
     const t0 = performance.now();
     const raw = (px, pz) => streetView.isRoad(px, pz);
     graph = roadGraph(raw, x, z, opt);
-    shape = { id: ++shapeIds, fn: roadShape(graph, raw) };
+    // Fim de rua com rotatória: o nó leva o anel (os carros dão a volta nele, vias.js).
+    for (const nd of graph.nodes) {
+      if (nd.kind !== 'fim') continue;
+      const rb = rounds.find((r) => Math.hypot(r.x - nd.x, r.z - nd.z) <= r.R + 4);
+      if (rb) nd.rotatoria = rb;
+    }
+    shape = { id: ++shapeIds, fn: roadShape(graph, raw, { roundabouts: rounds }) };
     rawFn = raw;
     stats.ms = Math.round(performance.now() - t0);
     stats.builds++;
@@ -555,7 +574,13 @@ export function createRoadGraph({ THREE, scene, streetView, show = false, rebuil
     /** As peças de cruzamento do kit (kit-ruas.js): a forma passa a contornar o asfalto delas. */
     setJunctions(junctions) {
       if (!graph || !rawFn) return;
-      shape = { id: ++shapeIds, fn: roadShape(graph, rawFn, { junctions }) };
+      shape = { id: ++shapeIds, fn: roadShape(graph, rawFn, { junctions, roundabouts: rounds }) };
+    },
+    /** As rotatórias da cidade (rotatorias.json): entram na forma das ruas e nos fins de rua do grafo. */
+    setRoundabouts(list) {
+      rounds = list ?? [];
+      // O grafo de agora é refeito no próximo update, já com os anéis.
+      center = null;
     },
     debug: () => graph && {
       ...stats,

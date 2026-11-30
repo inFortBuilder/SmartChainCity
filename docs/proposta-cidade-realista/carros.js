@@ -5,7 +5,8 @@
 // - mão direita: cada trecho tem uma faixa em cada sentido, à direita de quem anda, e o carro segue a
 //   geometria da faixa (não há como ir na contramão nem sair da faixa);
 // - no cruzamento, escolhe a saída com antecedência (reto é o mais provável) e passa numa curva até a faixa
-//   nova; volta pelo mesmo trecho só no fim de rua;
+//   nova; volta pelo mesmo trecho só no fim de rua (dando a volta na ilha, quando o fim de rua tem rotatória,
+//   rotatorias.js);
 // - um carro por vez no cruzamento: quem chega primeiro entra, e os outros esperam 1 m antes do fim da faixa
 //   (os que vêm atrás na mesma faixa podem seguir junto). Isso também evita a sobreposição de quem cruza;
 // - distância: o IDM (vias.js) guarda 2,5 m mais 1,2 s de viagem do carro da frente e freia suave; colado
@@ -512,7 +513,7 @@ export function createTraffic({ THREE, scene, streetView, graph = () => null, ot
         } else return false;
       }
       const node = net?.nodes.get(car.lane.to);
-      car.conn = connector(car.lane, car.next.lane);
+      car.conn = connector(car.lane, car.next.lane, node?.rotatoria);
       car.connKey = `${car.lane.id}>${car.next.lane.id}`;
       car.seg = car.conn;
       stats.turns[car.next.turn] = (stats.turns[car.next.turn] ?? 0) + 1;
@@ -579,7 +580,7 @@ export function createTraffic({ THREE, scene, streetView, graph = () => null, ot
       if (!c.conn && !c.next && c.lane.length - c.s < 30 && net.nodes.has(c.lane.to)) {
         const n = net.nodes.get(c.lane.to);
         c.next = n.kind === 'borda' ? null : c.bus ? chooseLine(net, c.lane, c.line.id) : chooseNext(net, c.lane, rand);
-        c.nextLen = c.next ? connector(c.lane, c.next.lane).length : null;
+        c.nextLen = c.next ? connector(c.lane, c.next.lane, n.rotatoria).length : null;
       }
       if (c.dwell > 0) {
         c.dwell -= dt;
