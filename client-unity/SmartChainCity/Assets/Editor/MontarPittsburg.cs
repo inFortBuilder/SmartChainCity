@@ -74,6 +74,10 @@ namespace SmartChainCity.EditorTools
             tm.mode.Override(TonemappingMode.ACES);
             var cor = perfil.Add<ColorAdjustments>(true);
             cor.postExposure.Override(Mathf.Log(0.85f, 2));
+            // O perfil base dos assets do URP (PC e Mobile) liga bloom e vinheta: aqui os dois ficam em zero. No build
+            // Web (qualidade Mobile), o bloom virava manchas brancas sobre o mapa.
+            perfil.Add<Bloom>(true).intensity.Override(0f);
+            perfil.Add<Vignette>(true).intensity.Override(0f);
             foreach (var c in perfil.components) AssetDatabase.AddObjectToAsset(c, perfil);
             EditorUtility.SetDirty(perfil);
             return perfil;
@@ -139,6 +143,9 @@ namespace SmartChainCity.EditorTools
             var jogadorGo = new GameObject("Jogador");
             var jogador = jogadorGo.AddComponent<Jogador>();
             jogador.cameraRef = camGo.transform;
+            // Inativo desde o início: o avatar só começa a carregar ao entrar no street view. Desligar o objeto no meio
+            // da carga para a corrotina (no build Web, o avatar nunca chegava e ficava a cápsula).
+            jogadorGo.SetActive(false);
 
             var svGo = new GameObject("StreetView");
             var sv = svGo.AddComponent<StreetViewCidade>();
@@ -170,6 +177,8 @@ namespace SmartChainCity.EditorTools
             rua.luminaria = Lit("PosteLuminaria", Hex(0xf5f0e0), 0.6f);
             rua.tronco = Lit("ArvoreTronco", Hex(0x5b4330), 0f);
             rua.copa = Lit("ArvoreCopa", Hex(0x4f7f38), 0.1f);
+            // O plátano SpeedTree, se estiver no projeto (comprado, fora do git); sem ele, ficam as árvores procedurais.
+            rua.arvoreModelo = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2/Plane_Tree_Green_New.st");
             EditorUtility.SetDirty(rua.calcada);
             EditorUtility.SetDirty(rua.guia);
 

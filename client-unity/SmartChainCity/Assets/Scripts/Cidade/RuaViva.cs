@@ -28,6 +28,27 @@ namespace SmartChainCity.Cidade
         public Material tronco;
         public Material copa;
 
+        [Header("Árvore de verdade (comprada, fora do git; sem ela, ficam as árvores procedurais)")]
+        [Tooltip("O plátano SpeedTree (Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2/Plane_Tree_Green_New.st).")]
+        public GameObject arvoreModelo;
+        [Tooltip("Altura da árvore na calçada (m), antes da escala sorteada de 0,85 a 1,2. O modelo vem com 18,8 m.")]
+        public float arvoreAltura = 10f;
+
+        readonly List<GameObject> arvores = new List<GameObject>();
+        float alturaDoModelo = 1f;
+
+        /// <summary>A árvore número i do conjunto reaproveitado (cria quando falta).</summary>
+        GameObject Arvore(int i)
+        {
+            while (arvores.Count <= i)
+            {
+                var a = Instantiate(arvoreModelo, raiz.transform);
+                a.name = $"Arvore {arvores.Count}";
+                arvores.Add(a);
+            }
+            return arvores[i];
+        }
+
         /// <summary>O que a última montagem achou (para os testes e o HUD).</summary>
         public string Resumo { get; private set; } = "";
         public int Faixas { get; private set; }
@@ -62,6 +83,19 @@ namespace SmartChainCity.Cidade
             mfTroncos = Parte("Troncos", new[] { tronco }, false, out _);
             mfCopas = Parte("Copas", new[] { copa }, false, out _);
             raiz.SetActive(false);
+            if (arvoreModelo)
+            {
+                // A altura do modelo, para a escala: pelos renderers dele, numa cópia de medida.
+                var medida = Instantiate(arvoreModelo);
+                var rs = medida.GetComponentsInChildren<Renderer>();
+                if (rs.Length > 0)
+                {
+                    var b = rs[0].bounds;
+                    foreach (var r in rs) b.Encapsulate(r.bounds);
+                    alturaDoModelo = Mathf.Max(0.1f, b.size.y);
+                }
+                Destroy(medida);
+            }
         }
 
         MeshFilter Parte(string nome, Material[] mats, bool comColisor, out MeshCollider mc)
@@ -100,7 +134,7 @@ namespace SmartChainCity.Cidade
             var ruas = cidade.Ruas;
             var y = CidadePittsburg.AlturaRuas;
             var c = cidade;
-            tarefa = Task.Run(() =>
+            tarefa = CidadePittsburg.Rodar(() =>
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var g = Calcada.MontarGrade(ruas.EhRua, p.x, p.y, c.Bloqueado);
@@ -219,12 +253,23 @@ namespace SmartChainCity.Cidade
             Trocar(mfLuz, luz.Malha("Luminarias", false));
             var troncos = new Construtor();
             var copas = new Construtor();
+            var usadas = 0;
             foreach (var t in r.arvores)
             {
                 var pe = CidadePittsburg.ParaUnity(t.x, topo, t.z);
+                if (arvoreModelo)
+                {
+                    // O plátano (SpeedTree, com os LODs dele): o mesmo ponto, o mesmo giro (espelhado) e a mesma escala da web.
+                    var a = Arvore(usadas++);
+                    a.transform.SetPositionAndRotation(pe, Quaternion.Euler(0, -t.h * 360f, 0));
+                    a.transform.localScale = Vector3.one * (arvoreAltura / alturaDoModelo * t.escala);
+                    a.SetActive(true);
+                    continue;
+                }
                 troncos.Cilindro(pe, 0.18f * t.escala, 0.12f * t.escala, 2.4f * t.escala, 7);
                 copas.Icosaedro(pe + Vector3.up * 3.3f * t.escala, 1.6f * t.escala, t.h * Mathf.PI * 2);
             }
+            for (var i = usadas; i < arvores.Count; i++) arvores[i].SetActive(false);
             Trocar(mfTroncos, troncos.Malha("Troncos", false));
             Trocar(mfCopas, copas.Malha("Copas", true));
 

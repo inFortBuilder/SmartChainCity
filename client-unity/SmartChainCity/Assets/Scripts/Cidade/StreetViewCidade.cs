@@ -91,7 +91,7 @@ namespace SmartChainCity.Cidade
         {
             if (!Ativo || !jogador) return;
             var mouse = Mouse.current;
-            if (mouse != null && !CameraMapa.SobreHud)
+            if (mouse != null && !CameraMapa.SobreHud(mouse.position.ReadValue()))
             {
                 var pos = mouse.position.ReadValue();
                 if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)

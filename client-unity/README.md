@@ -103,6 +103,69 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
 
 O teclado e o mouse não foram testados pelo agente: as teclas e os cliques são do usuário. O agente chamou os mesmos métodos que eles chamam.
 
+### No navegador (build Web)
+
+O menu **SmartChainCity → Build Web de Pittsburg** (`Assets/Editor/BuildWeb.cs`) gera o WebGL em `.local/unity-web/pittsburg` (fora do git). Com o servidor estático do repositório (porta 8081), abre em `http://localhost:8081/.local/unity-web/pittsburg/`.
+
+- **Dados:** a cidade, os lotes, as rotatórias, o Centro Administrativo e a planta das rotatórias são copiados para `StreamingAssets` do build. O jogo baixa tudo por `UnityWebRequest`, o mesmo caminho do Editor e do PC.
+- **Sem threads** (o WebGL não tem): o que roda numa thread de fundo no Editor roda no quadro (`CidadePittsburg.Rodar`). No navegador, o índice das ruas levou 0,5 s, e a rua do street view, algumas dezenas de ms.
+- **Configuração do build:**
+  - sem compressão (abre em qualquer servidor estático);
+  - até 4 GB de memória;
+  - corte de código mínimo, porque o `JsonUtility` lê por reflexão;
+  - os shaders do glTFast em "Always Included Shaders";
+  - o jogo ocupa a janela inteira.
+- **Pós-processamento:** o perfil da cena zera o bloom e a vinheta do perfil base do URP. No build Web (qualidade Mobile), o bloom virava manchas brancas.
+- O primeiro build leva ~15 min; os seguintes, poucos minutos. Num deles, o compilador (clang) caiu com a exceção 0xC0000096 num arquivo; na segunda tentativa, passou.
+
+**Testado no navegador** em 2026-11-30 (painel do app, WebGL 2): a cidade montou em 2 s, com as 5 camadas, os 152.892 lotes, as 2.274 rotatórias e o Centro Administrativo. O "Ir ao Centro Administrativo" voou até o prédio. Os 3 avisos de "shader not supported" são shaders de depuração do URP que o WebGL não usa.
+
+**Clique e painel:** o mapa pergunta ao HUD "o mouse está num painel?" com a posição do próprio clique. Antes, valia a posição do quadro anterior: um clique que chegava junto com o movimento passava pelo painel e chegava ao mapa (e o "Ir ao Centro Administrativo" desmarcava o lote).
+
+### Planta das rotatórias
+
+A Monstera deliciosa (comprada, em `Assets/_ThirdParty/CGTrader/Vegetacao/MonsteraDeliciosa`, fora do git) entra no lugar dos coqueiros das ilhas, aqui e na web.
+
+1. Coloque o FBX e a pasta `maps` nessa pasta. O menu **SmartChainCity → Exportar Monstera das rotatórias** (`Assets/Editor/Exportacao/ExportarMonstera.cs`) faz o seguinte:
+   - liga as texturas: a cor da folha com a máscara no alfa, em 1024 px;
+   - põe os materiais com recorte e os dois lados;
+   - deixa a planta com 3,2 m (o FBX vem com 21 m);
+   - grava `.local/modelos/monstera/monstera-full.glb`.
+2. No `tools/scc-builder`:
+   ```bash
+   node bin/convert.js -i ../../.local/modelos/monstera/monstera-full.glb -o ../../.local/modelos/monstera/monstera.glb --preset scc
+   node bin/model-alpha-mask.js ../../.local/modelos/monstera/monstera.glb ../../.local/modelos/monstera/monstera-lod1.glb ../../.local/modelos/monstera/monstera-lod2.glb
+   ```
+
+O `CidadePittsburg.cs` carrega o `monstera.glb` e desenha as 40 plantas mais perto da câmera, a até 250 m, com `Graphics.RenderMeshInstanced`. Os pontos e o sorteio são os do `rotatorias.js` (o `palmsOf`): 5.071 lugares, o mesmo número da web. Sem o arquivo, ficam os coqueiros.
+
+### Árvore da calçada
+
+As árvores do street view são o plátano comprado (SpeedTree 8, em `Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2`, fora do git), aqui e na web, nos mesmos pontos do `placeFurniture`.
+
+- **No Unity:** o `RuaViva.cs` põe o próprio `Plane_Tree_Green_New.st`, com 3 LODs (14.575, 8.230 e 4.104 triângulos), o shader SpeedTree8 do URP e as sombras das folhas.
+  - O modelo vem com 18,8 m; na calçada, a árvore fica com 10 m vezes a escala sorteada (0,85 a 1,2).
+  - As árvores são reaproveitadas a cada montagem da rua. O `MontarPittsburg.cs` liga o modelo quando ele está no projeto; sem ele, ficam as árvores procedurais.
+- **Na web:** o menu **SmartChainCity → Exportar árvore da calçada** (`Assets/Editor/Exportacao/ExportarArvore.cs`) faz o seguinte:
+  - exporta o LOD 1 (8.230 triângulos);
+  - troca os materiais por URP/Lit (folha com o alfa da própria textura, casca), com as texturas em 1024 px;
+  - deixa a árvore com 10 m e grava `.local/modelos/arvore/arvore-full.glb`.
+
+  Depois, no `tools/scc-builder`:
+  ```bash
+  node bin/convert.js -i ../../.local/modelos/arvore/arvore-full.glb -o ../../.local/modelos/arvore/arvore.glb --preset scc
+  node bin/model-alpha-mask.js ../../.local/modelos/arvore/arvore.glb
+  ```
+  O `mobiliario.js` usa o `arvore.glb` (3,1 MB) no lugar do tronco e da copa procedurais (`setTreeModel`); `?arvore=0` volta às procedurais.
+
+**Testado** em 2026-11-30 no cruzamento de (-232; 4.958):
+- **Na web:** 35 plátanos em volta do avatar, a 60 quadros por segundo, com 3,6 milhões de triângulos na tela.
+- **No Editor do Unity:** 33 plátanos SpeedTree. A medida de quadros no Editor caiu de 44 para 22 com as árvores.
+  - A queda não vem dos triângulos: o LOD 2 dá 24.
+  - Não vem do shader: o URP/Lit simples dá 24.
+  - Não vem das sombras: sem elas, dá 22.
+  - O Editor em segundo plano também derruba a medida. A medida que vale é a do build Web, no navegador.
+
 **Ainda não veio da web:**
 - no street view: as faixas pintadas e a linha amarela (o kit de ruas), os semáforos, as placas, o trânsito, os pedestres e os ônibus;
 - as lojas, o mercado, as casas por dentro, o celular e o chat;

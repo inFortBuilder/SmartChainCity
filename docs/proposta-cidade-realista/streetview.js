@@ -1015,6 +1015,8 @@ export function createStreetView({
     turning: () => turn.on,
     /** Postes e árvores em volta do avatar agora. */
     furniture: () => furnitureCounts,
+    /** A árvore da calçada vira o modelo (GLB já carregado); vale na próxima montagem da calçada. */
+    treeModel: (root) => furniture.setTreeModel(root),
     /** Os pontos de ônibus em volta do avatar (onibus.js). */
     busStops: () => (busStopCount ? busStops.list() : []),
     /** Faixas de pedestre em volta do avatar agora (contagem e a lista, com centro, rumo e largura). */

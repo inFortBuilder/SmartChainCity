@@ -34,8 +34,11 @@ namespace SmartChainCity.Cidade
         Vector3? voo;
         float vooDist;
 
-        /// <summary>O mouse está sobre um painel do HUD (o HUD avisa).</summary>
-        public static bool SobreHud;
+        /// <summary>O HUD diz se um ponto da tela (y de baixo para cima) cai num painel dele.</summary>
+        public static System.Func<Vector2, bool> PainelEm;
+
+        /// <summary>O ponto da tela está sobre um painel do HUD (aí o mouse não mexe na câmera).</summary>
+        public static bool SobreHud(Vector2 tela) => PainelEm != null && PainelEm(tela);
 
         public void Enquadrar(Vector3 centro)
         {
@@ -59,7 +62,7 @@ namespace SmartChainCity.Cidade
             if (!ativa) return;
             var mouse = Mouse.current;
             var dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            if (mouse != null && !SobreHud)
+            if (mouse != null && !SobreHud(mouse.position.ReadValue()))
             {
                 var d = mouse.delta.ReadValue();
                 var pos = mouse.position.ReadValue();

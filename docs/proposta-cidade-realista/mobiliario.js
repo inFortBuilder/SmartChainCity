@@ -9,7 +9,11 @@
 // - Poste e árvore ocupam a célula da calçada: o avatar contorna (o chão ali deixa de ser andável).
 // - À noite, a luminária acende (emissiva); não há luz real por poste, para caber no orçamento.
 //
-// PREMISSAS: espaçamento de 24 m (postes) e 11 m (árvores), poste de 6 m e árvore de 4,5 m.
+// - Árvore de verdade: com um GLB (`setTreeModel`, o plátano de .local/modelos/arvore, comprado e fora do git), ele
+//   entra no lugar do tronco e da copa, nos mesmos pontos, com o mesmo giro e a mesma escala sorteada. Sem o arquivo,
+//   ficam as árvores procedurais.
+//
+// PREMISSAS: espaçamento de 24 m (postes) e 11 m (árvores), poste de 6 m e árvore de 4,5 m (o plátano tem 9 m).
 
 export const FURNITURE = { postEvery: 24, treeEvery: 11, postHeight: 6, armLength: 1.6, treeMinDist: 2 };
 
@@ -90,6 +94,9 @@ export function createFurniture(THREE, scene, max = 1200) {
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
   let last = { posts: [], trees: [] };
+  // O modelo da árvore (setTreeModel): uma InstancedMesh por malha do GLB, com a matriz dela dentro do modelo.
+  let treeParts = null;
+  const m4b = new THREE.Matrix4();
 
   return {
     /** Refaz as peças a partir da grade da calçada; marca as células ocupadas como não andáveis (3). */
@@ -108,20 +115,48 @@ export function createFurniture(THREE, scene, max = 1200) {
       trees.forEach((t, i) => {
         q.setFromAxisAngle(up, t.h * Math.PI * 2);
         m4.compose(pos.set(t.x, floorY, t.z), q, scl.set(t.s, t.s, t.s));
-        parts.trunk.setMatrixAt(i, m4);
-        parts.crown.setMatrixAt(i, m4);
+        if (treeParts) for (const part of treeParts) part.im.setMatrixAt(i, m4b.multiplyMatrices(m4, part.local));
+        else {
+          parts.trunk.setMatrixAt(i, m4);
+          parts.crown.setMatrixAt(i, m4);
+        }
         grid.kind[t.k] = 3;
       });
       for (const k of ['pole', 'arm', 'head']) parts[k].count = posts.length;
-      for (const k of ['trunk', 'crown']) parts[k].count = trees.length;
+      for (const k of ['trunk', 'crown']) parts[k].count = treeParts ? 0 : trees.length;
       for (const p of Object.values(parts)) {
         p.instanceMatrix.needsUpdate = true;
         p.visible = true;
+      }
+      for (const part of treeParts ?? []) {
+        part.im.count = trees.length;
+        part.im.instanceMatrix.needsUpdate = true;
+        part.im.visible = true;
       }
       return { posts: posts.length, trees: trees.length };
     },
     hide() {
       for (const p of Object.values(parts)) p.visible = false;
+      for (const part of treeParts ?? []) part.im.visible = false;
+    },
+    /** Troca a árvore procedural pelo modelo (a cena de um GLB já carregado). Devolve quantas malhas ele tem. */
+    setTreeModel(root) {
+      root.updateMatrixWorld(true);
+      const list = [];
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        const im = new THREE.InstancedMesh(o.geometry, o.material, max);
+        im.name = `arvore-modelo-${list.length}`;
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.frustumCulled = false;
+        im.count = 0;
+        im.visible = false;
+        scene.add(im);
+        list.push({ im, local: o.matrixWorld.clone() });
+      });
+      if (list.length) treeParts = list;
+      return list.length;
     },
     /** À noite, a luminária acende. */
     setNight(on) {
