@@ -96,6 +96,8 @@ export function findCivicSite(rings, size, target, opts = {}) {
   const radius = opts.radius ?? 2000;
   const angles = opts.angles ?? 12;
   const index = opts.index ?? lotIndex(rings);
+  // Ponto fora de lote: aceito se `free(x, z)` (o vão entre os fundos dos lotes, longe da rua); sem `free`, não.
+  const free = opts.free ?? (() => false);
   const w = size.w + 2 * margin;
   const d = size.d + 2 * margin;
 
@@ -104,13 +106,13 @@ export function findCivicSite(rings, size, target, opts = {}) {
     const pts = footprintSamples(cx, cz, w, d, angle);
     const order = [0, pts.length - 1, Math.floor(pts.length / 2)];
     const covered = new Set();
-    for (const k of order) if (index.lotAt(...pts[k]) < 0) return null;
+    for (const k of order) if (index.lotAt(...pts[k]) < 0 && !free(...pts[k])) return null;
     for (const [x, z] of pts) {
       const lot = index.lotAt(x, z);
-      if (lot < 0) return null;
-      covered.add(lot);
+      if (lot >= 0) covered.add(lot);
+      else if (!free(x, z)) return null;
     }
-    return [...covered].sort((a, b) => a - b);
+    return covered.size ? [...covered].sort((a, b) => a - b) : null;
   };
 
   for (let r = 0; r <= radius; r += step) {

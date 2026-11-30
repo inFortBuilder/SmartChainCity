@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { findCivicSite } from './lib/civic.js';
+import { readCity, roadIndex } from './lib/road-index.js';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -57,7 +58,18 @@ if (!target) {
   process.exit(1);
 }
 const started = Date.now();
-const site = findCivicSite(rings, { w, d }, target, { margin });
+// Com o cidade.glb, o vão entre os fundos dos lotes também serve, desde que a 4 m ou mais do asfalto.
+let free;
+const glb = path.join(cityDir, 'cidade.glb');
+if (fs.existsSync(glb)) {
+  const { isRoad } = roadIndex(await readCity(glb));
+  const ring = Array.from({ length: 8 }, (_, k) => [
+    Math.cos((k * Math.PI) / 4) * 4,
+    Math.sin((k * Math.PI) / 4) * 4,
+  ]);
+  free = (x, z) => !isRoad(x, z) && ring.every(([ox, oz]) => !isRoad(x + ox, z + oz));
+}
+const site = findCivicSite(rings, { w, d }, target, { margin, free });
 if (!site) {
   console.error(`Nenhum lugar para ${w} × ${d} m a até 2 km do centro: diminua a --margem.`);
   process.exit(2);

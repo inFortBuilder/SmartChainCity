@@ -46,4 +46,16 @@ describe('findCivicSite', () => {
   it('devolve null quando nada cabe', () => {
     expect(findCivicSite(lots, { w: 200, d: 200 }, [60, 60], { radius: 100 })).toBeNull();
   });
+
+  it('aceita o vão fora dos lotes quando free() libera, e nunca a rua', () => {
+    // 100 × 140 m: mais fundo que a quadra (120 m), só cabe passando para o vão além dela.
+    const big = { w: 100, d: 140 };
+    const opts = { margin: 0, step: 5, radius: 80, angles: 1 };
+    expect(findCivicSite(lots, big, [60, 60], opts)).toBeNull();
+    const free = (x) => x < 122.5 || x > 137.5;
+    const site = findCivicSite(lots, big, [60, 60], { ...opts, free });
+    expect(site).not.toBeNull();
+    const [cx] = site.center;
+    expect(cx + 50 <= 122.5 || cx - 50 >= 137.5).toBe(true);
+  });
 });

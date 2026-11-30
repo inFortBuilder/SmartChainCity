@@ -461,6 +461,32 @@ node bin/city-chunks.js ../../.local/cidades/pittsburg
 
 Grava `lotes/b<bairro>.bin` (formato em `bin/lib/lot-chunks.js`, lido pelo mapa com o mesmo código), `lotes-bairros.bin` (o bairro de cada lote) e a lista `blocos` no `lotes.json`. O número de cada lote não muda. Em Pittsburg: 198 blocos em 0,2 s, mediano de 65 KB e maior de 154 KB, contra 13,6 MB do `lotes.bin` inteiro, que fica para as ferramentas.
 
+#### Ruas e lotes refeitos pelo grafo
+
+`bin/city-streets-lots.js` refaz as ruas e os lotes da cidade inteira a partir do grafo das ruas do street view (`docs/proposta-cidade-realista/ruas-grafo.js`). O asfalto do OSM vem com quinas e chanfros, e os lotes antigos eram "bolhas" que invadiam a rua.
+
+```bash
+node --max-old-space-size=8000 bin/city-streets-lots.js ../../.local/cidades/pittsburg
+node bin/city-chunks.js ../../.local/cidades/pittsburg
+node bin/city-roundabouts.js ../../.local/cidades/pittsburg
+node bin/city-civic.js ../../.local/cidades/pittsburg ../../.local/cidades/pittsburg/civico --nome "Centro Administrativo" --margem 6
+```
+
+- **Ruas:** o grafo roda em quadrados de 300 m, a cada 200 m. Cada trecho vira uma fita com a largura da rua (arredondada ao metro), com retas exatas e as dobras em curvas longas. Cada cruzamento vira um disco com as esquinas arredondadas: entre duas ruas vizinhas, as guias se encontram num canto, que vira um arco de 4 m de raio (`curbFillets`, a mesma função do street view). A malha entra no lugar da camada `roads` do `cidade.glb`.
+- **Lotes:** retangulares, em fila dos dois lados de cada rua. A frente fica na borda da calçada de 3 m, com testada de 12 a 20 m e fundo de 12 a 32 m. A esquina fica livre, e o lote não pode ficar sobre a rua, sobre a água nem sobre outro lote. A zona vem do lote antigo mais perto, e os bairros são refeitos.
+- **Originais:** a ferramenta lê sempre `cidade-osm.glb`, `lotes-osm.bin` e `lotes-osm.json` (cópias feitas na primeira vez), então pode rodar de novo.
+- **Costura entre quadrados:** o pedaço de rua é cortado no miolo de 200 m do quadrado com o Liang–Barsky. Um segmento com as duas pontas fora do quadrado que o atravessa entra também; antes ele saía, e abria buracos na costura.
+
+Em Pittsburg, em 22 min (8.831 quadrados), saíram:
+- 41.688 pedaços de rua e 12.088 cruzamentos, com 1,72 milhão de triângulos de rua; o `cidade.glb` ficou com 10,9 MB;
+- 4.548 finais de rua, o mesmo número do asfalto original (sem buracos nas costuras);
+- 152.892 lotes (eram 100.152), com mediana de 490 m², em 244 bairros;
+- depois, 2.274 rotatórias e o Centro Administrativo a 20 m do centro, sobre 10 lotes.
+
+O mapa roda a 60 quadros por segundo, com 2,4 milhões de triângulos na tela.
+
+Depois, importe os lotes no `world` (`services/world/scripts/import-city.ts`). O número de cada lote muda, então os dados de teste ligados a lotes antigos deixam de valer.
+
 #### Rotatórias nos finais de rua
 
 `bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`).
@@ -490,7 +516,7 @@ Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB
 
 #### Centro Administrativo
 
-`bin/city-civic.js` põe um prédio público no centro da cidade. Ele procura, do centro para fora, o primeiro lugar onde a base do prédio, mais uma margem de praça, fica inteira sobre lotes, sem cruzar rua nem água (`bin/lib/civic.js`). Os lotes cobertos saem da venda e passam a ser da Prefeitura:
+`bin/city-civic.js` põe um prédio público no centro da cidade. Ele procura, do centro para fora, o primeiro lugar onde a base do prédio, mais uma margem de praça, fica sobre lotes, sem cruzar rua nem água (`bin/lib/civic.js`). Com o `cidade.glb` na pasta, a base também pode ocupar o vão entre os fundos dos lotes, a 4 m ou mais do asfalto: os lotes de `city-streets-lots.js` deixam esse vão. Os lotes cobertos saem da venda e passam a ser da Prefeitura:
 
 ```bash
 node ../scc-optimize/scc-optimize.mjs edificio.glb ../../.local/cidades/pittsburg/civico --scale 0.01
