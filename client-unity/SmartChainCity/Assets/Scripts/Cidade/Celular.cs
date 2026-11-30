@@ -35,6 +35,7 @@ namespace SmartChainCity.Cidade
         public CicloDia ciclo;
         public Sessao sessao;
         public ChatBairro chat;
+        public GrafoRuas grafo;
 
         /// <summary>O celular está aberto (o Esc do street view fecha o celular antes de sair da rua).</summary>
         public static bool Aberto { get; private set; }
@@ -50,6 +51,12 @@ namespace SmartChainCity.Cidade
         int vistasBairro, vistasPrefeitura, linhasVistas;
         Lugares.Lugar? destino;
         GameObject marcador;
+        // A rota pelas ruas (GrafoRuas): os pontos (Three.js), o próximo a alcançar, a linha azul na rua e o "Ir andando".
+        GrafoRuas.Rota rota;
+        int proximo;
+        bool seguindo;
+        float proximoCalculo;
+        LineRenderer linha;
         float escala = 1f;
 
         void Start()
@@ -67,6 +74,72 @@ namespace SmartChainCity.Cidade
             marcador.GetComponent<MeshRenderer>().sharedMaterial = mat;
             marcador.transform.localScale = new Vector3(1.2f, 30f, 1.2f);
             marcador.SetActive(false);
+            var lr = new GameObject("Rota do GPS");
+            linha = lr.AddComponent<LineRenderer>();
+            linha.widthMultiplier = 1.1f;
+            linha.alignment = LineAlignment.TransformZ;
+            lr.transform.rotation = Quaternion.Euler(90, 0, 0); // a fita deitada na rua
+            linha.sharedMaterial = mat;
+            linha.numCornerVertices = 2;
+            linha.enabled = false;
+        }
+
+        /// <summary>Calcula (ou refaz) a rota do avatar até o destino, pelas ruas.</summary>
+        void CalcularRota()
+        {
+            proximoCalculo = Time.unscaledTime + 2f;
+            if (!destino.HasValue || grafo == null || !grafo.Pronto) { rota = null; return; }
+            var aqui = CidadePittsburg.ParaWeb(streetView.jogador.transform.position);
+            rota = grafo.Calcular(aqui.x, aqui.y, destino.Value.x, destino.Value.z);
+            proximo = 1;
+        }
+
+        /// <summary>Avança o próximo ponto da rota e refaz a rota quando o avatar sai dela (mais de 25 m).</summary>
+        void AcompanharRota()
+        {
+            if (!destino.HasValue) { rota = null; seguindo = false; linha.enabled = false; return; }
+            if (rota == null)
+            {
+                if (Time.unscaledTime >= proximoCalculo) CalcularRota();
+                if (rota == null) { linha.enabled = false; return; }
+            }
+            var aqui = CidadePittsburg.ParaWeb(streetView.jogador.transform.position);
+            var p = rota.pontos;
+            while (proximo < p.Count - 1 && Vector2.Distance(aqui, p[proximo]) < 4f) proximo++;
+            // Já passou do ponto (está mais perto do seguinte do que o ponto está dele)?
+            while (proximo < p.Count - 1 && Vector2.Distance(aqui, p[proximo + 1]) < Vector2.Distance(p[proximo], p[proximo + 1])) proximo++;
+            if (DistanciaAoSegmento(aqui, p[proximo - 1], p[proximo]) > 25f && Time.unscaledTime >= proximoCalculo)
+            {
+                CalcularRota();
+                if (rota == null) return;
+                p = rota.pontos;
+            }
+            if (seguindo)
+            {
+                streetView.jogador.destino = CidadePittsburg.ParaUnity(p[proximo].x, CidadePittsburg.AlturaRuas, p[proximo].y);
+                if (proximo >= p.Count - 1 && Vector2.Distance(aqui, p[p.Count - 1]) < 3f) seguindo = false;
+            }
+            // A linha azul: do avatar ao destino, deitada 25 cm acima da rua.
+            var n = p.Count - proximo + 1;
+            linha.positionCount = n;
+            linha.SetPosition(0, CidadePittsburg.ParaUnity(aqui.x, CidadePittsburg.AlturaRuas + 0.25f, aqui.y));
+            for (var i = proximo; i < p.Count; i++) linha.SetPosition(i - proximo + 1, CidadePittsburg.ParaUnity(p[i].x, CidadePittsburg.AlturaRuas + 0.25f, p[i].y));
+            linha.enabled = true;
+        }
+
+        static float DistanciaAoSegmento(Vector2 q, Vector2 a, Vector2 b)
+        {
+            var v = b - a;
+            var t = v.sqrMagnitude > 0 ? Mathf.Clamp01(Vector2.Dot(q - a, v) / v.sqrMagnitude) : 0;
+            return Vector2.Distance(q, a + v * t);
+        }
+
+        float Restante(Vector2 aqui)
+        {
+            var p = rota.pontos;
+            var s = Vector2.Distance(aqui, p[proximo]);
+            for (var i = proximo + 1; i < p.Count; i++) s += Vector2.Distance(p[i - 1], p[i]);
+            return s;
         }
 
         public void Abrir() { Aberto = true; }
@@ -97,6 +170,8 @@ namespace SmartChainCity.Cidade
                     EscNoQuadro = Time.frameCount;
                 }
             }
+            if (naRua) AcompanharRota();
+            else if (linha) linha.enabled = false;
             // O marcador do destino do GPS, na rua.
             if (marcador)
             {
@@ -526,7 +601,13 @@ namespace SmartChainCity.Cidade
             foreach (var l in lista)
             {
                 var c = new Rect(a.x, y, a.width, 50);
-                if (GUI.Button(c, GUIContent.none, cartao)) destino = l;
+                if (GUI.Button(c, GUIContent.none, cartao))
+                {
+                    destino = l;
+                    rota = null;
+                    seguindo = false;
+                    proximoCalculo = 0;
+                }
                 GUI.Label(new Rect(c.x + 12, c.y + 6, c.width - 24, 20), l.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
                 GUI.Label(new Rect(c.x + 12, c.y + 26, c.width - 24, 18), $"{DistanciaTexto(Distancia(aqui, l))} em linha reta", mudo);
                 y += 56;
@@ -536,20 +617,33 @@ namespace SmartChainCity.Cidade
         void Navegar(Rect a, float y, Vector2 aqui)
         {
             var d = destino.Value;
-            var dist = Distancia(aqui, d);
+            var dist = rota != null ? Restante(aqui) : Distancia(aqui, d);
             if (dist < 12f)
             {
                 GUI.Box(new Rect(a.x, y, a.width, 70), GUIContent.none, cartao);
                 GUI.Label(new Rect(a.x + 12, y + 10, a.width - 24, 50), $"Você chegou: {d.rotulo}.", new GUIStyle(texto) { fontSize = 15, fontStyle = FontStyle.Bold });
-                if (GUI.Button(new Rect(a.x, y + 80, a.width, 32), "Encerrar")) destino = null;
+                if (GUI.Button(new Rect(a.x, y + 80, a.width, 32), "Encerrar"))
+                {
+                    destino = null;
+                    rota = null;
+                    seguindo = false;
+                }
                 return;
             }
-            // A seta: o rumo do destino comparado com o rumo da câmera (no plano do chão).
-            var alvo = CidadePittsburg.ParaUnity(d.x, 0, d.z) - streetView.jogador.transform.position;
+            // A seta: o rumo do próximo ponto da rota (ou do destino, sem rota) comparado com o rumo da câmera.
+            var mira = rota != null ? rota.pontos[proximo] : new Vector2(d.x, d.z);
+            var alvo = CidadePittsburg.ParaUnity(mira.x, 0, mira.y) - streetView.jogador.transform.position;
             alvo.y = 0;
             var frente = Vector3.ProjectOnPlane(cameraMapa.transform.forward, Vector3.up);
             var angulo = Vector3.SignedAngle(frente, alvo, Vector3.up);
             var instrucao = Mathf.Abs(angulo) <= 25 ? "Siga em frente" : Mathf.Abs(angulo) >= 150 ? "Volte" : angulo > 0 ? "Vire à direita" : "Vire à esquerda";
+            if (rota != null)
+            {
+                // A próxima manobra da rota, como no celular.js: "Em 80 m, vire à direita".
+                var (tipo, em) = GrafoRuas.ProximaManobra(aqui, rota.pontos, proximo);
+                instrucao = tipo == "chegada" ? $"Em {DistanciaTexto(em)}, chegada" : $"Em {DistanciaTexto(em)}, vire à {tipo}";
+                if (Mathf.Abs(angulo) >= 150) instrucao = "Volte";
+            }
             var faixa = new Rect(a.x, y, a.width, 56);
             GUI.DrawTexture(faixa, verde);
             GUI.Label(new Rect(faixa.x + 12, faixa.y + 6, faixa.width - 24, 22), instrucao, new GUIStyle(texto) { fontSize = 18, fontStyle = FontStyle.Bold });
@@ -565,16 +659,23 @@ namespace SmartChainCity.Cidade
             var minutos = Mathf.CeilToInt(dist / 1.5f / 60f);
             GUI.Box(new Rect(a.x, y, a.width, 56), GUIContent.none, cartao);
             GUI.Label(new Rect(a.x + 12, y + 6, a.width - 24, 22), $"{minutos} min · {DistanciaTexto(dist)}", new GUIStyle(texto) { fontSize = 16, fontStyle = FontStyle.Bold });
-            GUI.Label(new Rect(a.x + 12, y + 30, a.width - 24, 20), $"chegada em ~{minutos} min · a pé, em linha reta", mudo);
+            GUI.Label(new Rect(a.x + 12, y + 30, a.width - 24, 20), $"chegada em ~{minutos} min · a pé, {(rota != null ? "pelas ruas" : "em linha reta")}", mudo);
             y += 64;
-            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 32), "Ir andando")) streetView.jogador.destino = CidadePittsburg.ParaUnity(d.x, CidadePittsburg.AlturaRuas, d.z);
+            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 32), seguindo ? "Andando..." : "Ir andando"))
+            {
+                if (rota != null) seguindo = true;
+                else streetView.jogador.destino = CidadePittsburg.ParaUnity(d.x, CidadePittsburg.AlturaRuas, d.z);
+            }
             if (GUI.Button(new Rect(a.x + a.width * 0.5f, y, a.width * 0.5f, 32), "Encerrar"))
             {
                 destino = null;
+                rota = null;
+                seguindo = false;
                 streetView.jogador.destino = null;
             }
             y += 40;
-            GUI.Label(new Rect(a.x, y, a.width, 40), "A rota pelas ruas chega com o grafo das ruas no Unity.", new GUIStyle(mudo) { fontSize = 10 });
+            if (rota == null)
+                GUI.Label(new Rect(a.x, y, a.width, 40), grafo != null && grafo.Pronto ? "Sem caminho pelas ruas até aqui: a seta aponta em linha reta." : "Carregando o grafo das ruas...", new GUIStyle(mudo) { fontSize = 10 });
         }
 
         static float Distancia(Vector2 aqui, Lugares.Lugar l) => Vector2.Distance(aqui, new Vector2(l.x, l.z));

@@ -212,7 +212,24 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 - **Carro e EWgo:** na grade, com o aviso de que chegam com o carro do jogador e as corridas.
 - **Teclado:** com um campo de texto aberto (chat, busca), o avatar não anda nem pula com as teclas.
 
-A rota pelas ruas (a do minimapa da web) depende do grafo das ruas no Unity. Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GPS leva até o ponto da frente deles.
+Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GPS leva até o ponto da frente deles.
+
+### Grafo das ruas e a rota do GPS (etapa 3)
+
+- **Grafo** (`GrafoRuas.cs`): lê o grafo da cidade inteira (`ruas-grafo.bin`, do `tools/scc-builder/bin/city-road-graph.js`), por download, como os outros dados. Leva 0,5 s no Editor e também vai no build Web.
+- **Rota:** sai do ponto da rua mais perto da saída e chega ao mais perto do destino (projeção no trecho, até 400 m). O caminho é o A* com a distância em linha reta como estimativa.
+- **No celular:**
+  - **Instrução:** o Mapas mostra a próxima manobra como o `nextTurn` da web ("Em 80 m, vire à direita"), com a curva de mais de 30° na rota.
+  - **Linha e seta:** os metros e os minutos pelas ruas, a seta para o próximo ponto da rota e a linha azul na rua, do avatar ao destino.
+  - **Fora da rota:** a mais de 25 m dela, a rota é refeita (no máximo a cada 2 s).
+  - **Ir andando:** o avatar segue a rota ponto a ponto.
+  - **Sem caminho:** sem caminho pelas ruas (ou com o grafo ainda carregando), volta a seta em linha reta.
+- **Árvores:** o colisor do SpeedTree (a copa inteira) prendia a câmera do street view. Ficou só um cilindro no tronco.
+
+**Testado no Editor** em 2026-11-30, a partir de (-1.395; 4.850):
+- **Até o Mercado da Prefeitura:** 20 m de rota. O "Ir andando" levou o avatar até lá.
+- **Até a Praça da Prefeitura:** 3.437 m pelas ruas, contra 1.197 m em linha reta. Desenhada sobre o grafo, a rota segue as ruas: os loteamentos dali só se ligam pela avenida.
+- **Ao andar:** a linha azul aparece na rua, o avatar seguiu a rota, e o console ficou sem erros.
 
 **Testado no Editor** em 2026-11-30, no street view perto do Mercado da Prefeitura, (-1.395; 4.850):
 - o início, a Carteira (THALER 0,00 e SCITY 1.000,00 do servidor) e a conversa do bairro 6;

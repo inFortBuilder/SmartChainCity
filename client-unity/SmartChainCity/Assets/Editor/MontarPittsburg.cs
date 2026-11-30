@@ -187,6 +187,11 @@ namespace SmartChainCity.EditorTools
             celular.sessao = sessao;
             celular.chat = chat;
 
+            // O grafo das ruas da cidade inteira (city-road-graph.js): a rota do GPS do celular.
+            var grafo = cidadeGo.AddComponent<GrafoRuas>();
+            grafo.cidade = cidade;
+            celular.grafo = grafo;
+
             // A rua em volta do avatar no street view: calçada com guia, faixas, postes e árvores (as cores da web).
             var rua = new GameObject("RuaViva").AddComponent<RuaViva>();
             rua.cidade = cidade;
