@@ -77,6 +77,19 @@ describe('findCivicSite', () => {
     ).toBeNull();
   });
 
+  it('com angle e radius 0, confere só o lugar e o giro escolhidos', () => {
+    const big = { w: 40, d: 40 };
+    const free = (x) => x > 137.5;
+    const opts = { margin: 2, free, onlyFree: true, radius: 0, angle: 0.3 };
+    // Longe dos lotes (à direita das quadras): cabe, com o giro pedido.
+    const ok = findCivicSite(lots, big, [320, 60], opts);
+    expect(ok).not.toBeNull();
+    expect(ok.angle).toBe(0.3);
+    expect(ok.center).toEqual([320, 60]);
+    // Em cima da quadra da direita: não cabe livre.
+    expect(findCivicSite(lots, big, [200, 60], opts)).toBeNull();
+  });
+
   it('aceita o vão fora dos lotes quando free() libera, e nunca a rua', () => {
     // 100 × 140 m: mais fundo que a quadra (120 m), só cabe passando para o vão além dela.
     const big = { w: 100, d: 140 };

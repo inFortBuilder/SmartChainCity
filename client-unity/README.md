@@ -64,7 +64,12 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - o `cidade.glb` pelo glTFast, com as camadas `ground`, `land`, `water`, `rail` e `roads`;
   - os 152.892 lotes do `lotes.bin`, em linhas com a cor do lote. Os lotes à venda e os da Prefeitura ganham preenchimento a 35%, com as cores da web: verde à venda, cinza em bairro fechado, amarelo da Prefeitura e a cor da zona quando ocupado;
   - as 2.274 rotatórias (anel de asfalto, ilha com grama e 3 coqueiros);
-  - o **Centro Administrativo**, com os 3 LODs num `LODGroup`, no centro e no ângulo do `civico.json`.
+  - o **Centro Administrativo**, com os 3 LODs num `LODGroup`, no centro e no ângulo do `civico.json`. A fachada troca os materiais do modelo pelo nome:
+    - vidro ("vidro", "glass"): azul espelhado (metálico e liso), com uma sonda de reflexo renderizada uma vez, para refletir o céu e a cidade em volta;
+    - concreto e paredes ("concreto", "walls", "default", "paint"): branco texturizado. A textura de concreto (grão, manchas e juntas, sem emenda) é gerada no código, e a UV sai da projeção da face, porque o modelo não tem UV;
+    - alumínio ("alu…"): caixilho grafite.
+
+    Os materiais (`PrefeituraConcreto`, `PrefeituraVidro`, `PrefeituraAluminio`) são assets da cena, criados pelo `MontarPittsburg`.
 - `CameraMapa.cs` repete os controles do mapa: arrastar gira, o botão direito move, a roda aproxima, e a câmera desliza até parar. A câmera começa no mesmo enquadramento da web.
 - `HudCidade.cs` tem:
   - a barra do topo com a logo da Smart Chain City (`Assets/Resources/Marca/logo-scc.png`, a mesma `logo-3d` do site), a cidade e o resumo; no street view, a logo também abre a barra;

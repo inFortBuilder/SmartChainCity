@@ -42,6 +42,13 @@ namespace SmartChainCity.Cidade
         public Material materialGrama;
         public Material materialTronco;
         public Material materialFolha;
+        [Header("Fachada do Centro Administrativo")]
+        [Tooltip("Concreto branco (URP/Lit); a textura de concreto é gerada no código.")]
+        public Material materialConcreto;
+        [Tooltip("Vidro azul espelhado (URP/Lit, metálico e liso).")]
+        public Material materialVidro;
+        [Tooltip("Caixilho de alumínio grafite (URP/Lit, metálico).")]
+        public Material materialAluminio;
 
         public const float AlturaLotes = 3f;
         public const float AlturaRuas = 1.25f;
@@ -771,6 +778,7 @@ namespace SmartChainCity.Cidade
                 while (!inst.IsCompleted) yield return null;
                 var rs = nivel.GetComponentsInChildren<Renderer>();
                 foreach (var r in rs) r.shadowCastingMode = ShadowCastingMode.On;
+                Fachada(nivel);
                 // O LOD 0 segura a câmera e o avatar no street view.
                 if (k == 0)
                     foreach (var mf in nivel.GetComponentsInChildren<MeshFilter>())
@@ -781,7 +789,128 @@ namespace SmartChainCity.Cidade
             var grupo = raiz.AddComponent<LODGroup>();
             grupo.SetLODs(niveis.ToArray());
             grupo.RecalculateBounds();
+            Espelho(raiz.transform);
             Debug.Log($"[Pittsburg] {c.nome}: {niveis.Count} LODs em {raiz.transform.position}");
+        }
+
+        // ------------------------------------------------------------ fachada do Centro Administrativo
+
+        Material concretoComTextura;
+
+        /// <summary>
+        /// Troca os materiais do modelo pelos da fachada, pelo nome do material do glTF: vidro ("vidro", "glass") vira
+        /// vidro azul espelhado; concreto e paredes ("concreto", "walls", "default", "paint") viram concreto branco
+        /// texturizado; o resto do alumínio ("alu…") vira caixilho grafite. O modelo não tem UV: o concreto ganha UV
+        /// pela projeção da face (o eixo dominante da normal), 1 ladrilho a cada 3 m.
+        /// </summary>
+        void Fachada(GameObject nivel)
+        {
+            if (materialConcreto && !concretoComTextura)
+            {
+                concretoComTextura = new Material(materialConcreto) { name = "Concreto branco" };
+                var tex = TexturaConcreto(256);
+                concretoComTextura.SetTexture("_BaseMap", tex);
+                concretoComTextura.mainTexture = tex;
+            }
+            foreach (var r in nivel.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                var temConcreto = false;
+                for (var i = 0; i < mats.Length; i++)
+                {
+                    var nome = mats[i] ? mats[i].name.ToLowerInvariant() : "";
+                    if ((nome.Contains("vidro") || nome.Contains("glass")) && materialVidro) mats[i] = materialVidro;
+                    else if ((nome.Contains("concreto") || nome.Contains("walls") || nome.Contains("default") || nome.Contains("paint")) && concretoComTextura)
+                    {
+                        mats[i] = concretoComTextura;
+                        temConcreto = true;
+                    }
+                    else if (nome.StartsWith("alu") && materialAluminio) mats[i] = materialAluminio;
+                }
+                r.sharedMaterials = mats;
+                if (temConcreto && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh && mf.sharedMesh.isReadable) UvDaCaixa(mf.sharedMesh, 3f);
+            }
+        }
+
+        /// <summary>UV pela projeção da caixa: cada vértice usa o plano do eixo dominante da sua normal (em metros / lado).</summary>
+        static void UvDaCaixa(Mesh m, float lado)
+        {
+            var v = m.vertices;
+            var n = m.normals;
+            if (n == null || n.Length != v.Length) return;
+            var uv = new Vector2[v.Length];
+            for (var i = 0; i < v.Length; i++)
+            {
+                var a = new Vector3(Mathf.Abs(n[i].x), Mathf.Abs(n[i].y), Mathf.Abs(n[i].z));
+                var p = v[i] / lado;
+                uv[i] = a.x >= a.y && a.x >= a.z ? new Vector2(p.z, p.y) : a.y >= a.z ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
+            }
+            m.uv = uv;
+        }
+
+        /// <summary>
+        /// A textura do concreto branco, sem emenda (ruído periódico): grão fino, manchas suaves e as linhas das juntas
+        /// das placas, em volta de um branco quente. Gerada aqui: o modelo não traz textura.
+        /// </summary>
+        static Texture2D TexturaConcreto(int lado)
+        {
+            var rnd = new System.Random(7);
+            float[,] Grade(int n)
+            {
+                var g = new float[n, n];
+                for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) g[x, y] = (float)rnd.NextDouble();
+                return g;
+            }
+            // Ruído de valor periódico: a grade dá a volta, então a textura não tem emenda.
+            float Ruido(float[,] g, int n, float u, float v)
+            {
+                float x = u * n, y = v * n;
+                int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+                float fx = x - x0, fy = y - y0;
+                fx = fx * fx * (3 - 2 * fx);
+                fy = fy * fy * (3 - 2 * fy);
+                float A(int i, int j) => g[((i % n) + n) % n, ((j % n) + n) % n];
+                return Mathf.Lerp(Mathf.Lerp(A(x0, y0), A(x0 + 1, y0), fx), Mathf.Lerp(A(x0, y0 + 1), A(x0 + 1, y0 + 1), fx), fy);
+            }
+            var g4 = Grade(4);
+            var g16 = Grade(16);
+            var g64 = Grade(64);
+            var px = new Color[lado * lado];
+            for (var y = 0; y < lado; y++)
+                for (var x = 0; x < lado; x++)
+                {
+                    float u = (float)x / lado, v = (float)y / lado;
+                    var mancha = Ruido(g4, 4, u, v) * 0.5f + Ruido(g16, 16, u, v) * 0.35f;
+                    var grao = Ruido(g64, 64, u, v);
+                    var b = 0.97f + (mancha - 0.45f) * 0.06f + (grao - 0.5f) * 0.05f + ((float)rnd.NextDouble() - 0.5f) * 0.025f;
+                    // As juntas das placas de concreto, nas bordas do ladrilho (um pouco mais escuras).
+                    if (x < 2 || y < 2) b -= 0.06f;
+                    px[y * lado + x] = new Color(b, b * 0.995f, b * 0.98f);
+                }
+            var t = new Texture2D(lado, lado, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4, name = "Concreto branco" };
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
+        /// <summary>
+        /// Uma sonda de reflexo no prédio, renderizada uma vez: o vidro azul reflete o céu e a cidade em volta (o efeito
+        /// do vidro espelhado da foto), em vez de só o céu genérico.
+        /// </summary>
+        void Espelho(Transform predio)
+        {
+            var go = new GameObject("Reflexo do Centro Administrativo");
+            go.transform.SetParent(predio, false);
+            go.transform.localPosition = new Vector3(0, 40, 0);
+            var sonda = go.AddComponent<ReflectionProbe>();
+            sonda.mode = ReflectionProbeMode.Realtime;
+            sonda.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            sonda.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+            sonda.size = new Vector3(600, 400, 600);
+            sonda.resolution = 256;
+            sonda.boxProjection = false;
+            sonda.importance = 2;
+            sonda.RenderProbe();
         }
 
         // ------------------------------------------------------------ JSON

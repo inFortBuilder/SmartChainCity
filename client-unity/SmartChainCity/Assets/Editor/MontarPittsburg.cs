@@ -33,6 +33,15 @@ namespace SmartChainCity.EditorTools
             return Salvar(m, nome);
         }
 
+        static Material Metal(string nome, Color cor, float metalico, float suavidade)
+        {
+            var m = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial);
+            m.SetColor("_BaseColor", cor);
+            m.SetFloat("_Metallic", metalico);
+            m.SetFloat("_Smoothness", suavidade);
+            return Salvar(m, nome);
+        }
+
         static Material DoisLados(Material m)
         {
             // Como o side: DoubleSide da web: a face do meio-fio pode vir virada para qualquer lado.
@@ -126,6 +135,11 @@ namespace SmartChainCity.EditorTools
             cidade.materialGrama = Lit("RotatoriaGrama", new Color(0.3f, 0.55f, 0.22f));
             cidade.materialTronco = Lit("CoqueiroTronco", new Color(0.45f, 0.33f, 0.22f));
             cidade.materialFolha = Lit("CoqueiroFolha", new Color(0.2f, 0.5f, 0.18f));
+            // A fachada do Centro Administrativo: concreto branco (a textura vem do código), vidro azul espelhado e
+            // caixilho grafite.
+            cidade.materialConcreto = Lit("PrefeituraConcreto", Color.white, 0.12f);
+            cidade.materialVidro = Metal("PrefeituraVidro", new Color(0.36f, 0.6f, 0.92f), 0.35f, 0.92f);
+            cidade.materialAluminio = Metal("PrefeituraAluminio", new Color(0.22f, 0.24f, 0.27f), 0.85f, 0.6f);
 
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
