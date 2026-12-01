@@ -348,6 +348,29 @@ namespace SmartChainCity.Cidade
             return new GUIStyle { normal = { background = Cartao(lado, lado, raio, cor) }, border = new RectOffset(raio, raio, raio, raio) };
         }
 
+        /// <summary>
+        /// Como a Fatia, mas só com os cantos da direita arredondados: a aba que encosta no painel (ou na borda da tela)
+        /// pelo lado esquerdo, reto, sem sobrepor nada.
+        /// </summary>
+        public static GUIStyle FatiaDireita(int raio, Color cor)
+        {
+            var chave = $"fd:{raio}:{cor}";
+            if (!cache.TryGetValue(chave, out var t))
+            {
+                var lado = raio * 2 + 2;
+                // A caixa passa da borda esquerda da textura: os cantos da esquerda ficam de fora (retos).
+                t = DesenharPx(lado, lado, (px, py) =>
+                {
+                    var d = CaixaRedonda(px, py, lado / 2f - raio, lado / 2f, lado / 2f + raio, lado / 2f, raio);
+                    var c = cor;
+                    c.a *= Mathf.Clamp01(0.5f - d);
+                    return c;
+                });
+                cache[chave] = t;
+            }
+            return new GUIStyle { normal = { background = t }, border = new RectOffset(1, raio, raio, raio) };
+        }
+
         /// <summary>Uma pílula (a Dynamic Island, a barra de início, os selos): preenchida com a cor dada.</summary>
         public static Texture2D Pilula(int w, int h, Color cor)
         {

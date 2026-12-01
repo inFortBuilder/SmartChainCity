@@ -145,8 +145,9 @@ namespace SmartChainCity.Cidade
             botaoBranco = Arredondado(Color.white, new Color(0.93f, 0.95f, 0.98f), new Color(0.07f, 0.09f, 0.15f), 18);
             botaoBranco.fontStyle = FontStyle.Bold;
             botaoBranco.fontSize = 13;
-            aba = VisualCelular.Fatia(12, new Color(0.13f, 0.17f, 0.25f, 0.92f));
-            abaAtiva = VisualCelular.Fatia(12, new Color(0.13f, 0.42f, 0.5f, 0.95f));
+            aba = VisualCelular.FatiaDireita(12, new Color(0.13f, 0.17f, 0.25f, 0.92f));
+            // A aba aberta tem a cor do painel (a mesma do estilo painel), para continuar a cortina.
+            abaAtiva = VisualCelular.FatiaDireita(12, new Color(0.06f, 0.09f, 0.16f, 0.88f));
             textoAba = new GUIStyle(titulo) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
             // O resto do IMGUI (o botão do celular, os campos de texto) também com cantos arredondados.
             GUI.skin.button.normal.background = botao.normal.background;
@@ -280,10 +281,14 @@ namespace SmartChainCity.Cidade
         void Cortinas(float w, float h)
         {
             // As abas na borda esquerda (ou na borda da cortina aberta), como no cortinas.js: o ícone e o nome em pé.
-            var borda = cortina == null ? 0f : 10 + LarguraCortina;
-            if (Aba(new Rect(borda, Topo + 6, 38, 92), "Jogo", "jogo", new Color(0.66f, 0.55f, 0.98f)))
+            // Com a cortina aberta, encostam na borda direita dela, abaixo do canto arredondado, e a aba aberta tem a
+            // cor do painel: parece um pedaço dele, sem sobreposição.
+            var aberta = cortina != null;
+            var borda = aberta ? 10 + LarguraCortina : 0f;
+            var topoAbas = Topo + (aberta ? 20 : 6);
+            if (Aba(new Rect(borda, topoAbas, 38, 92), "Jogo", "jogo", new Color(0.66f, 0.55f, 0.98f)))
                 cortina = cortina == "jogo" ? null : "jogo";
-            if (Aba(new Rect(borda, Topo + 104, 38, 112), "Camadas", "camadas", new Color(0.38f, 0.76f, 0.98f)))
+            if (Aba(new Rect(borda, topoAbas + 98, 38, 112), "Camadas", "camadas", new Color(0.38f, 0.76f, 0.98f)))
                 cortina = cortina == "camadas" ? null : "camadas";
             if (cortina == null) return;
             var r = Painel(new Rect(10, Topo, LarguraCortina, h - Topo - 10));
@@ -302,8 +307,8 @@ namespace SmartChainCity.Cidade
         bool Aba(Rect r, string nome, string id, Color corIcone)
         {
             var ativa = cortina == id;
-            // A aba começa 12 px antes da borda: os cantos da esquerda ficam escondidos atrás dela.
-            GUI.Box(new Rect(r.x - 12, r.y, r.width + 12, r.height), GUIContent.none, ativa ? abaAtiva : aba);
+            // Reta do lado esquerdo (encosta na borda da tela ou do painel) e arredondada do lado direito.
+            GUI.Box(r, GUIContent.none, ativa ? abaAtiva : aba);
             paineis.Add(new Rect(r.x * escala, r.y * escala, r.width * escala, r.height * escala));
             var antes = GUI.color;
             GUI.color = corIcone;
