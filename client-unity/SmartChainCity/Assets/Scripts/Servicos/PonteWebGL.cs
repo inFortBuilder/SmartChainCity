@@ -13,6 +13,23 @@ namespace SmartChainCity.Servicos
         /// <summary>Resposta do lance: "ok|mensagem" ou "erro|mensagem".</summary>
         public static event Action<bool, string> RespostaDoLance;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int SccFusoMinutos();
+#endif
+
+        /// <summary>
+        /// A hora local do jogador: no navegador, o UTC mais o fuso do próprio navegador (no build Web o DateTime.Now
+        /// não conhece o fuso); no Editor e no PC, o relógio do sistema.
+        /// </summary>
+        public static DateTime Agora()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return DateTime.UtcNow.AddMinutes(SccFusoMinutos());
+#else
+            return DateTime.Now;
+#endif
+        }
+
         /// <summary>Cria o objeto da ponte (com o nome que a .jslib procura), se ainda não existe.</summary>
         public static void Garantir()
         {

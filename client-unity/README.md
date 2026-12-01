@@ -202,7 +202,7 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 
 - **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
 - **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
-  - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora do jogo, sinal, Wi-Fi e bateria, e a barra de início.
+  - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
   - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro e EWgo na grade, e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
   - **Ícones:** squircle (a superelipse do iOS) com gradiente e símbolo branco. As Conversas imitam o ícone de um mensageiro verde (balão com fone), com o mesmo desenho do mapa web, sem usar o logotipo real.
   - **Apps:** modo escuro do iOS, com "‹ Início" em azul, título grande, cartões arredondados (estilos 9-slice) e botões azuis.

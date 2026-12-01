@@ -2,7 +2,7 @@
 // o celular traz o essencial deles. Abre no botão "Celular" da barra ou na tecla C; fecha no Esc ou na barra de
 // início (num app, a barra volta ao início).
 // - Carteira: THALER e SCITY (do economy, como no painel Jogo).
-// - Status: a profissão, a raridade, os atributos (0 a 10, educação até 100) e a hora do jogo.
+// - Status: a profissão, a raridade, os atributos (0 a 10, educação até 100) e se é dia ou noite em Pittsburg. O relógio do celular mostra a hora local do jogador (o fuso do navegador), não a do ciclo do jogo.
 // - Cidade: volta para o mapa visto de cima.
 // - Conversas (no dock): o grupo do bairro e os avisos da Prefeitura, com a última mensagem, a hora e as não lidas;
 //   na conversa, balões (os seus à direita, em verde; os dos outros à esquerda, em branco, com o nome).
@@ -332,7 +332,7 @@ namespace SmartChainCity.Cidade
             var ilhaR = new Rect(t.center.x - ilhaL / 2, t.y + 9, ilhaL, ilhaA);
             GUI.Box(ilhaR, GUIContent.none, ilha);
             var orelha = (t.width - ilhaL) / 4; // centro de cada "orelha" ao lado da ilha
-            GUI.Label(new Rect(t.x + orelha - 30, ilhaR.y, 60, ilhaA), HoraDoJogo(), barraStatus);
+            GUI.Label(new Rect(t.x + orelha - 30, ilhaR.y, 60, ilhaA), Hora(), barraStatus);
             GUI.DrawTexture(new Rect(t.xMax - orelha - 27, ilhaR.center.y - 8, 54, 16), VisualCelular.BarraDeStatus());
             // Barra de início: num app, volta ao início; no início, fecha.
             var barra = new Rect(t.center.x - t.width * 0.18f, t.yMax - 11, t.width * 0.36f, 5);
@@ -346,25 +346,24 @@ namespace SmartChainCity.Cidade
             }
         }
 
-        string HoraDoJogo()
-        {
-            var hora = ciclo ? ciclo.hora : DateTime.Now.Hour + DateTime.Now.Minute / 60f;
-            var hh = Mathf.FloorToInt(hora);
-            return $"{hh:00}:{Mathf.FloorToInt((hora - hh) * 60):00}";
-        }
+        /// <summary>
+        /// A hora do relógio do celular: a hora local de onde o jogador está (o fuso do navegador, no build Web), não a
+        /// do ciclo do jogo, que corre bem mais rápido.
+        /// </summary>
+        static string Hora() => PonteWebGL.Agora().ToString("HH:mm");
 
         static readonly string[] Dias = { "domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado" };
         static readonly string[] Meses = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
 
         void Inicio(Rect a)
         {
-            // O widget de vidro: data, hora do jogo e dia ou noite.
-            var hoje = DateTime.Now;
+            // O widget de vidro: a data e a hora locais do jogador.
+            var hoje = PonteWebGL.Agora();
             var wg = new Rect(a.x, a.y + 6, a.width, 124);
             GUI.Box(wg, GUIContent.none, vidro);
             GUI.Label(new Rect(wg.x, wg.y + 10, wg.width, 20), $"{Dias[(int)hoje.DayOfWeek]}, {hoje.Day} de {Meses[hoje.Month - 1]}", data);
-            GUI.Label(new Rect(wg.x, wg.y + 30, wg.width, 60), HoraDoJogo(), relogio);
-            GUI.Label(new Rect(wg.x, wg.y + 92, wg.width, 20), ciclo && ciclo.Noite ? "Noite em Pittsburg" : "Dia em Pittsburg", new GUIStyle(data) { fontStyle = FontStyle.Normal });
+            GUI.Label(new Rect(wg.x, wg.y + 30, wg.width, 60), Hora(), relogio);
+            GUI.Label(new Rect(wg.x, wg.y + 92, wg.width, 20), "Horário local", new GUIStyle(data) { fontStyle = FontStyle.Normal });
             // A grade de apps (4 colunas, rótulo embaixo).
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.74f);
@@ -464,7 +463,7 @@ namespace SmartChainCity.Cidade
             var c = new Rect(a.x, y, a.width, 64);
             GUI.Box(c, GUIContent.none, cartao);
             GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 28, 22), sessao.Profissao ?? "Sem avatar", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
-            GUI.Label(new Rect(c.x + 14, c.y + 32, c.width - 28, 20), $"{sessao.AvatarNome ?? "—"} · {HoraDoJogo()} · {(ciclo && ciclo.Noite ? "noite" : "dia")}", mudo);
+            GUI.Label(new Rect(c.x + 14, c.y + 32, c.width - 28, 20), $"{sessao.AvatarNome ?? "—"} · em Pittsburg é {(ciclo && ciclo.Noite ? "noite" : "dia")}", mudo);
             y += 72;
             if (sessao.Atributos == null) return;
             var linhas = sessao.Atributos.Count * 26 + 16;
