@@ -55,7 +55,11 @@ namespace SmartChainCity.Cidade
             Escolhendo = false;
             var cc = jogador.GetComponent<CharacterController>();
             if (cc) cc.enabled = false;
-            jogador.transform.position = new Vector3(ponto.x, CidadePittsburg.AlturaRuas + 0.05f, ponto.z);
+            // No chão de verdade: no parque, o relevo fica acima do plano das ruas (o avatar não pode nascer dentro do morro).
+            var y = CidadePittsburg.AlturaRuas + 0.05f;
+            if (Physics.Raycast(new Vector3(ponto.x, 400f, ponto.z), Vector3.down, out var chaoReal, 500f, ~0, QueryTriggerInteraction.Ignore))
+                y = Mathf.Max(y, chaoReal.point.y + 0.05f);
+            jogador.transform.position = new Vector3(ponto.x, y, ponto.z);
             if (cc) cc.enabled = true;
             jogador.destino = null;
             jogador.gameObject.SetActive(true);

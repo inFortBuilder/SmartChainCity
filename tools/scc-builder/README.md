@@ -41,32 +41,32 @@
 Esta seção descreve o comportamento **implementado e testado**. Nada aqui é
 roadmap.
 
-| Recurso                                                                                      | Estado                                                           |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Editor 3D no browser (importar, editar, exportar)                                            | ✅                                                               |
-| Conversão no servidor via API REST                                                           | ✅                                                               |
-| **Preset `scc`**: Y-up, metros, Meshopt, LOD1/LOD2, `modelo.meta.json` (base, caixa/colisor) | ✅ no CLI e na API; no editor, eixo/escala e aviso de orçamento  |
-| **Exportar para o mapa**: ajusta aos limites da plataforma e coloca o prédio no lote do mapa | ✅ (protótipo da cidade; o World ainda não existe)               |
-| **`POST /api/validate-lot.php`**: recuo, gabarito, coeficiente/outorga, triângulos, escala   | ✅ (testes em `tests/php/`); o world chama com o polígono do próprio banco ([services/world](../../services/world/README.md#prédios-de-construtores-e210))                                      |
-| **Login pelo JWT HS256 do gateway SCC**, escopo dos jobs por `account_id`                    | ✅                                                               |
-| API key opcional servidor a servidor (com `X-Account-Id`)                                    | ✅                                                               |
-| Publicação no bucket SCC: `builder/<account_id>/<model_id>/v<n>/modelo.glb`                  | ✅ (SigV4 próprio; S3, MinIO, R2) — sem teste contra bucket real |
-| Otimização real (dedup, weld, join, simplify, Draco/Meshopt)                                 | ✅                                                               |
-| Fila assíncrona com worker e persistência SQLite                                             | ✅                                                               |
-| CORS allowlist, rate limiting                                                                | ✅                                                               |
-| SDK PHP com retry e polling                                                                  | ✅                                                               |
-| Parsing em Web Worker com progresso e cancelamento                                           | ✅                                                               |
-| Otimização e LOD no browser                                                                  | ✅                                                               |
-| Presets de exportação por engine (SCC, Unity, Unreal, Godot…)                                | ✅                                                               |
-| Undo/redo, atalhos de teclado e navegação por teclado                                        | ✅                                                               |
-| Editor de blocos (ocultar, excluir, isolar antes de exportar)                                | ✅                                                               |
-| Texturização: triplanar sem UV, geração de UV, 12 materiais                                  | ✅                                                               |
-| Camadas e divisão de malhas em peças soltas                                                  | ✅                                                               |
-| Editor em português, espanhol e inglês                                                       | ✅                                                               |
-| Miniatura PNG no servidor, _webhook_ para o World, KTX2                                      | ❌ ainda não (doc 13 §5.1)                                       |
-| Geração de textura por IA                                                                    | ❌ exige GPU dedicada ([por quê](#texturização))                 |
-| FBX / DAE no servidor                                                                        | ⚠️ requer FBX2glTF ou Assimp instalado                           |
-| IFC / 3MF                                                                                    | ❌ não suportado ([por quê](#formatos))                          |
+| Recurso                                                                                      | Estado                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor 3D no browser (importar, editar, exportar)                                            | ✅                                                                                                                                                         |
+| Conversão no servidor via API REST                                                           | ✅                                                                                                                                                         |
+| **Preset `scc`**: Y-up, metros, Meshopt, LOD1/LOD2, `modelo.meta.json` (base, caixa/colisor) | ✅ no CLI e na API; no editor, eixo/escala e aviso de orçamento                                                                                            |
+| **Exportar para o mapa**: ajusta aos limites da plataforma e coloca o prédio no lote do mapa | ✅ (protótipo da cidade; o World ainda não existe)                                                                                                         |
+| **`POST /api/validate-lot.php`**: recuo, gabarito, coeficiente/outorga, triângulos, escala   | ✅ (testes em `tests/php/`); o world chama com o polígono do próprio banco ([services/world](../../services/world/README.md#prédios-de-construtores-e210)) |
+| **Login pelo JWT HS256 do gateway SCC**, escopo dos jobs por `account_id`                    | ✅                                                                                                                                                         |
+| API key opcional servidor a servidor (com `X-Account-Id`)                                    | ✅                                                                                                                                                         |
+| Publicação no bucket SCC: `builder/<account_id>/<model_id>/v<n>/modelo.glb`                  | ✅ (SigV4 próprio; S3, MinIO, R2) — sem teste contra bucket real                                                                                           |
+| Otimização real (dedup, weld, join, simplify, Draco/Meshopt)                                 | ✅                                                                                                                                                         |
+| Fila assíncrona com worker e persistência SQLite                                             | ✅                                                                                                                                                         |
+| CORS allowlist, rate limiting                                                                | ✅                                                                                                                                                         |
+| SDK PHP com retry e polling                                                                  | ✅                                                                                                                                                         |
+| Parsing em Web Worker com progresso e cancelamento                                           | ✅                                                                                                                                                         |
+| Otimização e LOD no browser                                                                  | ✅                                                                                                                                                         |
+| Presets de exportação por engine (SCC, Unity, Unreal, Godot…)                                | ✅                                                                                                                                                         |
+| Undo/redo, atalhos de teclado e navegação por teclado                                        | ✅                                                                                                                                                         |
+| Editor de blocos (ocultar, excluir, isolar antes de exportar)                                | ✅                                                                                                                                                         |
+| Texturização: triplanar sem UV, geração de UV, 12 materiais                                  | ✅                                                                                                                                                         |
+| Camadas e divisão de malhas em peças soltas                                                  | ✅                                                                                                                                                         |
+| Editor em português, espanhol e inglês                                                       | ✅                                                                                                                                                         |
+| Miniatura PNG no servidor, _webhook_ para o World, KTX2                                      | ❌ ainda não (doc 13 §5.1)                                                                                                                                 |
+| Geração de textura por IA                                                                    | ❌ exige GPU dedicada ([por quê](#texturização))                                                                                                           |
+| FBX / DAE no servidor                                                                        | ⚠️ requer FBX2glTF ou Assimp instalado                                                                                                                     |
+| IFC / 3MF                                                                                    | ❌ não suportado ([por quê](#formatos))                                                                                                                    |
 
 ### Formatos
 
@@ -478,6 +478,7 @@ node bin/city-civic.js ../../.local/cidades/pittsburg ../../.local/cidades/pitts
 - **Costura entre quadrados:** o pedaço de rua é cortado no miolo de 200 m do quadrado com o Liang–Barsky. Um segmento com as duas pontas fora do quadrado que o atravessa entra também; antes ele saía, e abria buracos na costura.
 
 Em Pittsburg, em 22 min (8.831 quadrados), saíram:
+
 - 41.688 pedaços de rua e 12.088 cruzamentos, com 1,72 milhão de triângulos de rua; o `cidade.glb` ficou com 10,9 MB;
 - 4.548 finais de rua, o mesmo número do asfalto original (sem buracos nas costuras);
 - 152.892 lotes (eram 100.152), com mediana de 490 m², em 244 bairros;
@@ -503,6 +504,7 @@ node --max-old-space-size=8000 bin/city-road-graph.js ../../.local/cidades/pitts
 - **Formato:** o do `.bin` está no cabeçalho da ferramenta.
 
 **Em Pittsburg**, em 71 s, saíram 17.592 nós, 22.894 trechos e 554.629 pontos, com 2.960 km de rua e 4,9 MB.
+
 - **Pontas ligadas:** 1.024. Sem essa ligação, eram 594 pedaços separados, e o maior tinha 61% dos nós.
 - **Componentes:** a maior componente ficou com 85% dos nós, entre 346 componentes.
 - **Fins de rua:** 4.919, perto dos 4.548 do asfalto original. Nenhum fica a 6 m ou menos de outra componente; os 28 que ficam a até 10 m são vãos do próprio OSM.
@@ -532,6 +534,7 @@ Em Pittsburg: 4.567 finais de rua viraram 1.898 rotatórias, em 69 s.
 #### Quarteirão para o cliente Unity
 
 `bin/unity-block.js` recorta um quarteirão da cidade importada para o cliente Unity ([ADR-0017](../../docs/adr/0017-cliente-unity6-urp.md)). O JSON leva:
+
 - as ruas, o terreno, a água e os prédios do modelo da cidade;
 - os lotes;
 - o grafo das ruas: a linha do meio com as curvas, as larguras e os cruzamentos, o mesmo de `docs/proposta-cidade-realista/ruas-grafo.js`.
@@ -543,6 +546,35 @@ node bin/unity-block.js ../../.local/cidades/pittsburg ../../client-unity/SmartC
 As coordenadas saem em metros, com a origem no centro do recorte e já no sistema do Unity: o z do Three.js vira -z, e os triângulos trocam de ordem. As malhas e os polígonos vão em listas planas, porque o `JsonUtility` não lê listas de listas. O JSON gerado fica fora do git, como os dados da cidade.
 
 Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB em ~2 s: 296 triângulos de rua, 52 lotes e um grafo com 10 nós e 9 trechos. O modelo da cidade não tem prédios nem terreno nesse recorte.
+
+#### Parque ecológico
+
+`bin/city-park.js` desenha o parque no vão em volta do Centro Administrativo e grava `parque.json` (o desenho) e `parque.bin` (a máscara e o relevo) na pasta da cidade. O Unity monta o parque a partir deles (`client-unity`, `ParqueCidade.cs`). As funções puras ficam em `bin/lib/park.js`, com testes em `tests/park.test.js`.
+
+```bash
+node bin/city-park.js ../../.local/cidades/pittsburg
+```
+
+1. **Área:** o vão livre ligado à Prefeitura, numa grade de 4 m.
+   - Célula livre: fora de lote e a 6 m ou mais do asfalto, até 700 m do prédio.
+   - Saem as tiras finas (menos de 20 m) e a praça do prédio (a base com 12 m de folga).
+2. **Equipamentos**, postos um por vez onde cabem (longe da borda e uns dos outros):
+   - o anfiteatro, perto da Prefeitura (o lugar de encontro);
+   - o lago, a pista de skate, o cachorródromo e a academia ao ar livre, espalhados;
+   - o mirante, no topo do morro mais alto.
+3. **Entradas:** cinco, na borda de frente para a rua (a da Prefeitura e as mais espalhadas).
+4. **Trilhas:**
+   - **Ligações:** árvore geradora mínima entre entradas, equipamentos e três clareiras no miolo, mais laços curtos para dar voltas.
+   - **Traçado:** cada ligação é o caminho mais barato na grade (A*), que foge da borda e dos equipamentos, alisado em curvas (Chaikin).
+   - **Junção:** um trecho já usado custa menos para a próxima ligação, então as trilhas se juntam em vez de correr em paralelo.
+5. **Relevo** (Int16 em cm no `parque.bin`):
+   - morros de até ~7 m (ruído de valor), zero na borda;
+   - rampas suaves sob as trilhas;
+   - platôs nos equipamentos (o mirante na altura do topo);
+   - o lago no nível do chão, com um barranco de 0,7 m.
+6. **Árvores, bancos e postes:** as árvores em bosques (até 1.200), longe das trilhas e dos equipamentos; os bancos (a cada ~45 m) e os postes (a cada ~30 m) acompanham as trilhas.
+
+Pittsburg: 27,3 ha, relevo até 5,3 m, 17 trilhas (2,5 km), 6 equipamentos, 1.200 árvores, 57 bancos e 90 postes, em ~7 s.
 
 #### Centro Administrativo
 

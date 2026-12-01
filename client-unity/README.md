@@ -302,6 +302,27 @@ O ônibus, os semáforos e os pedestres do trânsito da web ficam para a etapa s
 - as lojas, o mercado, as casas por dentro, o celular e o chat;
 - a ligação com os serviços (login, carteira e compra de lote).
 
+### Parque ecológico
+
+`ParqueCidade.cs` monta o Parque Ecológico do Centro Administrativo a partir do `parque.json` e do `parque.bin` (`tools/scc-builder/bin/city-park.js`). No build Web, os dois vão em `StreamingAssets/Pittsburg`.
+
+- **Relevo:** uma malha com um vértice por célula de 4 m e a grama com textura gerada no código. Tem colisor de malha: o avatar sobe e desce os morros no street view.
+- **Trilhas:** concreto claro de 3,5 m colado no relevo, com a borda de aço corten dos dois lados, como as fotos de referência. Na beira, canteiros de moitas e flores, em trechos alternados com gramado.
+- **Equipamentos:**
+  - anfiteatro: palco de madeira, cinco degraus em arco com assento de madeira e guarda-corpo;
+  - pista de skate: piso, dois quarter pipes, funbox com rampas, corrimão e caixote;
+  - cachorródromo: cerca redonda com portão, saltos de agility, túnel, rampa e bebedouro;
+  - academia ao ar livre: piso emborrachado, barras fixas, paralelas, banco e steps;
+  - lago com margem ondulada;
+  - mirante no topo do morro, com guarda-corpo e bancos.
+- **Bosques:** 1.200 árvores low-poly e as moitas e flores, desenhadas por instância (`Graphics.RenderMeshInstanced`). O SpeedTree da rua é pesado demais para tantas no navegador. Só o tronco tem colisor.
+- **Bancos e postes** ao longo das trilhas.
+- **Espelho:** tudo é montado nas coordenadas do Three.js, dentro de um pai com escala x = −1.
+- **Entrada:** o street view agora entra no chão de verdade (raio para baixo): no parque, o relevo fica acima do plano das ruas.
+- **Boneco:** pode ser solto também dentro do parque. O anel fica verde em cima do parque e o avatar entra no morro, na trilha ou no gramado.
+
+Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa web ficam para uma próxima etapa.
+
 ## Onde colocar os assets
 
 | O que é | Onde | No git? |
