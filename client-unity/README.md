@@ -204,12 +204,12 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 - **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
   - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
   - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro, EWgo e Loja na grade (com sombra suave sob os ícones), e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
-  - **Ícones:** squircle (a superelipse do iOS) de 192 px. Cada símbolo é feito de camadas coloridas com gradiente, sombra suave e brilho no alto:
+  - **Ícones:** squircle (a superelipse do iOS) de 192 px, no padrão dos ícones do iPhone: um símbolo só, grande e grosso (uns 60% do ícone), com gradiente e sombra suave. As texturas têm mipmaps com filtro trilinear; sem eles, a redução para uns 45 px na tela granulava os ícones.
     - Carteira: cartões coloridos saindo da carteira.
     - Status: coração no fundo branco.
-    - Cidade: prédios com janelas, sol e grama.
-    - Carro: de perfil, com vidros, rodas e farol.
-    - Mapas: mapa verde com rio azul, ruas brancas, via amarela e o pino vermelho.
+    - Cidade: prédios brancos com janelas grandes e o sol.
+    - Carro: de perfil, branco, com os vidros vazados e as rodas.
+    - Mapas: mapa verde com ruas brancas, a avenida azul, a via amarela e o ponto vermelho.
     - Loja: cesta branca no amarelo.
     - EWgo: a logo de verdade (`Resources/Marca/ewgo-logo.png`, do site ewgo.com.br) sobre o azul-noite.
 

@@ -379,7 +379,7 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(wg.x, wg.y + 92, wg.width, 20), "Horário local", new GUIStyle(data) { fontStyle = FontStyle.Normal });
             // A grade de apps (4 colunas, rótulo embaixo).
             var colunas = 4;
-            var lado = Mathf.Floor(a.width / colunas * 0.74f);
+            var lado = Mathf.Floor(a.width / colunas * 0.8f);
             var passo = (a.width - colunas * lado) / colunas;
             var apps = new[] { ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("loja", "Loja") };
             for (var i = 0; i < apps.Length; i++)
@@ -417,7 +417,7 @@ namespace SmartChainCity.Cidade
             if (sobre) GUI.color = new Color(0.82f, 0.82f, 0.82f, 1);
             GUI.DrawTexture(r, VisualCelular.Icone(id));
             // O EWgo leva a logo de verdade (a do site ewgo.com.br) por cima do fundo azul-noite.
-            if (id == "ewgo" && Marca("ewgo-logo")) GUI.DrawTexture(new Rect(r.x + r.width * 0.1f, r.y, r.width * 0.8f, r.height), Marca("ewgo-logo"), ScaleMode.ScaleToFit);
+            if (id == "ewgo" && Marca("ewgo-logo")) GUI.DrawTexture(new Rect(r.x + r.width * 0.05f, r.y, r.width * 0.9f, r.height), Marca("ewgo-logo"), ScaleMode.ScaleToFit);
             GUI.color = antes;
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
