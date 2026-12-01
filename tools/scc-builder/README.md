@@ -481,7 +481,7 @@ Em Pittsburg, em 22 min (8.831 quadrados), saíram:
 - 41.688 pedaços de rua e 12.088 cruzamentos, com 1,72 milhão de triângulos de rua; o `cidade.glb` ficou com 10,9 MB;
 - 4.548 finais de rua, o mesmo número do asfalto original (sem buracos nas costuras);
 - 152.892 lotes (eram 100.152), com mediana de 490 m², em 244 bairros;
-- depois, 2.274 rotatórias e o Centro Administrativo a 20 m do centro, sobre 10 lotes.
+- depois, 2.274 rotatórias e o Centro Administrativo a 20 m do centro, sobre 10 lotes (hoje ele fica num vão livre, a 85 m, sem lote embaixo).
 
 O mapa roda a 60 quadros por segundo, com 2,4 milhões de triângulos na tela.
 
@@ -546,7 +546,12 @@ Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB
 
 #### Centro Administrativo
 
-`bin/city-civic.js` põe um prédio público no centro da cidade. Ele procura, do centro para fora, o primeiro lugar onde a base do prédio, mais uma margem de praça, fica sobre lotes, sem cruzar rua nem água (`bin/lib/civic.js`). Com o `cidade.glb` na pasta, a base também pode ocupar o vão entre os fundos dos lotes, a 4 m ou mais do asfalto: os lotes de `city-streets-lots.js` deixam esse vão. Os lotes cobertos saem da venda e passam a ser da Prefeitura:
+`bin/city-civic.js` põe um prédio público no centro da cidade (`bin/lib/civic.js`). Ele procura, do centro para fora, o lugar onde a base do prédio, mais uma margem de praça, não cruza rua nem água:
+
+1. **Primeiro, um vão livre:** a base toda fora dos lotes e a 4 m ou mais do asfalto (com o `cidade.glb` na pasta). A Prefeitura não fica em cima de lote, e nenhum lote sai da venda. A busca é fina (passo de 5 m e 36 giros), porque com passos maiores o prédio não cabia nos vãos perto do centro.
+2. **Só sem vão até 2 km:** a base pode ocupar lotes, que saem da venda e passam a ser da Prefeitura.
+
+Pittsburg: vão a 85 m do centro, sem lote embaixo.
 
 ```bash
 node ../scc-optimize/scc-optimize.mjs edificio.glb ../../.local/cidades/pittsburg/civico --scale 0.01
