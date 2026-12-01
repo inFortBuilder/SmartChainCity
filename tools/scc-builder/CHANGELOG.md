@@ -72,6 +72,9 @@ Chain City (doc 13 §5), sem vínculo com a aplicação de origem.
 
 ### Corrigido
 
+- **Rotatórias em todas as ruas sem saída** (`bin/city-roundabouts.js`): as ruas
+  de menos de 6 m no OSM, desenhadas hoje com 10 m, e os trechos curtos ficavam
+  sem rotatória; agora são 4.047 em Pittsburg (eram 1.975).
 - **Importar FBX (e DAE, OBJ, STL, PLY) no editor em `npm run dev`** falhava
   com "Failed to fetch dynamically imported module". Os loaders entram por
   `import()` dinâmico, e o Vite só os descobria no primeiro uso, reotimizava as

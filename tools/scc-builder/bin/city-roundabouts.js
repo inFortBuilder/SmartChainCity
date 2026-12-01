@@ -11,10 +11,10 @@
  * rua. Cada um vira uma rotatória com o centro um pouco além do fim da rua (35% do raio), na direção dela.
  *
  * PREMISSAS: raio do anel = maior de 9 m e 1,15 × a largura padrão (lib/road-width.js); ilha = raio menos a pista
- * (maior de 5,5 m e 0,65 × a largura padrão); só ruas de 6 m ou mais medidas no asfalto original (as de 4 a 5 m são
- * becos e acessos de serviço) e trechos de 25 m ou mais
- * (o resto é sobra do esqueleto); fora se o anel
- * encosta em outra rua (outra pista a menos do raio, fora da própria rua).
+ * (maior de 5,5 m e 0,65 × a largura padrão); toda rua sem saída ganha a rotatória, qualquer que seja a largura
+ * medida no asfalto original: a malha desenha todas com a largura padrão (10 m ou mais), e um beco de 4 m no OSM
+ * aparece como uma rua comum; trechos de 8 m ou mais (o resto é sobra do esqueleto); fora se o anel encosta em outra
+ * rua (outra pista a menos do raio, fora da própria rua).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -34,8 +34,7 @@ const flag = (name, dflt) => {
 const TILE = flag('tile', 240),
   STEP = flag('step', 200);
 const OPT = {
-  minWidth: 6,
-  minEdge: 25,
+  minEdge: 8,
   radiusMin: 9,
   radiusK: 1.15,
   laneMin: 5.5,
@@ -48,9 +47,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { roadGraph, GRAPH } = await import(
   pathToFileURL(resolve(here, '../../../docs/proposta-cidade-realista/ruas-grafo.js')).href
 );
-// Os finais de rua e a largura medida vêm do asfalto original (cidade-osm.glb): na malha nova, todas as ruas têm a
-// largura padrão (10 m ou mais) e o filtro dos becos (menos de 6 m) deixaria de valer, pondo rotatória em beco e em
-// acesso colado em outra rua. O teste de encostar em outra rua usa a malha nova (cidade.glb), a que aparece.
+// Os finais de rua e a largura medida vêm do asfalto original (cidade-osm.glb), o mesmo de onde a malha nova saiu. O
+// teste de encostar em outra rua usa a malha nova (cidade.glb), a que aparece.
 const osmPath = join(cityDir, 'cidade-osm.glb');
 const osm = roadIndex(await readCity(existsSync(osmPath) ? osmPath : join(cityDir, 'cidade.glb')));
 const { isRoad: isRoadNow } = roadIndex(await readCity(join(cityDir, 'cidade.glb')));
@@ -70,7 +68,7 @@ for (let cz = bbox[1] + STEP / 2; cz < bbox[3] + STEP / 2; cz += STEP) {
       if (Math.abs(n.x - cx) > STEP / 2 || Math.abs(n.z - cz) > STEP / 2) continue;
       ends++;
       const e = g.edges[n.edges[0]];
-      if (!e || e.width < OPT.minWidth || e.length < OPT.minEdge) continue;
+      if (!e || e.length < OPT.minEdge) continue;
       // Rumo da rua chegando ao fim: do ponto a 12 m de volta até o nó.
       const pts = e.a === n.id ? e.points.slice().reverse() : e.points;
       let back = pts[0];
