@@ -52,6 +52,33 @@ var SccPonte = {
     delete scc.sockets[id];
   },
 
+  // A carteira de teste do mapa web (servidor.js): a mesma chave guardada no navegador ("scc-carteira-de-teste"), então
+  // o Unity e o mapa web entram com a mesma conta. Assina a mensagem SIWE com o nonce do gateway e responde ao objeto
+  // "SccPonte" com "ok|{json}" (endereço, mensagem e assinatura) ou "erro|mensagem". Só na máquina local.
+  SccCarteiraTeste__deps: ['$scc'],
+  SccCarteiraTeste: function (noncePtr, frasePtr) {
+    var nonce = UTF8ToString(noncePtr);
+    var frase = UTF8ToString(frasePtr);
+    var VIEM = 'https://esm.sh/viem@2.21.54';
+    var CHAVE = 'scc-carteira-de-teste';
+    var importar = new Function('u', 'return import(u)');
+    var falhou = function (e) { scc.responder('Carteira', 'erro|' + String((e && (e.shortMessage || e.message)) || e).split('\n')[0].slice(0, 200)); };
+    if (['localhost', '127.0.0.1'].indexOf(location.hostname) < 0) return falhou(new Error('A carteira de teste só existe na máquina local.'));
+    Promise.all([importar(VIEM + '/accounts'), importar(VIEM + '/siwe')]).then(function (m) {
+      var chave = null;
+      try { chave = localStorage.getItem(CHAVE); } catch (e) {}
+      if (!chave || typeof chave !== 'string') {
+        chave = m[0].generatePrivateKey();
+        try { localStorage.setItem(CHAVE, chave); } catch (e) {} // crua, como o storage do servidor.js
+      }
+      var conta = m[0].privateKeyToAccount(chave);
+      var mensagem = m[1].createSiweMessage({ address: conta.address, chainId: 97, domain: location.host, nonce: nonce, uri: location.origin, version: '1', statement: frase });
+      return conta.signMessage({ message: mensagem }).then(function (assinatura) {
+        scc.responder('Carteira', 'ok|' + JSON.stringify({ address: conta.address, message: mensagem, signature: assinatura }));
+      });
+    }).catch(falhou);
+  },
+
   // Lance no leilão (o placeBid do mercado.js): confere o mínimo e o saldo, autoriza o SCITY se faltar e dá o lance.
   SccLance__deps: ['$scc'],
   SccLance: function (mercadoPtr, leilaoPtr, valorPtr) {

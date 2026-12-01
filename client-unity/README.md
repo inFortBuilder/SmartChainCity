@@ -180,7 +180,11 @@ Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Asset
 - **Jogo** (`Sessao.cs`, o login do `servidor.js`):
   - **Login:** entra com um código de 6 dígitos mandado por e-mail; na máquina local, o código sai no log do gateway. O captcha do gateway (ALTCHA, SHA-256) é resolvido aqui, como na web.
   - **Painel:** logado, mostra o e-mail, a profissão e a raridade do avatar (game-core), os saldos THALER e SCITY (economy) e as barras dos atributos.
-  - **Desenvolvimento:** os botões "Pegar avatar de teste" e "+1.000 SCITY de teste".
+  - **Avatar de teste** (só na máquina local, como o mapa web): "Entrar com carteira de teste" entra sem e-mail, pelo login por carteira (SIWE) com uma chave de teste:
+    - no navegador, a ponte (`SccPonte.jslib`) assina com a mesma chave do mapa web (`scc-carteira-de-teste` no `localStorage`), então os dois entram com a mesma conta;
+    - no Editor, um processo Node assina com o viem do repositório (a chave fica no `PlayerPrefs` e vai ao Node por variável de ambiente).
+
+    Logado, os botões "Pegar avatar de teste" e "+1.000 SCITY de teste" completam o jogador para testar o jogo.
   - **Token:** fica no aparelho (`PlayerPrefs`) até vencer.
 - **Chat do bairro** (`ChatBairro.cs`, o chat do `multiplayer.js`), dentro das Camadas, abaixo da descrição:
   - **Cliente:** um cliente mínimo do protocolo do Colyseus 0.18, sem o SDK. Faz o `matchmake/joinOrCreate/district` com o token, abre o WebSocket com `sessionId` e `_authToken`, confirma o `JOIN_ROOM` e troca `chat` em MessagePack (`MsgPack.cs`).
@@ -287,7 +291,7 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
 O ônibus, os semáforos e os pedestres do trânsito da web ficam para a etapa seguinte.
 
 **Próximas etapas:**
-- o login por carteira (SIWE);
+- o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - o turno de trabalho, os carros, a fazenda e a moradia;
 - os outros jogadores no mapa e na rua (o estado da sala);
 - comprar, vender, encerrar e cancelar no Mercado;

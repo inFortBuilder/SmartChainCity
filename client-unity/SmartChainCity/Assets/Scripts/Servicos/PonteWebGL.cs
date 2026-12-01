@@ -13,6 +13,9 @@ namespace SmartChainCity.Servicos
         /// <summary>Resposta do lance: "ok|mensagem" ou "erro|mensagem".</summary>
         public static event Action<bool, string> RespostaDoLance;
 
+        /// <summary>Resposta da carteira de teste: (ok, json com address, message e signature) ou (falso, mensagem).</summary>
+        public static event Action<bool, string> RespostaDaCarteira;
+
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern int SccFusoMinutos();
 #endif
@@ -45,6 +48,12 @@ namespace SmartChainCity.Servicos
 #if UNITY_WEBGL && !UNITY_EDITOR
             SocketWeb.DoNavegador(msg);
 #endif
+        }
+
+        public void Carteira(string msg)
+        {
+            var p = msg.Split(new[] { '|' }, 2);
+            RespostaDaCarteira?.Invoke(p[0] == "ok", p.Length > 1 ? p[1] : "");
         }
 
         public void Lance(string msg)
