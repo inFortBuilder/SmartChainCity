@@ -2,7 +2,10 @@
 // por e-mail (no MVP local, o código sai no log do gateway) e, logado, lê o avatar (game-core) e os saldos THALER e
 // SCITY (economy). Quem decide é o servidor (ADR-0002): aqui nada é simulado.
 //
-// O login por carteira (SIWE) fica para a etapa seguinte: no navegador, a MetaMask; no PC, a WalletConnect.
+// Na máquina local também entra com a carteira de teste (como o "Entrar com carteira de teste" do mapa web): uma chave
+// guardada no aparelho assina a mensagem SIWE, e o gateway devolve o mesmo token do login por e-mail. No navegador, a
+// ponte (SccPonte.jslib) assina com a mesma chave do mapa web (a mesma conta); no Editor, um processo Node assina com o
+// viem do repositório. A carteira de verdade (MetaMask no navegador, WalletConnect no PC) fica para outra etapa.
 //
 // PREMISSAS: o captcha do gateway é o do ALTCHA (SHA-256 de salt + número, até `maxnumber`), resolvido aqui como no
 // mapa web; o token fica guardado no aparelho (PlayerPrefs) até expirar ou o jogador sair.
@@ -108,22 +111,15 @@ namespace SmartChainCity.Servicos
                 Mensagem = r.erroCodigo == "invalid_code" ? "Código errado ou vencido. Confira e tente de novo." : r.erro;
                 yield break;
             }
-            Token = Json.Texto(r.dados, "access_token");
-            Email = Json.Texto(r.dados, "account.email", Email);
-            var validade = DateTimeOffset.UtcNow.AddSeconds(Json.Numero(r.dados, "expires_in", 3600)).ToUnixTimeMilliseconds();
-            PlayerPrefs.SetString(ChaveToken, Token);
-            PlayerPrefs.SetString(ChaveEmail, Email);
-            PlayerPrefs.SetString(ChaveValidade, validade.ToString());
-            PlayerPrefs.Save();
-            AguardandoCodigo = false;
-            Mensagem = null;
-            Mudou?.Invoke();
+            Carteira = null;
+            Guardar(r, Json.Texto(r.dados, "account.email", Email));
             yield return Atualizar();
         }
 
         public void Sair()
         {
             Token = null;
+            Carteira = null;
             AguardandoCodigo = false;
             AvatarNome = AvatarId = Profissao = null;
             Atributos = null;
@@ -134,6 +130,174 @@ namespace SmartChainCity.Servicos
             PlayerPrefs.Save();
             Mensagem = null;
             Mudou?.Invoke();
+        }
+
+        // ------------------------------------------------------------ carteira de teste (SIWE)
+
+        /// <summary>A carteira de teste existe aqui? Só no Editor e no navegador da máquina local (localhost).</summary>
+        public static bool CarteiraDeTesteDisponivel
+        {
+            get
+            {
+                if (Application.isEditor) return true;
+                var url = Application.absoluteURL ?? "";
+                return url.Contains("://localhost") || url.Contains("://127.0.0.1");
+            }
+        }
+
+        /// <summary>O endereço da carteira com que entrou (null no login por e-mail).</summary>
+        public string Carteira { get; private set; }
+
+        public void EntrarComCarteiraDeTeste()
+        {
+            if (Ocupado || !CarteiraDeTesteDisponivel) return;
+            StartCoroutine(EntrarCarteira());
+        }
+
+        IEnumerator EntrarCarteira()
+        {
+            Ocupado = true;
+            Mensagem = "Assinando com a carteira de teste...";
+            Api.Resposta r = null;
+            yield return Api.Chamar(Api.Gateway, "/v1/auth/siwe/nonce", "POST", Corpo(), null, x => r = x);
+            if (!r.Ok)
+            {
+                Ocupado = false;
+                Mensagem = r.erro;
+                yield break;
+            }
+            var nonce = Json.Texto(r.dados, "nonce");
+            string prova = null, erro = null;
+            yield return AssinarComCarteiraDeTeste(nonce, "Entrar na Smart Chain City.", (ok, texto) =>
+            {
+                if (ok) prova = texto;
+                else erro = texto;
+            });
+            if (prova == null)
+            {
+                Ocupado = false;
+                Mensagem = erro ?? "A carteira de teste não respondeu.";
+                yield break;
+            }
+            var p = Json.Ler(prova);
+            string captcha = null;
+            yield return Captcha(c => captcha = c);
+            yield return Api.Chamar(Api.Gateway, "/v1/auth/siwe/verify", "POST",
+                Corpo("message", Json.Texto(p, "message"), "signature", Json.Texto(p, "signature"), "captcha", captcha), null, x => r = x);
+            Ocupado = false;
+            if (!r.Ok)
+            {
+                Mensagem = r.erro;
+                yield break;
+            }
+            Carteira = Json.Texto(p, "address");
+            // Conta de carteira não tem e-mail: mostra o endereço curto no lugar.
+            var email = Json.Texto(r.dados, "account.email", "");
+            Guardar(r, string.IsNullOrEmpty(email) ? Curto(Carteira) : email);
+            yield return Atualizar();
+        }
+
+        static string Curto(string endereco) => string.IsNullOrEmpty(endereco) || endereco.Length < 12 ? endereco : endereco.Substring(0, 6) + "…" + endereco.Substring(endereco.Length - 4);
+
+        /// <summary>Guarda o token do gateway (e-mail ou carteira) e avisa quem desenha.</summary>
+        void Guardar(Api.Resposta r, string quem)
+        {
+            Token = Json.Texto(r.dados, "access_token");
+            Email = quem;
+            var validade = DateTimeOffset.UtcNow.AddSeconds(Json.Numero(r.dados, "expires_in", 3600)).ToUnixTimeMilliseconds();
+            PlayerPrefs.SetString(ChaveToken, Token);
+            PlayerPrefs.SetString(ChaveEmail, Email);
+            PlayerPrefs.SetString(ChaveValidade, validade.ToString());
+            PlayerPrefs.Save();
+            AguardandoCodigo = false;
+            Mensagem = null;
+            Mudou?.Invoke();
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void SccCarteiraTeste(string nonce, string frase);
+#endif
+
+        /// <summary>
+        /// Assina a mensagem SIWE com a carteira de teste: no navegador, pela ponte (a chave do mapa web); no Editor, com
+        /// um processo Node e o viem do repositório (a chave fica no PlayerPrefs, e passa ao Node por variável de ambiente,
+        /// nunca na linha de comando). Devolve (ok, json com address, message e signature) ou (falso, mensagem).
+        /// </summary>
+        IEnumerator AssinarComCarteiraDeTeste(string nonce, string frase, Action<bool, string> pronto)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PonteWebGL.Garantir();
+            bool? ok = null;
+            string texto = null;
+            void Resposta(bool o, string t) { ok = o; texto = t; }
+            PonteWebGL.RespostaDaCarteira += Resposta;
+            SccCarteiraTeste(nonce, frase);
+            var limite = Time.realtimeSinceStartup + 30f;
+            while (ok == null && Time.realtimeSinceStartup < limite) yield return null;
+            PonteWebGL.RespostaDaCarteira -= Resposta;
+            pronto(ok == true, texto ?? "A carteira de teste não respondeu.");
+#elif UNITY_EDITOR
+            const string ChaveCarteira = "scc-carteira-de-teste";
+            var pasta = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "..", "services", "gateway"));
+            var codigo = string.Join("\n",
+                "import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';",
+                "import { createSiweMessage } from 'viem/siwe';",
+                "const key = process.env.SCC_CHAVE || generatePrivateKey();",
+                "const conta = privateKeyToAccount(key);",
+                "const message = createSiweMessage({ address: conta.address, chainId: 97, domain: 'localhost:8081', nonce: process.env.SCC_NONCE, uri: 'http://localhost:8081', version: '1', statement: process.env.SCC_FRASE });",
+                "const signature = await conta.signMessage({ message });",
+                "process.stdout.write(JSON.stringify({ key, address: conta.address, message, signature }));");
+            var info = new System.Diagnostics.ProcessStartInfo("node", "--input-type=module")
+            {
+                WorkingDirectory = pasta,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            info.EnvironmentVariables["SCC_CHAVE"] = PlayerPrefs.GetString(ChaveCarteira, "");
+            info.EnvironmentVariables["SCC_NONCE"] = nonce;
+            info.EnvironmentVariables["SCC_FRASE"] = frase;
+            System.Threading.Tasks.Task<(int, string, string)> tarefa;
+            try
+            {
+                var proc = System.Diagnostics.Process.Start(info);
+                proc.StandardInput.Write(codigo);
+                proc.StandardInput.Close();
+                tarefa = System.Threading.Tasks.Task.Run(() =>
+                {
+                    var saida = proc.StandardOutput.ReadToEnd();
+                    var erros = proc.StandardError.ReadToEnd();
+                    proc.WaitForExit(20000);
+                    return (proc.HasExited ? proc.ExitCode : -1, saida, erros);
+                });
+            }
+            catch (Exception e)
+            {
+                pronto(false, "Sem o Node para a carteira de teste: " + e.Message);
+                yield break;
+            }
+            while (!tarefa.IsCompleted) yield return null;
+            var (codigoSaida, json, erro) = tarefa.Result;
+            if (codigoSaida != 0 || string.IsNullOrEmpty(json))
+            {
+                pronto(false, "A carteira de teste falhou: " + (erro ?? "").Split('\n')[0]);
+                yield break;
+            }
+            var obj = Json.Ler(json);
+            PlayerPrefs.SetString(ChaveCarteira, Json.Texto(obj, "key"));
+            PlayerPrefs.Save();
+            pronto(true, Json.Escrever(new Dictionary<string, object>
+            {
+                ["address"] = Json.Texto(obj, "address"),
+                ["message"] = Json.Texto(obj, "message"),
+                ["signature"] = Json.Texto(obj, "signature"),
+            }));
+#else
+            pronto(false, "A carteira de teste só existe no navegador da máquina local e no Editor.");
+            yield break;
+#endif
         }
 
         // ------------------------------------------------------------ avatar e saldos

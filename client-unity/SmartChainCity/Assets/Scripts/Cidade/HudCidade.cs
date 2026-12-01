@@ -343,6 +343,19 @@ namespace SmartChainCity.Cidade
             }
             if (!s.Logado)
             {
+                // A área do avatar de teste (como o mapa web, só na máquina local): entra com a carteira de teste, sem
+                // e-mail; depois, o "Pegar avatar de teste" e o "+1.000 SCITY de teste" aparecem no painel.
+                if (SmartChainCity.Servicos.Sessao.CarteiraDeTesteDisponivel)
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 22), "Avatar de teste", titulo);
+                    y += 26;
+                    GUI.Label(new Rect(a.x, y, a.width, 40), "Na máquina local: entra com uma carteira de teste (a mesma do mapa web), sem e-mail.", mudo);
+                    y += 40;
+                    GUI.enabled = !s.Ocupado && !s.AguardandoCodigo;
+                    if (GUI.Button(new Rect(a.x, y, a.width, 30), s.Ocupado ? "Entrando..." : "Entrar com carteira de teste", botaoAzul)) s.EntrarComCarteiraDeTeste();
+                    GUI.enabled = true;
+                    y += 44;
+                }
                 GUI.Label(new Rect(a.x, y, a.width, 22), "Entrar no jogo", titulo);
                 y += 28;
                 GUI.Label(new Rect(a.x, y, a.width, 52), "Com um código de 6 dígitos mandado para o seu e-mail. Quem decide é o servidor: nada aqui é simulado.", mudo);
@@ -421,7 +434,7 @@ namespace SmartChainCity.Cidade
             y += 36;
             if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 48), s.Mensagem, texto);
             y += 4;
-            GUI.Label(new Rect(a.x, a.yMax - 34, a.width, 34), "Login por carteira (SIWE), turno, carros, fazenda e moradia chegam nas próximas etapas.", mudo);
+            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "A carteira de verdade (MetaMask), o turno, a fazenda e a moradia chegam nas próximas etapas.", mudo);
         }
 
         Texture2D fundoBarra, cheioBarra;
