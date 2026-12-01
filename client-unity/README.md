@@ -67,7 +67,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - o **Centro Administrativo**, com os 3 LODs num `LODGroup`, no centro e no ângulo do `civico.json`.
 - `CameraMapa.cs` repete os controles do mapa: arrastar gira, o botão direito move, a roda aproxima, e a câmera desliza até parar. A câmera começa no mesmo enquadramento da web.
 - `HudCidade.cs` tem:
-  - a barra com o resumo da cidade;
+  - a barra do topo com a logo da Smart Chain City (`Assets/Resources/Marca/logo-scc.png`, a mesma `logo-3d` do site), a cidade e o resumo; no street view, a logo também abre a barra;
   - o painel **Camadas** (Ruas, Água, Uso do solo, Ferrovias, Terreno e Lotes) e o **Ir ao Centro Administrativo**;
   - a **ficha do lote** ao clicar (situação, bairro, zona, área, gabarito, coeficiente, recuo, área construível e preço), com o lote contornado em branco.
 - `StreetViewCidade.cs`: o botão **Street view** e depois um clique numa rua põem o avatar ali, e **Voltar ao mapa** (ou Esc) devolve o mapa.
@@ -203,8 +203,19 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 - **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
 - **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
   - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
-  - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro e EWgo na grade, e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
-  - **Ícones:** squircle (a superelipse do iOS) com gradiente e símbolo branco. As Conversas imitam o ícone de um mensageiro verde (balão com fone), com o mesmo desenho do mapa web, sem usar o logotipo real.
+  - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro, EWgo e Loja na grade (com sombra suave sob os ícones), e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
+  - **Ícones:** squircle (a superelipse do iOS) de 192 px. Cada símbolo é feito de camadas coloridas com gradiente, sombra suave e brilho no alto:
+    - Carteira: cartões coloridos saindo da carteira.
+    - Status: coração no fundo branco.
+    - Cidade: prédios com janelas, sol e grama.
+    - Carro: de perfil, com vidros, rodas e farol.
+    - Mapas: mapa verde com rio azul, ruas brancas, via amarela e o pino vermelho.
+    - Loja: cesta branca no amarelo.
+    - EWgo: a logo de verdade (`Resources/Marca/ewgo-logo.png`, do site ewgo.com.br) sobre o azul-noite.
+
+    O estilo segue a referência de ícones do iOS: gradiente suave e um símbolo simples.
+
+    As Conversas imitam o ícone de um mensageiro verde (balão com fone), com o mesmo desenho do mapa web, sem usar o logotipo real.
   - **Apps:** modo escuro do iOS, com "‹ Início" em azul, título grande, cartões arredondados (estilos 9-slice) e botões azuis.
   - **Conversas:** cores de mensageiro, com fundo escuro, fotos redondas e não lidas em verde. Os seus balões ficam em verde-escuro; os dos outros, em cinza-azulado com o nome colorido. A hora fica dentro do balão, e os avisos aparecem numa pílula central.
 - **Carteira:** THALER e SCITY do economy (atualiza ao abrir).
@@ -214,7 +225,8 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 - **Mapas:**
   - **Lugares:** "Para onde?", com busca, mostra os lugares do mapa web, nas mesmas coordenadas (`Lugares.cs`): a Loja do jogo, a Farmácia, o Mercado da Prefeitura, o trabalho do setor da profissão e a Praça da Prefeitura.
   - **Navegação:** com o destino, a faixa verde ("Vire à esquerda"), a seta girada para o destino, os minutos e a distância a pé, um marcador azul de 30 m no lugar e o "Ir andando" (o avatar vai em linha reta).
-- **Carro:** os carros da conta e o "Chamar meu carro" (ver "Trânsito e o carro do jogador"). **EWgo:** na grade, com o aviso de que chega com as corridas.
+- **Carro:** os carros da conta e o "Chamar meu carro" (ver "Trânsito e o carro do jogador"). **EWgo:** a logo do site ewgo.com.br, "por EventosWeb" com a marca da EventosWeb (`Resources/Marca/ewgo-icone.png`) e o aviso de que as corridas chegam depois.
+- **Loja:** a vitrine dos apps internos que vêm depois: o destaque "Minigames que dão prêmios" e as categorias Música, Vídeos e Minigames, todas "em breve".
 - **Teclado:** com um campo de texto aberto (chat, busca), o avatar não anda nem pula com as teclas.
 
 Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GPS leva até o ponto da frente deles.

@@ -9,7 +9,9 @@
 // - Mapas (no dock): "Para onde?" com os lugares do jogo (Lugares.cs); escolhido o destino, a seta, a distância, a
 //   chegada estimada a pé e um marcador azul no lugar. "Ir andando" leva o avatar em linha reta. A rota pelas ruas
 //   (a do minimapa da web) fica para a etapa do grafo das ruas no Unity.
-// - Carro e EWgo: na grade, com o aviso de que chegam com o carro do jogador e as corridas.
+// - Carro: os carros da conta e o "Chamar meu carro". EWgo: a logo do site ewgo.com.br (Resources/Marca), "por
+//   EventosWeb" e o aviso de que as corridas chegam depois.
+// - Loja (na grade): a vitrine dos apps internos que vêm depois (música, vídeos e minigames com prêmios).
 //
 // Visual dos iPhones recentes (VisualCelular.cs): proporção de 19,5:9, moldura de titânio com cantos bem redondos,
 // Dynamic Island, barra de status com sinal, Wi-Fi e bateria, papel de parede com manchas suaves, widget de vidro com
@@ -191,6 +193,7 @@ namespace SmartChainCity.Cidade
         // Cores do iOS (modo escuro) e as do mensageiro verde nas Conversas.
         static readonly Color AzulIos = Hex(0x0A84FF), VerdeZap = Hex(0x00A884), FundoZap = Hex(0x0B141A), CinzaZap = Hex(0x8696A0);
 
+        GUIStyle cartaoDestaque, corMusica, corVideo, corJogo, seloEmBreve;
         GUIStyle titulo, texto, mudo, azul, verdeLink, cartao, rotuloIcone, balaoMeu, balaoOutro, textoBalao, horaBalao, horaMeu,
             relogio, data, barraStatus, valor, botao, botaoCinza, campo, campoZap, vidro, dock, ilha, inicio, selo, seloZap, sistemaZap,
             faixaVerde, barraFundo, barraCheia, avatarZap, separador, enviar;
@@ -280,6 +283,15 @@ namespace SmartChainCity.Cidade
             enviar.hover.background = Fatia(15, Hex(0x06CF9C)).normal.background;
             enviar.active.background = Fatia(15, Hex(0x008069)).normal.background;
             enviar.fontSize = 16;
+            cartaoDestaque = Fatia(16, Hex(0x5E5CE6));
+            corMusica = Fatia(10, Hex(0xFF375F));
+            corVideo = Fatia(10, Hex(0x0A84FF));
+            corJogo = Fatia(10, Hex(0x30D158));
+            seloEmBreve = Fatia(12, Hex(0x2C2C2E));
+            seloEmBreve.alignment = TextAnchor.MiddleCenter;
+            seloEmBreve.fontSize = 10;
+            seloEmBreve.fontStyle = FontStyle.Bold;
+            seloEmBreve.normal.textColor = AzulIos;
             GUI.skin.settings.cursorColor = Color.white;
         }
 
@@ -295,7 +307,7 @@ namespace SmartChainCity.Cidade
             var w = Screen.width / escala;
             var h = Screen.height / escala;
             // O botão "Celular" na barra do street view (à direita).
-            var b = new Rect(w - 120, 18, 100, 30);
+            var b = new Rect(w - 120, 26, 100, 30); // no meio da barra do street view (62 de altura)
             if (GUI.Button(b, Aberto ? "Fechar (C)" : "Celular (C)")) { if (Aberto) Fechar(); else Abrir(); }
             if (!Aberto)
             {
@@ -322,7 +334,8 @@ namespace SmartChainCity.Cidade
                 case "status": Status(area); break;
                 case "cidade": CidadeApp(area); break;
                 case "carro": CarroApp(area); break;
-                case "ewgo": EmBreve(area, "EWgo", "O carro por aplicativo chega no Unity com as corridas: o orçamento pelo game-core, o motorista e a viagem."); break;
+                case "ewgo": Ewgo(area); break;
+                case "loja": Loja(area); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
@@ -368,7 +381,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.74f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo") };
+            var apps = new[] { ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("loja", "Loja") };
             for (var i = 0; i < apps.Length; i++)
             {
                 var (id, nome) = apps[i];
@@ -398,11 +411,24 @@ namespace SmartChainCity.Cidade
         bool IconeApp(Rect r, string id)
         {
             var sobre = r.Contains(Event.current.mousePosition);
+            // A sombra suave embaixo do ícone (como no papel de parede do iOS).
+            GUI.DrawTexture(new Rect(r.x - r.width * 0.12f, r.y - r.height * 0.06f, r.width * 1.24f, r.height * 1.3f), VisualCelular.SombraIcone());
             var antes = GUI.color;
             if (sobre) GUI.color = new Color(0.82f, 0.82f, 0.82f, 1);
             GUI.DrawTexture(r, VisualCelular.Icone(id));
+            // O EWgo leva a logo de verdade (a do site ewgo.com.br) por cima do fundo azul-noite.
+            if (id == "ewgo" && Marca("ewgo-logo")) GUI.DrawTexture(new Rect(r.x + r.width * 0.1f, r.y, r.width * 0.8f, r.height), Marca("ewgo-logo"), ScaleMode.ScaleToFit);
             GUI.color = antes;
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
+        }
+
+        static readonly Dictionary<string, Texture2D> marcas = new Dictionary<string, Texture2D>();
+
+        /// <summary>Uma logo de Resources/Marca (a do EWgo e a da EventosWeb), carregada uma vez.</summary>
+        static Texture2D Marca(string nome)
+        {
+            if (!marcas.TryGetValue(nome, out var t)) marcas[nome] = t = Resources.Load<Texture2D>("Marca/" + nome);
+            return t;
         }
 
         static void Selo(Rect r, int n, GUIStyle s) => GUI.Label(r, n > 99 ? "99+" : n.ToString(), s);
@@ -541,11 +567,56 @@ namespace SmartChainCity.Cidade
             if (!string.IsNullOrEmpty(c.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), c.Mensagem, texto);
         }
 
-        void EmBreve(Rect a, string nome, string aviso)
+        /// <summary>O EWgo: a marca no alto e o aviso de que as corridas chegam ao Unity numa próxima etapa.</summary>
+        void Ewgo(Rect a)
         {
-            var y = Cabecalho(a, nome);
+            var y = Cabecalho(a, "");
+            // A logo do EWgo e o "por EventosWeb" com a marca da EventosWeb, como no site.
+            var logo = new Rect(a.x, y - 44, 150, 36);
+            if (Marca("ewgo-logo")) GUI.DrawTexture(logo, Marca("ewgo-logo"), ScaleMode.ScaleToFit);
+            if (Marca("ewgo-icone")) GUI.DrawTexture(new Rect(a.x, y - 2, 12, 14), Marca("ewgo-icone"), ScaleMode.ScaleToFit);
+            GUI.Label(new Rect(a.x + 16, y - 3, a.width, 16), "por EventosWeb", new GUIStyle(mudo) { fontSize = 10 });
+            y += 24;
+            GUI.Label(new Rect(a.x, y, a.width, 20), "Carro por aplicativo", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
+            y += 26;
             GUI.Box(new Rect(a.x, y, a.width, 84), GUIContent.none, cartao);
-            GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 68), aviso, texto);
+            GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 68), "As corridas chegam ao Unity numa próxima etapa: o orçamento pelo game-core, o motorista e a viagem.", texto);
+        }
+
+        /// <summary>
+        /// A Loja de apps internos (em breve): música, vídeos e minigames com prêmios. Por enquanto, a vitrine com o
+        /// destaque e as categorias.
+        /// </summary>
+        void Loja(Rect a)
+        {
+            var y = Cabecalho(a, "Loja");
+            // O destaque, como o cartão grande da aba Hoje.
+            var destaque = new Rect(a.x, y, a.width, 150);
+            GUI.Box(destaque, GUIContent.none, cartaoDestaque);
+            GUI.Label(new Rect(destaque.x + 14, destaque.y + 12, destaque.width - 28, 16), "EM BREVE", new GUIStyle(mudo) { fontSize = 11, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1, 1, 1, 0.75f) } });
+            GUI.Label(new Rect(destaque.x + 14, destaque.y + 30, destaque.width - 80, 56), "Minigames que dão prêmios", new GUIStyle(titulo) { fontSize = 20 });
+            GUI.Label(new Rect(destaque.x + 14, destaque.y + 92, destaque.width - 28, 50), "Jogue dentro do celular e ganhe THALER e itens da cidade.", new GUIStyle(texto) { fontSize = 12, normal = { textColor = new Color(1, 1, 1, 0.85f) } });
+            GUI.DrawTexture(new Rect(destaque.xMax - 60, destaque.y + 34, 44, 44), VisualCelular.Simbolo("jogo"));
+            y += 162;
+            GUI.Label(new Rect(a.x, y, a.width, 22), "Categorias", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 16 });
+            y += 28;
+            foreach (var (id, nome, nota, cor) in new[]
+            {
+                ("musica", "Música", "Rádios e playlists", corMusica),
+                ("video", "Vídeos", "Canais e ao vivo", corVideo),
+                ("jogo", "Minigames", "Jogos com prêmios", corJogo),
+            })
+            {
+                var c = new Rect(a.x, y, a.width, 58);
+                GUI.Box(c, GUIContent.none, cartao);
+                var ic = new Rect(c.x + 10, c.y + 9, 40, 40);
+                GUI.Box(ic, GUIContent.none, cor);
+                GUI.DrawTexture(new Rect(ic.x + 9, ic.y + 9, 22, 22), VisualCelular.Simbolo(id));
+                GUI.Label(new Rect(c.x + 60, c.y + 10, c.width - 140, 20), nome, new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 14 });
+                GUI.Label(new Rect(c.x + 60, c.y + 30, c.width - 140, 18), nota, new GUIStyle(mudo) { wordWrap = false, clipping = TextClipping.Clip });
+                GUI.Label(new Rect(c.xMax - 78, c.y + 17, 68, 24), "EM BREVE", seloEmBreve);
+                y += 64;
+            }
         }
 
         // ------------------------------------------------------------ Conversas (no visual do mensageiro verde)
