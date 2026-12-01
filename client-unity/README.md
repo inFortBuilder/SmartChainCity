@@ -258,7 +258,7 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
 - **Faixas** (`Vias.cs`, porte do `vias.js`):
   - duas faixas por trecho do grafo, à direita de quem anda, a 1/4 da largura (mínimo de 1,6 m);
   - param antes do cruzamento (0,6 vez a rua mais larga), e a curva pelo cruzamento é uma Bézier quadrática;
-  - a saída é sorteada (reto pesa 3, virar pesa 1), e a volta só acontece no fim de rua;
+  - a saída é sorteada (reto pesa 3, virar pesa 1), e a volta só acontece no fim de rua. No fim de rua com rotatória, a faixa para na borda do anel e o carro dá a volta pelo meio do anel, com a ilha à esquerda (o `ringConnector` do `vias.js`), em vez de cortar a ilha;
   - a distância é o IDM (2,5 m e 1,2 s).
   As faixas são montadas sob demanda e guardadas.
 - **Trânsito** (`Transito.cs`, o `carros.js`):

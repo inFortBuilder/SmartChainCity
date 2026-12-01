@@ -4,7 +4,9 @@
 // - as faixas param antes do cruzamento (0,6 vez a rua mais larga dele), e o carro passa numa curva (Bézier
 //   quadrática) até a faixa nova: reto pesa 3, virar pesa 1; voltar pelo mesmo trecho só no fim de rua;
 // - a distância é o IDM: 2,5 m de folga, 1,2 s de tempo de seguimento, 2 m/s² de aceleração e 3 m/s² de freio
-//   confortável (até 9 m/s² no aperto).
+//   confortável (até 9 m/s² no aperto);
+// - no fim de rua com rotatória (rotatorias.json), a faixa para na borda do anel e a volta é pelo anel, com a ilha à
+//   esquerda do motorista (o ringConnector do vias.js), em vez da curva reta que cortava a ilha.
 // As faixas são feitas sob demanda (trecho e sentido) e guardadas. Tudo nas coordenadas do Three.js.
 using System;
 using System.Collections.Generic;
@@ -27,6 +29,26 @@ namespace SmartChainCity.Cidade
 
         static readonly Dictionary<long, Faixa> cache = new Dictionary<long, Faixa>();
         static GrafoRuas grafoDoCache;
+
+        /// <summary>As rotatórias dos finais de rua (Three.js): centro, raio do anel (R) e da ilha (r).</summary>
+        public static IReadOnlyList<(float x, float z, float R, float r)> Aneis;
+        static readonly Dictionary<int, int> anelDoNo = new Dictionary<int, int>(); // nó → índice em Aneis (−1: sem)
+        static int aneisNoCache = -1;
+
+        /// <summary>A rotatória do fim de rua `no` (a até R + 4 m do nó, como no ruas-grafo.js), ou null.</summary>
+        public static (float x, float z, float R, float r)? AnelDo(GrafoRuas g, int no)
+        {
+            if (Aneis == null || Aneis.Count == 0 || g.GrauDo(no) != 1) return null;
+            if (!anelDoNo.TryGetValue(no, out var k))
+            {
+                k = -1;
+                var n = g.No(no);
+                for (var i = 0; i < Aneis.Count; i++)
+                    if (Vector2.Distance(new Vector2(Aneis[i].x, Aneis[i].z), n) <= Aneis[i].R + 4) { k = i; break; }
+                anelDoNo[no] = k;
+            }
+            return k >= 0 ? Aneis[k] : ((float, float, float, float)?)null;
+        }
 
         static float Comp(List<Vector2> p)
         {
@@ -88,6 +110,9 @@ namespace SmartChainCity.Cidade
         /// <summary>Quanto o cruzamento ocupa a partir do centro do nó (0 fora de cruzamento).</summary>
         static float Raio(GrafoRuas g, int no)
         {
+            // Fim de rua com rotatória: a faixa para na borda do anel (o resto é a volta na ilha).
+            var anel = AnelDo(g, no);
+            if (anel.HasValue) return Mathf.Max(0, anel.Value.R - Vector2.Distance(g.No(no), new Vector2(anel.Value.x, anel.Value.z)));
             if (g.GrauDo(no) < 3) return 0;
             var w = 0;
             foreach (var t in g.TrechosDo(no)) w = Mathf.Max(w, g.Largura(t));
@@ -97,7 +122,9 @@ namespace SmartChainCity.Cidade
         /// <summary>A faixa do trecho no sentido de a para b (`ida`) ou de b para a; null se o trecho for curto demais.</summary>
         public static Faixa FaixaDe(GrafoRuas g, int trecho, bool ida)
         {
-            if (grafoDoCache != g) { cache.Clear(); grafoDoCache = g; }
+            // As faixas dependem das rotatórias (o corte no anel): refaz se a lista mudou (ela chega depois do grafo).
+            var na = Aneis?.Count ?? 0;
+            if (grafoDoCache != g || aneisNoCache != na) { cache.Clear(); anelDoNo.Clear(); grafoDoCache = g; aneisNoCache = na; }
             var chave = ((long)trecho << 1) | (ida ? 1L : 0L);
             if (cache.TryGetValue(chave, out var f)) return f;
             var pts = g.Pontos(trecho);
@@ -146,6 +173,48 @@ namespace SmartChainCity.Cidade
                 if ((r -= o.w) <= 0) return (o.f, o.m);
             var u = opcoes[opcoes.Count - 1];
             return (u.f, u.m);
+        }
+
+        /// <summary>
+        /// A volta na rotatória de um fim de rua (o ringConnector do vias.js): do fim de `a` ao começo de `b` (a mesma rua,
+        /// no outro sentido), pelo meio do anel (entre a ilha e a borda), com a ilha à esquerda do motorista. O raio vai
+        /// do da chegada até o do meio do anel nos primeiros 40° e volta ao da saída nos últimos 40°, sem degrau.
+        /// </summary>
+        public static List<Vector2> ConectorAnel(Faixa a, Faixa b, (float x, float z, float R, float r) anel, float passo = 1.5f)
+        {
+            var p0 = Along(a.pts, a.comprimento).p;
+            var p2 = Along(b.pts, 0).p;
+            var c = new Vector2(anel.x, anel.z);
+            var rc = (anel.r + anel.R) / 2;
+            float Ang(Vector2 q) => Mathf.Atan2(q.y - c.y, q.x - c.x);
+            float f0 = Ang(p0), f2 = Ang(p2);
+            float r0 = Vector2.Distance(p0, c), r2 = Vector2.Distance(p2, c);
+            // Ilha à esquerda: o ângulo (em x, z) diminui. A volta vai de f0 até f2 nesse sentido.
+            var volta = ((f0 - f2) % (2 * Mathf.PI) + 2 * Mathf.PI) % (2 * Mathf.PI);
+            if (volta < 0.3f) volta += 2 * Mathf.PI;
+            var n = Mathf.Max(8, Mathf.CeilToInt(volta * rc / passo));
+            var mistura = 40 * Mathf.Deg2Rad;
+            var pts = new List<Vector2>(n + 1) { p0 };
+            for (var k = 1; k < n; k++)
+            {
+                var s = volta * k / n;
+                var f = f0 - s;
+                var raio = s < mistura ? r0 + (rc - r0) * (s / mistura) : volta - s < mistura ? r2 + (rc - r2) * ((volta - s) / mistura) : rc;
+                pts.Add(c + new Vector2(Mathf.Cos(f), Mathf.Sin(f)) * raio);
+            }
+            pts.Add(p2);
+            return pts;
+        }
+
+        /// <summary>A curva de `a` para `b`: pelo anel na volta de um fim de rua com rotatória; senão, a Bézier.</summary>
+        public static List<Vector2> Conector(GrafoRuas g, Faixa a, Faixa b)
+        {
+            if (a.trecho == b.trecho)
+            {
+                var anel = AnelDo(g, a.para);
+                if (anel.HasValue) return ConectorAnel(a, b, anel.Value);
+            }
+            return Conector(a, b);
         }
 
         /// <summary>A curva pelo cruzamento, do fim de `a` ao começo de `b` (Bézier quadrática, como o connector do vias.js).</summary>
