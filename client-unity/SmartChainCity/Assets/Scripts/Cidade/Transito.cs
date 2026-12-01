@@ -2,7 +2,7 @@
 // avatar, andando pelas faixas do grafo das ruas (Vias.cs).
 // - Mão direita: cada carro segue a geometria da faixa do seu sentido (não há contramão nem saída da faixa).
 // - No fim da faixa, escolhe a saída (reto é o mais provável) e passa pelo cruzamento numa curva até a faixa nova;
-//   volta pelo mesmo trecho só no fim de rua.
+//   volta pelo mesmo trecho só no fim de rua (dando a volta na ilha, quando o fim de rua tem rotatória).
 // - Um carro por vez no cruzamento: quem chega primeiro entra; os outros esperam 1 m antes do fim da faixa.
 // - Distância pelo IDM: o carro da frente na mesma faixa (ou na curva para ela), o avatar na faixa e o carro do jogador
 //   (estacionado ou dirigindo) entram como obstáculos.
@@ -55,6 +55,9 @@ namespace SmartChainCity.Cidade
         void Awake()
         {
             if (baseCarro) CarroMalha.Base = baseCarro;
+            // As rotatórias dos finais de rua: a volta é pelo anel (a lista se enche quando a cidade termina de carregar).
+            var cidade = FindAnyObjectByType<CidadePittsburg>();
+            if (cidade) Vias.Aneis = cidade.RotatoriasWeb;
         }
 
         void Update()
@@ -169,7 +172,7 @@ namespace SmartChainCity.Cidade
                 else
                 {
                     c.s -= c.faixa.comprimento;
-                    c.curva = Vias.Conector(c.faixa, c.proxima);
+                    c.curva = Vias.Conector(grafo, c.faixa, c.proxima);
                     c.curvaComp = Vias.Comprimento(c.curva);
                     c.noReservado = c.faixa.para;
                     cruzamentos[c.noReservado] = c;

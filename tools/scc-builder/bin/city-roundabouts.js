@@ -10,12 +10,13 @@
  * nós "fim" (rua que acaba, longe da borda do quadrado) que caem no miolo de 200 m do quadrado são os finais de
  * rua. Cada um vira uma rotatória com o centro um pouco além do fim da rua (35% do raio), na direção dela.
  *
- * PREMISSAS: raio do anel = maior de 9 m e 1,15 × a largura; ilha = raio menos a pista (maior de 5,5 m e 0,65 ×
- * a largura); só ruas de 6 m ou mais (as de 4 a 5 m são becos e acessos de serviço) e trechos de 25 m ou mais
+ * PREMISSAS: raio do anel = maior de 9 m e 1,15 × a largura padrão (lib/road-width.js); ilha = raio menos a pista
+ * (maior de 5,5 m e 0,65 × a largura padrão); só ruas de 6 m ou mais medidas no asfalto original (as de 4 a 5 m são
+ * becos e acessos de serviço) e trechos de 25 m ou mais
  * (o resto é sobra do esqueleto); fora se o anel
  * encosta em outra rua (outra pista a menos do raio, fora da própria rua).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readCity, roadIndex } from './lib/road-index.js';
@@ -47,8 +48,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const { roadGraph, GRAPH } = await import(
   pathToFileURL(resolve(here, '../../../docs/proposta-cidade-realista/ruas-grafo.js')).href
 );
-const doc = await readCity(join(cityDir, 'cidade.glb'));
-const { isRoad, nearRoad, bbox, triangles } = roadIndex(doc);
+// Os finais de rua e a largura medida vêm do asfalto original (cidade-osm.glb): na malha nova, todas as ruas têm a
+// largura padrão (10 m ou mais) e o filtro dos becos (menos de 6 m) deixaria de valer, pondo rotatória em beco e em
+// acesso colado em outra rua. O teste de encostar em outra rua usa a malha nova (cidade.glb), a que aparece.
+const osmPath = join(cityDir, 'cidade-osm.glb');
+const osm = roadIndex(await readCity(existsSync(osmPath) ? osmPath : join(cityDir, 'cidade.glb')));
+const { isRoad: isRoadNow } = roadIndex(await readCity(join(cityDir, 'cidade.glb')));
+const { isRoad, nearRoad, bbox, triangles } = osm;
 
 const found = [];
 let tiles = 0,
@@ -86,7 +92,7 @@ for (let cz = bbox[1] + STEP / 2; cz < bbox[3] + STEP / 2; cz += STEP) {
         const a = (k / 24) * Math.PI * 2;
         const rel = Math.atan2(Math.sin(a - (h + Math.PI)), Math.cos(a - (h + Math.PI)));
         if (Math.abs(rel) < (70 * Math.PI) / 180) continue;
-        if (isRoad(x + Math.sin(a) * (R + 1), z + Math.cos(a) * (R + 1))) clash = true;
+        if (isRoadNow(x + Math.sin(a) * (R + 1), z + Math.cos(a) * (R + 1))) clash = true;
       }
       if (clash) continue;
       if (found.some((f) => Math.hypot(f.x - x, f.z - z) < f.R + R)) continue;

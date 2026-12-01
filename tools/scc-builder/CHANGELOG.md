@@ -14,6 +14,10 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
   rotatórias (`city-roundabouts.js`) usam a mesma largura por classe (10, 14
   ou 20 m). Acaba o dente da guia onde a rua mudava de largura e os carros
   saindo do asfalto.
+- **Rotatórias dos finais de rua** (`city-roundabouts.js`): os finais de rua e
+  o filtro dos becos voltam a usar o asfalto original (`cidade-osm.glb`); com
+  a malha de largura padrão, beco e acesso colado em outra rua ganhavam
+  rotatória, e o anel invadia a rua do lado.
 
 Primeira versão do SCC Builder, derivada do Convert3D v2.8.0 para a Smart
 Chain City (doc 13 §5), sem vínculo com a aplicação de origem.

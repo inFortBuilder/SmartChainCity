@@ -69,6 +69,9 @@ namespace SmartChainCity.Cidade
 
         readonly List<(float x, float z, float R, float r)> rotatoriasWeb = new List<(float, float, float, float)>();
 
+        /// <summary>As rotatórias dos finais de rua (centro, raio do anel e da ilha), em coordenadas do Three.js.</summary>
+        public IReadOnlyList<(float x, float z, float R, float r)> RotatoriasWeb => rotatoriasWeb;
+
         float[] poligonos;
         float[] areas;
         byte[] zonas;

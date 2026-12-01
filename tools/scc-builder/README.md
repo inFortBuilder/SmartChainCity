@@ -519,7 +519,7 @@ Usado na planta das rotatórias (`docs/desenvolvimento/street-view.md`, "Rotató
 
 #### Rotatórias nos finais de rua
 
-`bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`).
+`bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`). Os finais de rua e a largura medida vêm do asfalto original (`cidade-osm.glb`), porque na malha nova todas as ruas têm a largura padrão e o filtro dos becos (menos de 6 m) deixaria de valer. O teste de o anel encostar em outra rua usa a malha nova (`cidade.glb`), a que aparece no mapa.
 
 ```bash
 node bin/city-roundabouts.js ../../.local/cidades/pittsburg
