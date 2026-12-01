@@ -17,6 +17,8 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 - **Centro Administrativo num vão livre** (`city-civic.js`, `lib/civic.js`):
   primeiro o vão fora dos lotes mais perto do centro (opção `onlyFree`, busca
   de 5 m e 36 giros); só sem vão até 2 km o prédio ocupa lotes.
+- **`city-civic.js --centro x,z --angulo rad`**: o lugar escolhido à mão,
+  conferido como o vão livre (para com erro se houver lote, rua ou água).
 - **Rotatórias dos finais de rua** (`city-roundabouts.js`): os finais de rua e
   o filtro dos becos voltam a usar o asfalto original (`cidade-osm.glb`); com
   a malha de largura padrão, beco e acesso colado em outra rua ganhavam

@@ -632,16 +632,7 @@ function showLot(i) {
   highlight.visible = false;
 
   if (lots.civicLots.has(i)) {
-    const c = lots.civic;
-    const [w, h, d] = c.modelo.tamanho_m;
-    ficha.hidden = false;
-    ficha.innerHTML = `${fichaCab(`🏛️ ${c.nome}`)}<dl>
-      <dt>Situação</dt><dd>Prefeitura · não está à venda</dd>
-      <dt>Lote</dt><dd>PIT-${String(i + 1).padStart(6, '0')}</dd>
-      <dt>Terreno</dt><dd>${c.lotes.length} lotes unidos</dd>
-      <dt>Prédio</dt><dd>${fmt.format(Math.round(w))} × ${fmt.format(Math.round(d))} m, ${fmt.format(Math.round(h))} m</dd>
-      <dt>Do centro</dt><dd>${fmt.format(c.distancia_do_centro_m)} m</dd></dl>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">Sede do governo da cidade, no centro. Os lotes dele saíram da venda.</p>`;
+    showCivic(i);
     return;
   }
   const zone = lots.zonas[lots.zones[i]];
@@ -675,11 +666,33 @@ function showLot(i) {
   mercado?.decorateLot(i, ficha);
 }
 
+/**
+ * A ficha do Centro Administrativo. Ele fica num vão livre (sem lote embaixo, tools/scc-builder/bin/city-civic.js) ou,
+ * numa cidade sem vão, sobre lotes que saíram da venda; `i` é o lote clicado, quando houver.
+ */
+function showCivic(i = null) {
+  const ficha = $('[data-ficha]');
+  const c = lots.civic;
+  const [w, h, d] = c.modelo.tamanho_m;
+  const terreno = c.lotes.length ? `${c.lotes.length} lotes unidos` : 'vão livre entre as quadras, sem lote';
+  const nota = c.lotes.length
+    ? 'Sede do governo da cidade, no centro. Os lotes dele saíram da venda.'
+    : 'Sede do governo da cidade. Fica num vão entre as quadras: nenhum lote saiu da venda.';
+  ficha.hidden = false;
+  ficha.innerHTML = `${fichaCab(`🏛️ ${c.nome}`)}<dl>
+    <dt>Situação</dt><dd>Prefeitura · não está à venda</dd>
+    ${i != null ? `<dt>Lote</dt><dd>PIT-${String(i + 1).padStart(6, '0')}</dd>` : ''}
+    <dt>Terreno</dt><dd>${terreno}</dd>
+    <dt>Prédio</dt><dd>${fmt.format(Math.round(w))} × ${fmt.format(Math.round(d))} m, ${fmt.format(Math.round(h))} m</dd>
+    <dt>Do centro</dt><dd>${fmt.format(c.distancia_do_centro_m)} m</dd></dl>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">${nota}</p>`;
+}
+
 async function loadCivic() {
   const c = lots?.civic;
   if (!c) return;
   await loadLotsFor(c.lotes);
-  const lod = progressiveBuilding(c.modelo.lods.map((f) => `${BASE}/${f}`), c.centro, c.angulo);
+  const lod = progressiveBuilding(c.modelo.lods.map((f) => `${BASE}/${f}`), c.centro, c.angulo, civicFacade);
   await lod.ready;
 
   const go = document.createElement('button');
@@ -690,7 +703,8 @@ async function loadCivic() {
   go.addEventListener('click', () => {
     controls.target.set(c.centro[0], 110, c.centro[1]);
     camera.position.set(c.centro[0] + 520, 330, c.centro[1] + 520);
-    showLot(c.lotes[0]);
+    if (c.lotes.length) showLot(c.lotes[0]);
+    else showCivic();
   });
   $('[data-layers]').after(go);
   return lod;
@@ -759,7 +773,23 @@ function mergeByMaterial(root) {
   return out;
 }
 
-function progressiveBuilding(files, [x, z], angle) {
+// A fachada do Centro Administrativo (a mesma do Unity, CidadePittsburg.Fachada): vidro azul espelhado, concreto e
+// paredes em branco e o alumínio em grafite, pelo nome do material do glTF. O modelo não tem UV: o concreto fica liso
+// aqui (no Unity, ganha a textura de concreto pela projeção da face).
+const FACADE = {
+  vidro: new THREE.MeshStandardMaterial({ name: 'Vidro azul espelhado', color: 0x5c99eb, metalness: 0.35, roughness: 0.08, envMapIntensity: 1.3 }),
+  concreto: new THREE.MeshStandardMaterial({ name: 'Concreto branco', color: 0xf3f1ec, metalness: 0, roughness: 0.85 }),
+  aluminio: new THREE.MeshStandardMaterial({ name: 'Alumínio grafite', color: 0x383d45, metalness: 0.85, roughness: 0.4 }),
+};
+function civicFacade(material) {
+  const nome = (material?.name ?? '').toLowerCase();
+  if (nome.includes('vidro') || nome.includes('glass')) return FACADE.vidro;
+  if (['concreto', 'walls', 'default', 'paint'].some((k) => nome.includes(k))) return FACADE.concreto;
+  if (nome.startsWith('alu')) return FACADE.aluminio;
+  return material;
+}
+
+function progressiveBuilding(files, [x, z], angle, facade = null) {
   const lod = new THREE.LOD();
   lod.position.set(x, 3, z);
   lod.rotation.y = -angle;
@@ -775,7 +805,12 @@ function progressiveBuilding(files, [x, z], angle) {
   const load = (level) =>
     (level.loading ??= loadScene(level.url).then((obj) => {
       obj.traverse((o) => {
-        if (o.isMesh) o.castShadow = o.receiveShadow = true;
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        // LOD simplificado sem normal (o tools/scc-optimize as tira nos níveis leves): sem ela, o material com luz fica
+        // preto. Calcula aqui.
+        if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+        if (facade) o.material = Array.isArray(o.material) ? o.material.map(facade) : facade(o.material);
       });
       level.object = obj;
       show();

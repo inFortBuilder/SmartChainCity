@@ -3,6 +3,10 @@
  * Põe um prédio público (o Centro Administrativo) no centro da cidade.
  *
  *   node bin/city-civic.js <pasta-da-cidade> <pasta-do-predio> [--nome "Centro Administrativo"] [--margem 6]
+ *     [--centro x,z --angulo rad]
+ *
+ * Com --centro (e --angulo, em radianos), o prédio vai para o lugar escolhido à mão, conferido do mesmo jeito: a base
+ * com a praça fora dos lotes e no vão (a 4 m ou mais do asfalto). Sem lugar livre ali, o script para com erro.
  *
  * <pasta-da-cidade> é a saída do city-import.js (lotes.json, lotes.bin,
  * predios.json). <pasta-do-predio> tem os LODs e o <nome>.meta.json gerados
@@ -35,6 +39,8 @@ if (!cityDir || !buildingDir) {
 }
 const name = flag('nome', 'Centro Administrativo');
 const margin = Number(flag('margem', 6));
+const fixo = flag('centro', null)?.split(',').map(Number);
+const anguloFixo = flag('angulo', null) != null ? Number(flag('angulo', null)) : null;
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const lotsMeta = read(path.join(cityDir, 'lotes.json'));
@@ -76,16 +82,36 @@ if (fs.existsSync(glb)) {
 // Primeiro, o vão livre mais perto do centro (sem lote nenhum embaixo: a Prefeitura não ocupa lote à venda). Só sem
 // vão de tamanho bastante até 2 km, os lotes do lugar saem da venda (o comportamento antigo). A busca do vão é fina
 // (passo de 5 m e 36 giros): com 20 m e 12 giros, o prédio não cabia nos vãos perto do centro e ia parar no campo.
-const site =
-  (free &&
-    findCivicSite(rings, { w, d }, target, {
-      margin,
-      free,
-      onlyFree: true,
-      step: 5,
-      angles: 36,
-    })) ||
-  findCivicSite(rings, { w, d }, target, { margin, free });
+let site;
+if (fixo) {
+  // O lugar escolhido à mão (o Centro Administrativo de Pittsburg fica na borda da mancha urbana, de frente para o
+  // campo onde vai o parque): confere que cabe no vão, sem lote embaixo.
+  site = findCivicSite(rings, { w, d }, fixo, {
+    margin,
+    free: free ?? (() => false),
+    onlyFree: true,
+    radius: 0,
+    angle: anguloFixo ?? 0,
+  });
+  if (!site) {
+    console.error(
+      `O prédio não cabe livre em ${fixo.join(', ')} (giro ${anguloFixo ?? 0}): há lote, rua ou água embaixo.`
+    );
+    process.exit(2);
+  }
+  site.distance = Math.round(Math.hypot(fixo[0] - target[0], fixo[1] - target[1]));
+} else {
+  site =
+    (free &&
+      findCivicSite(rings, { w, d }, target, {
+        margin,
+        free,
+        onlyFree: true,
+        step: 5,
+        angles: 36,
+      })) ||
+    findCivicSite(rings, { w, d }, target, { margin, free });
+}
 if (!site) {
   console.error(`Nenhum lugar para ${w} × ${d} m a até 2 km do centro: diminua a --margem.`);
   process.exit(2);

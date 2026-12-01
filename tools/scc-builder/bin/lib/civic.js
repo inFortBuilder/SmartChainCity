@@ -90,7 +90,9 @@ export function footprintSamples(cx, cz, w, d, angle, step = 6) {
  * Com `onlyFree`, o prédio só vai para um vão inteiro fora dos lotes (`free` em toda a base): nenhum lote sai da
  * venda, e `lots` volta vazio.
  *
- * @param {{margin?: number, step?: number, radius?: number, angles?: number, onlyFree?: boolean}} [opts]
+ * Com `angle`, só esse giro é tentado (com `radius: 0`, confere um lugar escolhido à mão).
+ *
+ * @param {{margin?: number, step?: number, radius?: number, angles?: number, onlyFree?: boolean, angle?: number}} [opts]
  * @returns {{center: [number, number], angle: number, distance: number, lots: number[]} | null}
  */
 export function findCivicSite(rings, size, target, opts = {}) {
@@ -136,8 +138,11 @@ export function findCivicSite(rings, size, target, opts = {}) {
       }
     }
     for (const [cx, cz] of cand) {
-      for (let a = 0; a < angles; a++) {
-        const angle = (Math.PI * a) / angles;
+      const giros =
+        opts.angle != null
+          ? [opts.angle]
+          : Array.from({ length: angles }, (_, a) => (Math.PI * a) / angles);
+      for (const angle of giros) {
         const lots = tryAt(cx, cz, angle);
         if (lots) return { center: [cx, cz], angle, distance: r, lots };
       }

@@ -551,7 +551,9 @@ Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB
 1. **Primeiro, um vão livre:** a base toda fora dos lotes e a 4 m ou mais do asfalto (com o `cidade.glb` na pasta). A Prefeitura não fica em cima de lote, e nenhum lote sai da venda. A busca é fina (passo de 5 m e 36 giros), porque com passos maiores o prédio não cabia nos vãos perto do centro.
 2. **Só sem vão até 2 km:** a base pode ocupar lotes, que saem da venda e passam a ser da Prefeitura.
 
-Pittsburg: vão a 85 m do centro, sem lote embaixo.
+Com `--centro x,z` (e `--angulo`, em radianos), o prédio vai para um lugar escolhido à mão, conferido do mesmo jeito (a base com a praça livre, sem lote embaixo). Sem lugar livre ali, o script para com erro.
+
+Pittsburg fica na borda da mancha urbana, de frente para o campo onde vai o parque em volta dele: `--centro -208,5378.5 --angulo 0.2618`, a 220 m do centro, sem lote embaixo.
 
 ```bash
 node ../scc-optimize/scc-optimize.mjs edificio.glb ../../.local/cidades/pittsburg/civico --scale 0.01
