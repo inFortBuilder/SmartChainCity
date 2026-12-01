@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readCity, roadIndex } from './lib/road-index.js';
+import { roadWidth } from './lib/road-width.js';
 
 const [cityDir, ...flags] = process.argv.slice(2);
 if (!cityDir) {
@@ -73,8 +74,10 @@ for (let cz = bbox[1] + STEP / 2; cz < bbox[3] + STEP / 2; cz += STEP) {
         if (run >= 12) break;
       }
       const h = Math.atan2(n.x - back.x, n.z - back.z);
-      const R = Math.max(OPT.radiusMin, OPT.radiusK * e.width);
-      const r = R - Math.max(OPT.laneMin, OPT.laneK * e.width);
+      // A largura padrão da rua (lib/road-width.js), a mesma da malha e do grafo dos carros.
+      const w = roadWidth(e.width);
+      const R = Math.max(OPT.radiusMin, OPT.radiusK * w);
+      const r = R - Math.max(OPT.laneMin, OPT.laneK * w);
       const x = n.x + Math.sin(h) * R * OPT.ahead,
         z = n.z + Math.cos(h) * R * OPT.ahead;
       // O anel não pode encostar em outra rua: pontos do círculo (fora da boca, ±70° da rua) no asfalto.
@@ -91,7 +94,7 @@ for (let cz = bbox[1] + STEP / 2; cz < bbox[3] + STEP / 2; cz += STEP) {
         x: +x.toFixed(2),
         z: +z.toFixed(2),
         h: +h.toFixed(3),
-        w: e.width,
+        w,
         R: +R.toFixed(2),
         r: +r.toFixed(2),
       });

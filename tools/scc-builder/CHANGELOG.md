@@ -7,6 +7,14 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [0.1.0] — SCC Builder (em desenvolvimento)
 
+### Alterado
+
+- **Largura padrão das ruas** (`bin/lib/road-width.js`): a malha de ruas
+  (`city-streets-lots.js`), o grafo dos carros (`city-road-graph.js`) e as
+  rotatórias (`city-roundabouts.js`) usam a mesma largura por classe (10, 14
+  ou 20 m). Acaba o dente da guia onde a rua mudava de largura e os carros
+  saindo do asfalto.
+
 Primeira versão do SCC Builder, derivada do Convert3D v2.8.0 para a Smart
 Chain City (doc 13 §5), sem vínculo com a aplicação de origem.
 
