@@ -16,6 +16,11 @@ var SccPonte = {
     },
   },
 
+  // O fuso do navegador (minutos a somar ao UTC), para o relógio do celular mostrar a hora de onde o jogador está.
+  SccFusoMinutos: function () {
+    return -new Date().getTimezoneOffset();
+  },
+
   SccSocketAbrir__deps: ['$scc'],
   SccSocketAbrir: function (url) {
     var id = scc.proximo++;
