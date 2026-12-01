@@ -70,7 +70,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - a barra do topo com a logo da Smart Chain City (`Assets/Resources/Marca/logo-scc.png`, a mesma `logo-3d` do site), a cidade e o resumo; no street view, a logo também abre a barra;
   - o painel **Camadas** (Ruas, Água, Uso do solo, Ferrovias, Terreno e Lotes) e o **Ir ao Centro Administrativo**;
   - a **ficha do lote** ao clicar (situação, bairro, zona, área, gabarito, coeficiente, recuo, área construível e preço), com o lote contornado em branco.
-- `StreetViewCidade.cs`: o botão **Street view** e depois um clique numa rua põem o avatar ali, e **Voltar ao mapa** (ou Esc) devolve o mapa.
+- `StreetViewCidade.cs`: como no mapa web, arraste o **boneco** (o quadrado branco no canto de baixo) até a rua onde quer entrar. Solto fora do asfalto, ele vai para a rua mais perto (até 25 pixels da tela convertidos em metros, nunca menos de 40 m: com o mapa longe, um pixel vale vários metros). Um clique no boneco, sem arrastar, liga o modo antigo (clicar numa rua). **Voltar ao mapa** (ou Esc) devolve o mapa.
   - Os controles são os da web: WASD ou as setas, Shift corre, Espaço pula, o clique no chão anda até o ponto, arrastar gira a câmera e a roda aproxima.
   - O avatar é o `Jogador.cs` do Quarteirão (1,5 m/s andando e 4,2 m/s correndo), que agora também anda até um ponto clicado.
 - **A rua em volta do avatar** (`RuaViva.cs`, `Calcada.cs` e `RuasIndice.cs`): a calçada com o meio-fio de 15 cm, a guia de concreto e a sarjeta, as faixas de pedestre, os postes e as árvores. Tudo num raio de 40 m, refeito a cada 20 m numa thread de fundo.
@@ -170,7 +170,8 @@ As árvores do street view são o plátano comprado (SpeedTree 8, em `Assets/_Th
 
 Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Assets/Scripts/Servicos/`, e o HUD em `HudCidade.cs`.
 
-- **Cortinas Jogo e Camadas** (como o `cortinas.js`): painéis colados na borda esquerda, um aberto por vez, pelas abas; o × fecha.
+- **Cortinas Jogo e Camadas** (como o `cortinas.js`): painéis colados na borda esquerda, um aberto por vez. As abas ficam em pé, na borda da tela ou da cortina aberta, com o ícone e o nome; a aba ou o – fecha.
+- **Visual do HUD** (como o mapa web): painéis, cartões, botões e campos com cantos arredondados; o Mercado é uma pílula branca com o carrinho.
 - **Jogo** (`Sessao.cs`, o login do `servidor.js`):
   - **Login:** entra com um código de 6 dígitos mandado por e-mail; na máquina local, o código sai no log do gateway. O captcha do gateway (ALTCHA, SHA-256) é resolvido aqui, como na web.
   - **Painel:** logado, mostra o e-mail, a profissão e a raridade do avatar (game-core), os saldos THALER e SCITY (economy) e as barras dos atributos.
@@ -202,18 +203,17 @@ O celular do street view (`Celular.cs`), como o `celular.js`.
 
 - **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
 - **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
-  - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
-  - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro, EWgo e Loja na grade (com sombra suave sob os ícones), e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
-  - **Ícones:** squircle (a superelipse do iOS) de 192 px, no padrão dos ícones do iPhone: um símbolo só, grande e grosso (uns 60% do ícone), com gradiente e sombra suave. As texturas têm mipmaps com filtro trilinear; sem eles, a redução para uns 45 px na tela granulava os ícones.
-    - Carteira: cartões coloridos saindo da carteira.
-    - Status: coração no fundo branco.
-    - Cidade: prédios brancos com janelas grandes e o sol.
-    - Carro: de perfil, branco, com os vidros vazados e as rodas.
-    - Mapas: mapa verde com ruas brancas, a avenida azul, a via amarela e o ponto vermelho.
-    - Loja: cesta branca no amarelo.
-    - EWgo: a logo de verdade (`Resources/Marca/ewgo-logo.png`, do site ewgo.com.br) sobre o azul-noite.
-
-    O estilo segue a referência de ícones do iOS: gradiente suave e um símbolo simples.
+  - **Aparelho:** proporção 19,5:9, a moldura escura do celular.js com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
+  - **Início** (o modelo do `celular.js`): o papel de parede do mapa web (laranja, roxo e azul), o widget de vidro com a data por extenso, a hora e o tempo, Carteira, Status, Carro, EWgo, Cidade e Loja na grade, a dica "C abre e fecha · Esc volta" e o dock com Conversas e Mapas.
+  - **Ícones** (os mesmos do `celular.js`): squircle de 192 px com o gradiente de 160° de cada app e o símbolo branco do SVG do mapa web, convertido para funções de distância (a mesma figura nos dois clientes). As texturas têm mipmaps com filtro trilinear; sem eles, a redução para uns 45 px na tela granulava os ícones.
+    - Carteira (verde): a carteira de traço com o cartão.
+    - Status (rosa): o coração cheio.
+    - Carro (laranja): o carro de traço.
+    - Cidade (azul-esverdeado): os prédios de traço.
+    - Conversas (verde): o balão cheio com o fone.
+    - Mapas (azul): o pino cheio.
+    - Loja (amarelo, só no Unity): a cesta no mesmo traço.
+    - EWgo: a logo de verdade (`Resources/Marca/ewgo-logo.png`, do site ewgo.com.br) sobre o fundo escuro do app.
 
     As Conversas imitam o ícone de um mensageiro verde (balão com fone), com o mesmo desenho do mapa web, sem usar o logotipo real.
   - **Apps:** modo escuro do iOS, com "‹ Início" em azul, título grande, cartões arredondados (estilos 9-slice) e botões azuis.

@@ -10,6 +10,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace SmartChainCity.Cidade
 {
@@ -69,6 +70,8 @@ namespace SmartChainCity.Cidade
 
         void Update()
         {
+            ArrastarBoneco();
+            MostrarAlvoDoBoneco();
             if (!enquadrou && cidade && cidade.Pronto && cameraMapa)
             {
                 cameraMapa.Enquadrar(cidade.Centro);
@@ -122,20 +125,54 @@ namespace SmartChainCity.Cidade
         void Estilos()
         {
             if (painel != null) return;
-            painel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(14, 14, 12, 12), normal = { background = Cor(new Color(0.06f, 0.09f, 0.16f, 0.88f)) } };
+            // Cantos arredondados (9-slice do VisualCelular), como os painéis "glass" do mapa web.
+            painel = VisualCelular.Fatia(14, new Color(0.06f, 0.09f, 0.16f, 0.88f));
+            painel.padding = new RectOffset(14, 14, 12, 12);
             titulo = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
             cabecalho = new GUIStyle(titulo) { fontSize = 17 };
             texto = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, normal = { textColor = new Color(0.86f, 0.89f, 0.94f) } };
             mudo = new GUIStyle(texto) { normal = { textColor = new Color(0.6f, 0.65f, 0.73f) } };
             rotulo = new GUIStyle(texto) { normal = { textColor = new Color(0.6f, 0.65f, 0.73f) } };
             valor = new GUIStyle(texto) { alignment = TextAnchor.UpperRight, wordWrap = false, normal = { textColor = Color.white } };
-            botao = new GUIStyle(GUI.skin.button) { fontSize = 12, padding = new RectOffset(10, 10, 6, 6), normal = { background = Cor(new Color(0.16f, 0.2f, 0.28f)), textColor = Color.white }, hover = { background = Cor(new Color(0.22f, 0.27f, 0.36f)), textColor = Color.white } };
+            botao = Arredondado(new Color(0.16f, 0.2f, 0.28f), new Color(0.22f, 0.27f, 0.36f), Color.white);
             minha = new GUIStyle(texto) { normal = { textColor = new Color(0.55f, 0.86f, 0.42f) } };
-            cartao = new GUIStyle(GUI.skin.box) { normal = { background = Cor(new Color(1f, 1f, 1f, 0.05f)) } };
+            cartao = VisualCelular.Fatia(10, new Color(1f, 1f, 1f, 0.06f));
             preco = new GUIStyle(texto) { fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = new Color(0.98f, 0.75f, 0.14f) } };
             fundoBarra = Cor(new Color(1f, 1f, 1f, 0.12f));
             cheioBarra = Cor(new Color(0.55f, 0.86f, 0.05f));
-            botaoAzul = new GUIStyle(botao) { fontStyle = FontStyle.Bold, normal = { background = Cor(new Color(0.23f, 0.51f, 0.96f)), textColor = Color.white }, hover = { background = Cor(new Color(0.15f, 0.39f, 0.92f)), textColor = Color.white } };
+            botaoAzul = Arredondado(new Color(0.23f, 0.51f, 0.96f), new Color(0.15f, 0.39f, 0.92f), Color.white);
+            botaoAzul.fontStyle = FontStyle.Bold;
+            botaoBranco = Arredondado(Color.white, new Color(0.93f, 0.95f, 0.98f), new Color(0.07f, 0.09f, 0.15f), 18);
+            botaoBranco.fontStyle = FontStyle.Bold;
+            botaoBranco.fontSize = 13;
+            aba = VisualCelular.Fatia(12, new Color(0.13f, 0.17f, 0.25f, 0.92f));
+            abaAtiva = VisualCelular.Fatia(12, new Color(0.13f, 0.42f, 0.5f, 0.95f));
+            textoAba = new GUIStyle(titulo) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
+            // O resto do IMGUI (o botão do celular, os campos de texto) também com cantos arredondados.
+            GUI.skin.button.normal.background = botao.normal.background;
+            GUI.skin.button.hover.background = botao.hover.background;
+            GUI.skin.button.active.background = botao.active.background;
+            GUI.skin.button.border = botao.border;
+            GUI.skin.button.normal.textColor = GUI.skin.button.hover.textColor = Color.white;
+            var fundoCampo = VisualCelular.Fatia(8, new Color(0.03f, 0.05f, 0.1f, 0.9f)).normal.background;
+            GUI.skin.textField.normal.background = GUI.skin.textField.hover.background = GUI.skin.textField.focused.background = fundoCampo;
+            GUI.skin.textField.border = new RectOffset(8, 8, 8, 8);
+            GUI.skin.textField.padding = new RectOffset(8, 8, 5, 5);
+        }
+
+        GUIStyle botaoBranco, aba, abaAtiva, textoAba;
+
+        /// <summary>Botão de cantos arredondados: a cor, a do hover (e a do clique, um pouco mais escura) e o texto.</summary>
+        static GUIStyle Arredondado(Color cor, Color sobre, Color textoCor, int raio = 8)
+        {
+            var s = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(10, 10, 6, 6), border = new RectOffset(raio, raio, raio, raio),
+                normal = { background = VisualCelular.Fatia(raio, cor).normal.background, textColor = textoCor },
+                hover = { background = VisualCelular.Fatia(raio, sobre).normal.background, textColor = textoCor },
+                active = { background = VisualCelular.Fatia(raio, Color.Lerp(cor, Color.black, 0.15f)).normal.background, textColor = textoCor },
+            };
+            return s;
         }
 
         Rect Painel(Rect r)
@@ -183,12 +220,20 @@ namespace SmartChainCity.Cidade
         /// O ponto da tela (em pixels, y de baixo para cima, como o Input System) cai num painel? Medido na hora do
         /// clique: um clique que chega junto com o movimento do mouse (num quadro só) não usa a posição velha.
         /// </summary>
-        bool PainelEm(Vector2 tela)
+        /// <summary>O ponto da tela (pixels, y de baixo para cima) cai num painel desenhado (sem contar o arrasto do boneco)?</summary>
+        bool SobrePainel(Vector2 tela)
         {
             var p = new Vector2(tela.x, Screen.height - tela.y);
             foreach (var r in paineis) if (r.Contains(p)) return true;
+            return false;
+        }
+
+        bool PainelEm(Vector2 tela)
+        {
+            if (apertouBoneco || Time.frameCount - soltouNoQuadro <= 1) return true;
+            if (SobrePainel(tela)) return true;
             // O celular (street view) desenha por conta própria: a área dele também segura o clique.
-            if (streetView && streetView.Ativo && Celular.AreaNaTela.Contains(p)) return true;
+            if (streetView && streetView.Ativo && Celular.AreaNaTela.Contains(new Vector2(tela.x, Screen.height - tela.y))) return true;
             return false;
         }
 
@@ -234,22 +279,42 @@ namespace SmartChainCity.Cidade
 
         void Cortinas(float w, float h)
         {
-            if (cortina == null)
-            {
-                // Fechadas: as abas na borda.
-                var a = Painel(new Rect(10, Topo, 92, 76));
-                if (GUI.Button(new Rect(a.x + 6, a.y + 6, 80, 30), "Jogo", botao)) cortina = "jogo";
-                if (GUI.Button(new Rect(a.x + 6, a.y + 40, 80, 30), "Camadas", botao)) cortina = "camadas";
-                return;
-            }
+            // As abas na borda esquerda (ou na borda da cortina aberta), como no cortinas.js: o ícone e o nome em pé.
+            var borda = cortina == null ? 0f : 10 + LarguraCortina;
+            if (Aba(new Rect(borda, Topo + 6, 38, 92), "Jogo", "jogo", new Color(0.66f, 0.55f, 0.98f)))
+                cortina = cortina == "jogo" ? null : "jogo";
+            if (Aba(new Rect(borda, Topo + 104, 38, 112), "Camadas", "camadas", new Color(0.38f, 0.76f, 0.98f)))
+                cortina = cortina == "camadas" ? null : "camadas";
+            if (cortina == null) return;
             var r = Painel(new Rect(10, Topo, LarguraCortina, h - Topo - 10));
-            // As duas abas no alto da cortina aberta, e o × para fechar.
-            if (GUI.Button(new Rect(r.x + 10, r.y + 10, 90, 28), "Jogo", cortina == "jogo" ? botaoAzul : botao)) cortina = "jogo";
-            if (GUI.Button(new Rect(r.x + 104, r.y + 10, 90, 28), "Camadas", cortina == "camadas" ? botaoAzul : botao)) cortina = "camadas";
-            if (GUI.Button(new Rect(r.x + r.width - 38, r.y + 10, 28, 28), "×", botao)) cortina = null;
+            // O título da cortina e o – para fechar (as abas ficam na borda).
+            GUI.Label(new Rect(r.x + 14, r.y + 12, r.width - 60, 24), cortina == "jogo" ? "Jogo no servidor" : "Camadas", titulo);
+            if (GUI.Button(new Rect(r.x + r.width - 38, r.y + 10, 28, 28), "-", new GUIStyle(botao) { fontSize = 16, fontStyle = FontStyle.Bold })) cortina = null;
             var area = new Rect(r.x + 14, r.y + 50, r.width - 28, r.height - 60);
             if (cortina == "jogo") Jogo(area);
             else Camadas(area);
+        }
+
+        /// <summary>
+        /// Uma aba lateral: colada na borda (só os cantos da direita aparecem arredondados), com o ícone no alto e o nome
+        /// em pé, lido de baixo para cima. Devolve o clique.
+        /// </summary>
+        bool Aba(Rect r, string nome, string id, Color corIcone)
+        {
+            var ativa = cortina == id;
+            // A aba começa 12 px antes da borda: os cantos da esquerda ficam escondidos atrás dela.
+            GUI.Box(new Rect(r.x - 12, r.y, r.width + 12, r.height), GUIContent.none, ativa ? abaAtiva : aba);
+            paineis.Add(new Rect(r.x * escala, r.y * escala, r.width * escala, r.height * escala));
+            var antes = GUI.color;
+            GUI.color = corIcone;
+            GUI.DrawTexture(new Rect(r.x + 10, r.y + 9, 18, 18), VisualCelular.Simbolo(id));
+            GUI.color = antes;
+            var centro = new Vector2(r.x + r.width / 2, r.y + 32 + (r.height - 32) / 2);
+            var m = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-90, centro * escala);
+            GUI.Label(new Rect(centro.x - 40, centro.y - 10, 80, 20), nome, textoAba);
+            GUI.matrix = m;
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
         // ------------------------------------------------------------ Jogo (sessão, avatar e saldos)
@@ -464,13 +529,19 @@ namespace SmartChainCity.Cidade
 
         void Mercado(float w, float h)
         {
-            var b = new Rect(w - 130, h - 100, 120, 36);
+            // O botão do mapa web: pílula branca com o carrinho.
+            var b = new Rect(w - 138, h - 108, 124, 38);
             paineis.Add(new Rect(b.x * escala, b.y * escala, b.width * escala, b.height * escala));
-            if (GUI.Button(b, mercadoAberto ? "Fechar mercado" : "Mercado", botao))
+            if (GUI.Button(b, GUIContent.none, botaoBranco))
             {
                 mercadoAberto = !mercadoAberto;
                 if (mercadoAberto) leilao?.Atualizar();
             }
+            var antes = GUI.color;
+            GUI.color = new Color(0.07f, 0.09f, 0.15f);
+            GUI.DrawTexture(new Rect(b.x + 14, b.y + 10, 18, 18), VisualCelular.Simbolo("carrinho"));
+            GUI.color = antes;
+            GUI.Label(new Rect(b.x + 36, b.y, b.width - 44, b.height), mercadoAberto ? "Fechar" : "Mercado", new GUIStyle(botaoBranco) { normal = { background = null, textColor = botaoBranco.normal.textColor }, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(4, 0, 0, 0) });
             if (!mercadoAberto || !leilao) return;
             var r = Painel(new Rect(w - 370, Topo, 360, h - Topo - 114));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 200, 22), "Mercado", titulo);
@@ -573,6 +644,116 @@ namespace SmartChainCity.Cidade
             if (nota != null) GUI.Label(new Rect(r.x + 14, y + 4, r.width - 28, 40), nota, mudo);
         }
 
+        // O boneco do mapa web: arrasta do canto até a rua onde quer entrar no street view. Um clique sem arrastar liga o
+        // modo antigo (clicar numa rua). Solto fora da rua, ele vai para a rua mais perto (até 25 pixels da tela, mín. 40 m).
+        bool arrastandoBoneco, apertouBoneco;
+        Vector2 posBoneco;
+        Rect botaoBoneco;
+        int soltouNoQuadro = -10; // a soltura não vira clique no mapa (a câmera lê o mouse no mesmo quadro ou no seguinte)
+
+        /// <summary>Fim do arrasto (no ponto da tela, em GUI): entra na rua, ou, sem arrastar, liga o modo de clicar.</summary>
+        void TerminarArrasto(Vector2 gui)
+        {
+            apertouBoneco = false;
+            soltouNoQuadro = Time.frameCount;
+            if (!botaoBoneco.Contains(gui)) arrastandoBoneco = true;
+            if (arrastandoBoneco) SoltarBoneco(gui);
+            else streetView.Escolhendo = !streetView.Escolhendo;
+            arrastandoBoneco = ArrastandoBoneco = false;
+        }
+
+        /// <summary>
+        /// Garantia: se a soltura do mouse não chegou ao IMGUI (o botão já está solto no Input System há meio segundo),
+        /// termina o arrasto onde o mouse está.
+        /// </summary>
+        void ArrastarBoneco()
+        {
+            if (!apertouBoneco) { semBotao = 0; return; }
+            var m = Mouse.current;
+            if (m == null || m.leftButton.isPressed) { semBotao = 0; return; }
+            semBotao += Time.unscaledDeltaTime;
+            if (semBotao < 0.5f) return;
+            var px = m.position.ReadValue();
+            TerminarArrasto(new Vector2(px.x / escala, (Screen.height - px.y) / escala));
+        }
+
+        float semBotao;
+
+        // ---------------------------------------------------------------- o retorno visual do arrasto (como no streetview.js)
+        LineRenderer anelAlvo;
+        Material materialAnel;
+        bool ruasAzuis;
+        static readonly Color AzulRuas = new Color(0.45f, 0.72f, 1f); // clara: a cor multiplica a textura do asfalto
+
+        /// <summary>
+        /// Enquanto o boneco é arrastado: as ruas ficam azuis e um anel no chão, sob o mouse, fica verde em cima de rua e
+        /// vermelho fora dela (o mesmo retorno do mapa web).
+        /// </summary>
+        void MostrarAlvoDoBoneco()
+        {
+            PintarRuas(arrastandoBoneco);
+            if (!arrastandoBoneco || !cidade || !cameraMapa)
+            {
+                if (anelAlvo) anelAlvo.enabled = false;
+                return;
+            }
+            if (!anelAlvo)
+            {
+                var go = new GameObject("Alvo do boneco");
+                go.transform.SetParent(transform, false);
+                anelAlvo = go.AddComponent<LineRenderer>();
+                anelAlvo.loop = true;
+                anelAlvo.positionCount = 40;
+                anelAlvo.useWorldSpace = true;
+                materialAnel = new Material(materialDestaque);
+                anelAlvo.sharedMaterial = materialAnel;
+            }
+            var tela = new Vector2(posBoneco.x * escala, Screen.height - posBoneco.y * escala);
+            if (SobrePainel(tela) || !cameraMapa.PontoNoPlano(tela, CidadePittsburg.AlturaRuas, out var ponto))
+            {
+                anelAlvo.enabled = false;
+                return;
+            }
+            var web = CidadePittsburg.ParaWeb(ponto);
+            var naRua = cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y);
+            var cor = naRua ? new Color(0.13f, 0.77f, 0.37f) : new Color(0.94f, 0.27f, 0.27f);
+            materialAnel.color = cor;
+            if (materialAnel.HasProperty("_BaseColor")) materialAnel.SetColor("_BaseColor", cor);
+            anelAlvo.startColor = anelAlvo.endColor = cor;
+            // O tamanho acompanha a distância da câmera (como o ring.scale do mapa web).
+            var raio = Mathf.Max(4f, Vector3.Distance(cameraMapa.transform.position, ponto) / 60f);
+            anelAlvo.widthMultiplier = raio * 0.25f;
+            for (var i = 0; i < 40; i++)
+            {
+                var a = i / 40f * Mathf.PI * 2;
+                anelAlvo.SetPosition(i, ponto + new Vector3(Mathf.Cos(a) * raio, 0.6f, Mathf.Sin(a) * raio));
+            }
+            anelAlvo.enabled = true;
+        }
+
+        /// <summary>Pinta (ou despinta) a camada das ruas de azul, sem mexer no material (MaterialPropertyBlock).</summary>
+        void PintarRuas(bool azul)
+        {
+            if (azul == ruasAzuis || !cidade || !cidade.Camadas.TryGetValue("roads", out var ruas) || !ruas) return;
+            ruasAzuis = azul;
+            var bloco = new MaterialPropertyBlock();
+            foreach (var rend in ruas.GetComponentsInChildren<Renderer>())
+            {
+                if (!azul) { rend.SetPropertyBlock(null); continue; }
+                rend.GetPropertyBlock(bloco);
+                bloco.SetColor("_BaseColor", AzulRuas);
+                bloco.SetColor("baseColorFactor", AzulRuas);
+                bloco.SetColor("_Color", AzulRuas);
+                rend.SetPropertyBlock(bloco);
+            }
+        }
+        string avisoBoneco;
+        float avisoAte;
+        GrafoRuas grafoRuas;
+
+        /// <summary>Arrastando o boneco: a câmera do mapa não gira enquanto isso.</summary>
+        public static bool ArrastandoBoneco { get; private set; }
+
         void Boneco(float w, float h)
         {
             if (!streetView || !cidade || !cidade.Pronto) return;
@@ -582,9 +763,106 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(r.x + 14, r.y + 12, 230, 22), "Clique numa rua do mapa para entrar", texto);
                 if (GUI.Button(new Rect(r.x + r.width - 90, r.y + 8, 78, 28), "Cancelar", botao)) streetView.Escolhendo = false;
             }
-            var b = new Rect(w - 130, h - 54, 120, 40);
+            if (avisoBoneco != null && Time.unscaledTime < avisoAte)
+            {
+                var r = Painel(new Rect(w / 2 - 200, h - 64, 400, 40));
+                GUI.Label(new Rect(r.x + 14, r.y + 11, r.width - 28, 20), avisoBoneco, texto);
+            }
+            var b = new Rect(w - 56, h - 58, 42, 42);
             paineis.Add(new Rect(b.x * escala, b.y * escala, b.width * escala, b.height * escala));
-            if (GUI.Button(b, streetView.Escolhendo ? "Escolha a rua" : "Street view", botaoAzul)) streetView.Escolhendo = !streetView.Escolhendo;
+            GUI.Box(b, GUIContent.none, botaoBranco);
+            var laranja = new Color(0.98f, 0.55f, 0.09f);
+            var antes = GUI.color;
+            GUI.color = arrastandoBoneco ? new Color(laranja.r, laranja.g, laranja.b, 0.35f) : laranja;
+            GUI.DrawTexture(new Rect(b.x + 9, b.y + 7, 24, 28), VisualCelular.Simbolo("pessoa"), ScaleMode.ScaleToFit);
+            GUI.color = antes;
+
+            // O arrasto todo pelo IMGUI: o aperto no botão prende o mouse (hotControl), e os eventos seguintes chegam
+            // mesmo fora do botão. O rawType pega a soltura também quando outro controle já usou o evento.
+            botaoBoneco = b;
+            var id = GUIUtility.GetControlID(FocusType.Passive);
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && b.Contains(e.mousePosition))
+            {
+                GUIUtility.hotControl = id;
+                apertouBoneco = true;
+                arrastandoBoneco = ArrastandoBoneco = false;
+                posBoneco = e.mousePosition;
+                e.Use();
+            }
+            else if (apertouBoneco && (e.rawType == EventType.MouseDrag || e.rawType == EventType.MouseMove))
+            {
+                posBoneco = e.mousePosition;
+                if (!b.Contains(posBoneco)) arrastandoBoneco = ArrastandoBoneco = true;
+                if (e.type != EventType.Used) e.Use();
+            }
+            else if (apertouBoneco && e.rawType == EventType.MouseUp)
+            {
+                if (GUIUtility.hotControl == id) GUIUtility.hotControl = 0;
+                TerminarArrasto(e.mousePosition);
+                if (e.type != EventType.Used) e.Use();
+            }
+            if (arrastandoBoneco)
+            {
+                // O boneco segue o mouse, com a dica embaixo.
+                GUI.color = laranja;
+                GUI.DrawTexture(new Rect(posBoneco.x - 14, posBoneco.y - 38, 28, 34), VisualCelular.Simbolo("pessoa"), ScaleMode.ScaleToFit);
+                GUI.color = antes;
+                GUI.Label(new Rect(posBoneco.x - 90, posBoneco.y + 2, 180, 18), "Solte o boneco numa rua (azul)", new GUIStyle(textoAba) { fontSize = 11 });
+            }
+        }
+
+        /// <summary>Solta o boneco no ponto da tela (GUI): entra no street view na rua dali ou na mais perto.</summary>
+        void SoltarBoneco(Vector2 gui)
+        {
+            var tela = new Vector2(gui.x * escala, Screen.height - gui.y * escala);
+            if (SobrePainel(tela) || !cameraMapa.PontoNoPlano(tela, CidadePittsburg.AlturaRuas, out var p))
+            {
+                Avisar("Solte o boneco numa rua do mapa.");
+                return;
+            }
+            var web = CidadePittsburg.ParaWeb(p);
+            if (cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y))
+            {
+                streetView.Entrar(p);
+                return;
+            }
+            // O anel ficou vermelho, mas perto de uma rua: entra nela (o asfalto visto de longe é fino na tela).
+            // Fora do asfalto: o ponto mais perto da linha do meio das ruas. O alcance segue o zoom: 25 pixels da tela
+            // em metros (com o mapa longe, um pixel vale vários metros), e nunca menos de 40 m.
+            if (!grafoRuas) grafoRuas = FindAnyObjectByType<GrafoRuas>();
+            var alcance = 40f;
+            if (cameraMapa.PontoNoPlano(tela + new Vector2(25, 0), CidadePittsburg.AlturaRuas, out var q25))
+                alcance = Mathf.Max(40f, Vector3.Distance(p, q25));
+            if (grafoRuas && grafoRuas.Pronto)
+            {
+                var melhor = float.MaxValue;
+                var alvo = web;
+                foreach (var t in grafoRuas.TrechosPerto(web.x, web.y, alcance))
+                {
+                    var pts = grafoRuas.Pontos(t);
+                    for (var k = 1; k < pts.Count; k++)
+                    {
+                        var d = pts[k] - pts[k - 1];
+                        var u = d.sqrMagnitude > 0 ? Mathf.Clamp01(Vector2.Dot(web - pts[k - 1], d) / d.sqrMagnitude) : 0;
+                        var q = pts[k - 1] + d * u;
+                        var dist = Vector2.Distance(q, web);
+                        if (dist < melhor) { melhor = dist; alvo = q; }
+                    }
+                }
+                if (melhor <= alcance)
+                {
+                    streetView.Entrar(CidadePittsburg.ParaUnity(alvo.x, CidadePittsburg.AlturaRuas, alvo.y));
+                    return;
+                }
+            }
+            Avisar("Aqui não é rua. Solte o boneco numa rua azul.");
+        }
+
+        void Avisar(string msg)
+        {
+            avisoBoneco = msg;
+            avisoAte = Time.unscaledTime + 3f;
         }
 
         void BarraStreetView(float w)
