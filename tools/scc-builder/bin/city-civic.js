@@ -8,6 +8,10 @@
  * predios.json). <pasta-do-predio> tem os LODs e o <nome>.meta.json gerados
  * pelo tools/scc-optimize (preset SCC). Grava civico.json na pasta da cidade:
  * onde o prédio fica, girado quanto, e quais lotes saem da venda.
+ *
+ * O lugar é o vão livre mais perto do centro (fora dos lotes e a 4 m ou mais do
+ * asfalto): a Prefeitura não fica em cima de lote. Só sem vão do tamanho dela
+ * até 2 km, ela ocupa lotes, que saem da venda.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,7 +73,19 @@ if (fs.existsSync(glb)) {
   ]);
   free = (x, z) => !isRoad(x, z) && ring.every(([ox, oz]) => !isRoad(x + ox, z + oz));
 }
-const site = findCivicSite(rings, { w, d }, target, { margin, free });
+// Primeiro, o vão livre mais perto do centro (sem lote nenhum embaixo: a Prefeitura não ocupa lote à venda). Só sem
+// vão de tamanho bastante até 2 km, os lotes do lugar saem da venda (o comportamento antigo). A busca do vão é fina
+// (passo de 5 m e 36 giros): com 20 m e 12 giros, o prédio não cabia nos vãos perto do centro e ia parar no campo.
+const site =
+  (free &&
+    findCivicSite(rings, { w, d }, target, {
+      margin,
+      free,
+      onlyFree: true,
+      step: 5,
+      angles: 36,
+    })) ||
+  findCivicSite(rings, { w, d }, target, { margin, free });
 if (!site) {
   console.error(`Nenhum lugar para ${w} × ${d} m a até 2 km do centro: diminua a --margem.`);
   process.exit(2);

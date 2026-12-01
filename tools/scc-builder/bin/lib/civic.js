@@ -87,7 +87,10 @@ export function footprintSamples(cx, cz, w, d, angle, step = 6) {
  * @param {Array<Array<[number, number]>>} rings
  * @param {{w: number, d: number}} size base do prédio em metros
  * @param {[number, number]} target centro da cidade
- * @param {{margin?: number, step?: number, radius?: number, angles?: number}} [opts]
+ * Com `onlyFree`, o prédio só vai para um vão inteiro fora dos lotes (`free` em toda a base): nenhum lote sai da
+ * venda, e `lots` volta vazio.
+ *
+ * @param {{margin?: number, step?: number, radius?: number, angles?: number, onlyFree?: boolean}} [opts]
  * @returns {{center: [number, number], angle: number, distance: number, lots: number[]} | null}
  */
 export function findCivicSite(rings, size, target, opts = {}) {
@@ -98,6 +101,7 @@ export function findCivicSite(rings, size, target, opts = {}) {
   const index = opts.index ?? lotIndex(rings);
   // Ponto fora de lote: aceito se `free(x, z)` (o vão entre os fundos dos lotes, longe da rua); sem `free`, não.
   const free = opts.free ?? (() => false);
+  const onlyFree = opts.onlyFree ?? false;
   const w = size.w + 2 * margin;
   const d = size.d + 2 * margin;
 
@@ -106,12 +110,18 @@ export function findCivicSite(rings, size, target, opts = {}) {
     const pts = footprintSamples(cx, cz, w, d, angle);
     const order = [0, pts.length - 1, Math.floor(pts.length / 2)];
     const covered = new Set();
-    for (const k of order) if (index.lotAt(...pts[k]) < 0 && !free(...pts[k])) return null;
+    for (const k of order) {
+      const lot = index.lotAt(...pts[k]);
+      if (onlyFree ? lot >= 0 || !free(...pts[k]) : lot < 0 && !free(...pts[k])) return null;
+    }
     for (const [x, z] of pts) {
       const lot = index.lotAt(x, z);
-      if (lot >= 0) covered.add(lot);
-      else if (!free(x, z)) return null;
+      if (lot >= 0) {
+        if (onlyFree) return null;
+        covered.add(lot);
+      } else if (!free(x, z)) return null;
     }
+    if (onlyFree) return [];
     return covered.size ? [...covered].sort((a, b) => a - b) : null;
   };
 
