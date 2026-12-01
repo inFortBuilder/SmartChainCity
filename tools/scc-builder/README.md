@@ -521,15 +521,15 @@ Usado na planta das rotatórias (`docs/desenvolvimento/street-view.md`, "Rotató
 
 #### Rotatórias nos finais de rua
 
-`bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`). Os finais de rua e a largura medida vêm do asfalto original (`cidade-osm.glb`), porque na malha nova todas as ruas têm a largura padrão e o filtro dos becos (menos de 6 m) deixaria de valer. O teste de o anel encostar em outra rua usa a malha nova (`cidade.glb`), a que aparece no mapa.
+`bin/city-roundabouts.js` acha os finais de rua sem saída da cidade inteira e grava `rotatorias.json` na pasta da cidade. O mapa desenha uma rotatória em cada um (`docs/proposta-cidade-realista/rotatorias.js`). Os finais de rua vêm do asfalto original (`cidade-osm.glb`), o mesmo de onde a malha nova saiu. O teste de o anel encostar em outra rua usa a malha nova (`cidade.glb`), a que aparece no mapa.
 
 ```bash
 node bin/city-roundabouts.js ../../.local/cidades/pittsburg
 ```
 
-Ele roda o grafo das ruas do street view (`ruas-grafo.js`) em quadrados de 240 m, a cada 200 m, com o asfalto do `cidade.glb` lido por `bin/lib/road-index.js`. Fica só com as ruas de 6 m ou mais e com os trechos de 25 m ou mais, e tira os anéis que encostariam em outra rua.
+Ele roda o grafo das ruas do street view (`ruas-grafo.js`) em quadrados de 240 m, a cada 200 m, com o asfalto do `cidade.glb` lido por `bin/lib/road-index.js`. Toda rua sem saída ganha a rotatória, qualquer que seja a largura medida no OSM: a malha desenha todas com a largura padrão (10 m ou mais), e um beco de 4 m no OSM aparece como uma rua comum. Antes, as ruas de menos de 6 m e os trechos de menos de 25 m ficavam sem rotatória, e o mapa mostrava ruas sem saída que acabavam em toco. Saem só os trechos de menos de 8 m (sobra do esqueleto), os anéis que encostariam em outra rua e os que cairiam em cima de outra rotatória.
 
-Em Pittsburg: 4.567 finais de rua viraram 1.898 rotatórias, em 69 s.
+Em Pittsburg: 4.567 finais de rua viraram 4.047 rotatórias (eram 1.975), em 57 s. Nenhum anel cai sobre lote: os lotes já deixam o fim da rua livre.
 
 #### Quarteirão para o cliente Unity
 
