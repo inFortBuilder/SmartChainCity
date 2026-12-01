@@ -193,9 +193,9 @@ namespace SmartChainCity.Cidade
         // Cores do iOS (modo escuro) e as do mensageiro verde nas Conversas.
         static readonly Color AzulIos = Hex(0x0A84FF), VerdeZap = Hex(0x00A884), FundoZap = Hex(0x0B141A), CinzaZap = Hex(0x8696A0);
 
-        GUIStyle cartaoDestaque, corMusica, corVideo, corJogo, seloEmBreve;
+        GUIStyle cartaoDestaque, corMusica, corVideo, corJogo, seloEmBreve, widgetData, widgetHora, widgetTempo, dica;
         GUIStyle titulo, texto, mudo, azul, verdeLink, cartao, rotuloIcone, balaoMeu, balaoOutro, textoBalao, horaBalao, horaMeu,
-            relogio, data, barraStatus, valor, botao, botaoCinza, campo, campoZap, vidro, dock, ilha, inicio, selo, seloZap, sistemaZap,
+            relogio, barraStatus, valor, botao, botaoCinza, campo, campoZap, vidro, dock, ilha, inicio, selo, seloZap, sistemaZap,
             faixaVerde, barraFundo, barraCheia, avatarZap, separador, enviar;
 
         static Texture2D Cor(Color c)
@@ -245,7 +245,6 @@ namespace SmartChainCity.Cidade
             sistemaZap.normal.textColor = CinzaZap;
             sistemaZap.padding = new RectOffset(10, 10, 3, 3);
             relogio = new GUIStyle(GUI.skin.label) { fontSize = 48, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-            data = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1, 1, 1, 0.85f) } };
             barraStatus = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             botao = Botao(AzulIos, Color.white);
             botaoCinza = Botao(Hex(0x2C2C2E), Hex(0xFF453A));
@@ -258,8 +257,8 @@ namespace SmartChainCity.Cidade
             campoZap = new GUIStyle(campo) { normal = { background = Fatia(14, Hex(0x1F2C34)).normal.background, textColor = Color.white }, border = new RectOffset(14, 14, 14, 14) };
             campoZap.focused.background = campoZap.hover.background = campoZap.normal.background;
             campoZap.focused.textColor = Color.white;
-            vidro = Fatia(20, new Color(1, 1, 1, 0.16f));
-            dock = Fatia(26, new Color(1, 1, 1, 0.2f));
+            vidro = Fatia(22, new Color(1, 1, 1, 0.17f));
+            dock = Fatia(30, new Color(1, 1, 1, 0.2f));
             ilha = Fatia(14, Color.black);
             inicio = Fatia(3, Color.white);
             selo = Fatia(10, Hex(0xFF3B30));
@@ -292,6 +291,11 @@ namespace SmartChainCity.Cidade
             seloEmBreve.fontSize = 10;
             seloEmBreve.fontStyle = FontStyle.Bold;
             seloEmBreve.normal.textColor = AzulIos;
+            // O widget e a dica do início, como no celular.js (hora grande e fina à esquerda, tempo à direita).
+            widgetData = new GUIStyle(GUI.skin.label) { fontSize = 12, normal = { textColor = new Color(1, 1, 1, 0.9f) } };
+            widgetHora = new GUIStyle(GUI.skin.label) { fontSize = 36, normal = { textColor = Color.white } };
+            widgetTempo = new GUIStyle(widgetData) { alignment = TextAnchor.LowerRight };
+            dica = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1, 1, 1, 0.75f) } };
             GUI.skin.settings.cursorColor = Color.white;
         }
 
@@ -365,39 +369,46 @@ namespace SmartChainCity.Cidade
         /// </summary>
         static string Hora() => PonteWebGL.Agora().ToString("HH:mm");
 
-        static readonly string[] Dias = { "domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado" };
-        static readonly string[] Meses = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
+        static readonly string[] Dias = { "Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado" };
+        static readonly string[] Meses = { "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro" };
 
+        /// <summary>
+        /// O início, no modelo do celular do mapa web (celular.js): o widget de vidro com a data por extenso e a hora à
+        /// esquerda e o tempo à direita, a grade de apps com rótulo, a dica das teclas e o dock só com Conversas e Mapas.
+        /// </summary>
         void Inicio(Rect a)
         {
-            // O widget de vidro: a data e a hora locais do jogador.
             var hoje = PonteWebGL.Agora();
-            var wg = new Rect(a.x, a.y + 6, a.width, 124);
+            var wg = new Rect(a.x + 2, a.y + 6, a.width - 4, 82);
             GUI.Box(wg, GUIContent.none, vidro);
-            GUI.Label(new Rect(wg.x, wg.y + 10, wg.width, 20), $"{Dias[(int)hoje.DayOfWeek]}, {hoje.Day} de {Meses[hoje.Month - 1]}", data);
-            GUI.Label(new Rect(wg.x, wg.y + 30, wg.width, 60), Hora(), relogio);
-            GUI.Label(new Rect(wg.x, wg.y + 92, wg.width, 20), "Horário local", new GUIStyle(data) { fontStyle = FontStyle.Normal });
+            GUI.Label(new Rect(wg.x + 14, wg.y + 10, wg.width - 28, 18), $"{Dias[(int)hoje.DayOfWeek]}, {hoje.Day} de {Meses[hoje.Month - 1]}", widgetData);
+            GUI.Label(new Rect(wg.x + 12, wg.y + 28, wg.width - 60, 46), Hora(), widgetHora);
+            // O tempo: o sol de dia e a lua de noite, pela hora local (o street view do Unity ainda não tem clima).
+            GUI.Label(new Rect(wg.xMax - 64, wg.yMax - 26, 52, 18), hoje.Hour >= 6 && hoje.Hour < 18 ? "Sol" : "Noite", widgetTempo);
             // A grade de apps (4 colunas, rótulo embaixo).
             var colunas = 4;
-            var lado = Mathf.Floor(a.width / colunas * 0.8f);
+            var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("loja", "Loja") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("loja", "Loja") };
+            var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
                 var (id, nome) = apps[i];
                 var x = a.x + passo / 2 + (i % colunas) * (lado + passo);
-                var y = wg.yMax + 20 + (i / colunas) * (lado + 28);
+                var y = wg.yMax + 18 + (i / colunas) * (lado + 30);
                 if (IconeApp(new Rect(x, y, lado, lado), id)) Abrir(id);
-                GUI.Label(new Rect(x - 10, y + lado + 3, lado + 20, 16), nome, rotuloIcone);
+                GUI.Label(new Rect(x - 10, y + lado + 4, lado + 20, 16), nome, rotuloIcone);
+                fim = y + lado + 22;
             }
-            // O dock de vidro (sem rótulos, como no iOS): Conversas, Mapas, Carteira e Cidade.
-            var d = new Rect(a.x - 4, a.yMax - lado - 22, a.width + 8, lado + 20);
+            GUI.Label(new Rect(a.x, fim + 16, a.width, 16), "C abre e fecha · Esc volta", dica);
+            // O dock de vidro (sem rótulos): Conversas e Mapas, espaçados por igual.
+            var d = new Rect(a.x - 2, a.yMax - lado - 26, a.width + 4, lado + 22);
             GUI.Box(d, GUIContent.none, dock);
-            var noDock = new[] { "conversas", "mapas", "carteira", "cidade" };
-            var passoDock = (d.width - 4 * lado) / 4;
+            var noDock = new[] { "conversas", "mapas" };
+            var vao = (d.width - noDock.Length * lado) / (noDock.Length + 1);
             for (var i = 0; i < noDock.Length; i++)
             {
-                var r = new Rect(d.x + passoDock / 2 + i * (lado + passoDock), d.y + 10, lado, lado);
+                var r = new Rect(d.x + vao + i * (lado + vao), d.y + 11, lado, lado);
                 if (IconeApp(r, noDock[i])) Abrir(noDock[i]);
                 if (noDock[i] == "conversas")
                 {
