@@ -100,92 +100,85 @@ namespace SmartChainCity.Cidade
             return Mathf.Sqrt(qx * qx + qy * qy) * Mathf.Sign(py * bax - px * bay);
         }
 
-        /// <summary>As camadas de cada app (de trás para a frente) e o fundo do ícone.</summary>
+        /// <summary>
+        /// As camadas de cada app (de trás para a frente) e o fundo do ícone. No padrão dos ícones do iPhone: um símbolo
+        /// só, grande e grosso (uns 60% do ícone), em branco ou em poucas cores, para ler bem no tamanho do celular.
+        /// </summary>
         static (Func<float, float, Color> fundo, Camada[] camadas) Desenho(string id)
         {
             switch (id)
             {
                 case "carteira":
                 {
-                    // Cartões coloridos saindo de uma carteira de couro.
-                    Camada Cartao(float cy, int c1, int c2) => new Camada((x, y) => CaixaRedonda(x, y, 0, cy, 0.58f, 0.2f, 0.07f), Vertical(Hex(c1), Hex(c2), cy - 0.2f, cy + 0.2f));
-                    return (Vertical(Hex(0x2C2C2E), Hex(0x000000)), new[]
+                    // Três cartões grossos saindo do bolso (como o app Carteira), no fundo preto.
+                    Camada Cartao(float cy, int c) => new Camada((x, y) => CaixaRedonda(x, y, 0, cy, 0.62f, 0.24f, 0.09f), Liso(Hex(c)));
+                    return (Vertical(Hex(0x3A3A3C), Hex(0x0A0A0A)), new[]
                     {
-                        Cartao(0.42f, 0x5AC8FA, 0x0A84FF), Cartao(0.27f, 0xFFE066, 0xFFB800), Cartao(0.12f, 0x5EE07F, 0x28B44A),
-                        Cartao(-0.03f, 0xFF8A65, 0xFF453A),
-                        new Camada((x, y) => Menos(CaixaRedonda(x, y, 0, -0.36f, 0.66f, 0.36f, 0.12f), Circulo(x, y, 0, 0.16f, 0.3f)), Vertical(Hex(0x8E8E93), Hex(0x48484A), -0.72f, 0)),
-                        new Camada((x, y) => Mathf.Abs(Menos(CaixaRedonda(x, y, 0, -0.36f, 0.6f, 0.3f, 0.09f), Circulo(x, y, 0, 0.16f, 0.36f))) - 0.008f, Liso(new Color(1, 1, 1, 0.25f)), false),
+                        Cartao(0.42f, 0x0A84FF), Cartao(0.2f, 0xFFC400), Cartao(-0.02f, 0x30D158),
+                        new Camada((x, y) => Menos(CaixaRedonda(x, y, 0, -0.38f, 0.68f, 0.34f, 0.12f), Circulo(x, y, 0, 0.12f, 0.3f)), Liso(Hex(0xE5E5EA))),
                     });
                 }
                 case "status":
-                    // O coração vermelho no fundo branco, com o brilho no lado esquerdo.
-                    return (Vertical(Hex(0xFFFFFF), Hex(0xECECF1)), new[]
+                    // O coração vermelho grande no fundo branco.
+                    return (Vertical(Hex(0xFFFFFF), Hex(0xE9E9EE)), new[]
                     {
-                        new Camada((x, y) => Coracao(x, y + 0.02f, 0.56f), Vertical(Hex(0xFF7A93), Hex(0xFF2D55), -0.55f, 0.45f)),
-                        new Camada((x, y) => Inter(Circulo(x, y, -0.28f, 0.2f, 0.16f), Coracao(x, y + 0.02f, 0.56f)), Liso(new Color(1, 1, 1, 0.28f)), false),
+                        new Camada((x, y) => Coracao(x, y + 0.04f, 0.66f), Vertical(Hex(0xFF5A7A), Hex(0xFF2D55), -0.6f, 0.5f)),
                     });
                 case "cidade":
-                {
-                    // O céu, o sol, os prédios com janelas e a grama.
-                    Func<float, float, Color> Fachada(int c) => (x, y) =>
+                    // Os prédios em branco (silhueta grossa) e o sol, no azul.
+                    return (Vertical(Hex(0x5AC8FA), Hex(0x0A6CFF)), new[]
                     {
-                        var jx = Mathf.Repeat(x * 11f, 1f);
-                        var jy = Mathf.Repeat(y * 11f, 1f);
-                        return jx > 0.3f && jx < 0.75f && jy > 0.3f && jy < 0.75f ? Hex(0x64B5F6) : Hex(c);
-                    };
-                    return (Vertical(Hex(0x8ADFFF), Hex(0x1E88FF)), new[]
-                    {
-                        new Camada((x, y) => Circulo(x, y, 0.5f, 0.5f, 0.15f), Liso(Hex(0xFFD60A)), false),
-                        new Camada((x, y) => CaixaRedonda(x, y, -0.45f, -0.18f, 0.17f, 0.42f, 0.03f), Fachada(0xE5E5EA)),
-                        new Camada((x, y) => CaixaRedonda(x, y, -0.06f, -0.02f, 0.2f, 0.6f, 0.03f), Fachada(0xFFFFFF)),
-                        new Camada((x, y) => CaixaRedonda(x, y, 0.34f, -0.26f, 0.17f, 0.34f, 0.03f), Fachada(0xD1D1D6)),
-                        new Camada((x, y) => y + 0.6f, Vertical(Hex(0x4CD964), Hex(0x248A3D), -1, -0.6f), false),
+                        new Camada((x, y) => Circulo(x, y, 0.42f, 0.48f, 0.16f), Liso(Hex(0xFFD60A)), false),
+                        new Camada((x, y) => Uniao(Uniao(CaixaRedonda(x, y, -0.4f, -0.22f, 0.2f, 0.38f, 0.04f), CaixaRedonda(x, y, 0, -0.06f, 0.22f, 0.56f, 0.04f)), CaixaRedonda(x, y, 0.4f, -0.3f, 0.2f, 0.3f, 0.04f)), Liso(Color.white)),
+                        // Janelas grandes (poucas), vazadas no azul.
+                        new Camada((x, y) =>
+                        {
+                            var d = 1f;
+                            foreach (var (cx, cy) in new[] { (-0.4f, -0.1f), (-0.4f, -0.36f), (0f, 0.26f), (0f, 0f), (0f, -0.26f), (0.4f, -0.2f), (0.4f, -0.44f) })
+                                d = Uniao(d, CaixaRedonda(x, y, cx, cy, 0.08f, 0.06f, 0.02f));
+                            return d;
+                        }, Liso(Hex(0x3D9BFF)), false),
                     });
-                }
                 case "carro":
-                    // O carro de perfil: lataria branca, vidros, rodas com calota e o farol.
-                    return (Vertical(Hex(0xFFB340), Hex(0xFF3B30)), new[]
+                    // O carro de perfil em branco, grande, com os vidros vazados e as rodas escuras.
+                    return (Vertical(Hex(0xFF9F0A), Hex(0xFF3B30)), new[]
                     {
-                        new Camada((x, y) => Uniao(CaixaRedonda(x, y, 0, -0.1f, 0.7f, 0.17f, 0.12f), CaixaRedonda(x, y, -0.06f, 0.14f, 0.38f, 0.17f, 0.15f)), Vertical(Hex(0xFFFFFF), Hex(0xDADADF), -0.27f, 0.31f)),
-                        new Camada((x, y) => Uniao(CaixaRedonda(x, y, -0.2f, 0.14f, 0.15f, 0.1f, 0.06f), CaixaRedonda(x, y, 0.12f, 0.14f, 0.14f, 0.1f, 0.06f)), Vertical(Hex(0x5E8BB0), Hex(0x1F3A56), 0.04f, 0.24f), false),
-                        new Camada((x, y) => Uniao(Circulo(x, y, -0.4f, -0.28f, 0.17f), Circulo(x, y, 0.4f, -0.28f, 0.17f)), Liso(Hex(0x1C1C1E))),
-                        new Camada((x, y) => Uniao(Circulo(x, y, -0.4f, -0.28f, 0.08f), Circulo(x, y, 0.4f, -0.28f, 0.08f)), Liso(Hex(0xAEAEB2)), false),
-                        new Camada((x, y) => CaixaRedonda(x, y, 0.65f, -0.04f, 0.05f, 0.04f, 0.03f), Liso(Hex(0xFFE08A)), false),
+                        new Camada((x, y) => Menos(Uniao(CaixaRedonda(x, y, 0, -0.08f, 0.76f, 0.2f, 0.14f), CaixaRedonda(x, y, -0.06f, 0.2f, 0.42f, 0.2f, 0.18f)),
+                            Uniao(CaixaRedonda(x, y, -0.22f, 0.2f, 0.16f, 0.11f, 0.06f), CaixaRedonda(x, y, 0.13f, 0.2f, 0.15f, 0.11f, 0.06f))), Liso(Color.white)),
+                        new Camada((x, y) => Uniao(Circulo(x, y, -0.42f, -0.3f, 0.19f), Circulo(x, y, 0.42f, -0.3f, 0.19f)), Liso(Hex(0x1C1C1E))),
+                        new Camada((x, y) => Uniao(Circulo(x, y, -0.42f, -0.3f, 0.08f), Circulo(x, y, 0.42f, -0.3f, 0.08f)), Liso(Hex(0xD1D1D6)), false),
                     });
                 case "ewgo":
                     // Só o fundo, no azul-noite do site; a logo de verdade (Resources/Marca/ewgo-logo.png) vai por cima no celular.
-                    return (Vertical(Hex(0x26206E), Hex(0x0B0A2E)), new Camada[0]);
+                    return (Vertical(Hex(0x2B2580), Hex(0x0B0A2E)), new Camada[0]);
                 case "conversas":
                     // O balão branco com o fone, no verde de mensageiro.
                     return (Vertical(Hex(0x67E67E), Hex(0x1AAE4A)), new[] { new Camada(Mensageiro, Liso(Color.white)) });
                 case "mapas":
                 {
-                    // O mapa verde: quadras, ruas brancas, o rio azul, a via amarela no alto e o pino vermelho com a sombra.
-                    Func<float, float, Color> chao = (x, y) => CaixaRedonda(x, y, -0.2f, -0.15f, 0.22f, 0.3f, 0.12f) < 0 ? Hex(0xE8E2C8) : Hex(0x7BD46A);
-                    float Ruas(float x, float y) => Uniao(Uniao(Mathf.Abs(y + 0.55f) - 0.045f, Mathf.Abs(x + 0.6f) - 0.04f), Uniao(Mathf.Abs(y - 0.25f) - 0.04f, Mathf.Abs(x * 0.6f - y * 0.8f - 0.55f) - 0.04f));
-                    float Rio(float x, float y) => Mathf.Abs(x - 0.45f - Mathf.Sin(y * 2.2f) * 0.06f) - 0.11f;
-                    float Via(float x, float y) => Mathf.Abs(y - 0.62f) - 0.085f;
-                    float Pino(float x, float y) => Uniao(Circulo(x, y, 0.45f, 0.3f, 0.17f), Triangulo(x, y, 0.3f, 0.22f, 0.6f, 0.22f, 0.45f, 0.02f));
-                    return (chao, new[]
+                    // Como o ícone de mapas da referência: verde, ruas brancas grossas, a via amarela no alto, a avenida azul
+                    // e o ponto vermelho com borda branca.
+                    float Ruas(float x, float y) => Uniao(Uniao(Mathf.Abs(y + 0.4f) - 0.07f, Mathf.Abs(x + 0.5f) - 0.07f), Mathf.Abs(y - 0.12f) - 0.06f);
+                    return (Vertical(Hex(0x6FD65C), Hex(0x3FAE3A)), new[]
                     {
                         new Camada(Ruas, Liso(Color.white), false),
-                        new Camada(Rio, Vertical(Hex(0x5AC8FA), Hex(0x2D8CFF)), false),
-                        new Camada(Via, Liso(Hex(0xFFCC00)), false),
-                        new Camada((x, y) => Mathf.Abs(Via(x, y) + 0.04f) - 0.012f, Liso(Hex(0xFF9500)), false),
-                        new Camada(Pino, Vertical(Hex(0xFF6B60), Hex(0xD62D20), 0.02f, 0.47f)),
-                        new Camada((x, y) => Circulo(x, y, 0.45f, 0.3f, 0.065f), Liso(Color.white), false),
+                        new Camada((x, y) => CaixaRedonda(x, y, -0.05f, -0.14f, 0.18f, 0.18f, 0.08f), Liso(Hex(0xEDE6CF)), false),
+                        new Camada((x, y) => Mathf.Abs(x - 0.42f) - 0.12f, Liso(Hex(0x2D8CFF)), false),
+                        new Camada((x, y) => Mathf.Abs(y - 0.6f) - 0.11f, Liso(Hex(0xFFCC00)), false),
+                        new Camada((x, y) => Circulo(x, y, 0.42f, 0.6f, 0.17f), Liso(Color.white)),
+                        new Camada((x, y) => Circulo(x, y, 0.42f, 0.6f, 0.11f), Liso(Hex(0xFF3B30)), false),
                     });
                 }
                 case "loja":
                 {
-                    // A loja de apps: a cesta branca no amarelo (com as frestas e a alça na diagonal).
-                    float Corpo(float x, float y) => Inter(Inter(y - 0.05f, -y - 0.5f), Mathf.Abs(x) - 0.56f + (0.05f - y) * 0.22f);
-                    float Frestas(float x, float y) => Inter(Mathf.Abs(Mathf.Repeat(x + 0.06f, 0.2f) - 0.1f) - 0.03f, Inter(y + 0.08f, -y - 0.4f));
-                    return (Vertical(Hex(0xFFD60A), Hex(0xFF9F0A)), new[]
+                    // A cesta branca grossa no amarelo, com três frestas e a alça na diagonal.
+                    float Corpo(float x, float y) => Inter(Inter(y - 0.06f, -y - 0.56f), Mathf.Abs(x) - 0.58f + (0.06f - y) * 0.25f);
+                    float Frestas(float x, float y) => Inter(Uniao(Uniao(Mathf.Abs(x + 0.22f), Mathf.Abs(x)), Mathf.Abs(x - 0.22f)) - 0.05f, Inter(y + 0.12f, -y - 0.42f));
+                    return (Vertical(Hex(0xFFD60A), Hex(0xFF9500)), new[]
                     {
-                        new Camada((x, y) => Segmento(x, y, -0.05f, 0.08f, 0.32f, 0.5f, 0.06f), Liso(Color.white)),
+                        new Camada((x, y) => Segmento(x, y, -0.02f, 0.1f, 0.34f, 0.56f, 0.085f), Liso(Color.white)),
                         new Camada((x, y) => Menos(Corpo(x, y), Frestas(x, y)), Liso(Color.white)),
-                        new Camada((x, y) => CaixaRedonda(x, y, 0, 0.1f, 0.66f, 0.07f, 0.04f), Liso(Color.white)),
+                        new Camada((x, y) => CaixaRedonda(x, y, 0, 0.12f, 0.7f, 0.09f, 0.05f), Liso(Color.white)),
                     });
                 }
                 default:
@@ -283,11 +276,11 @@ namespace SmartChainCity.Cidade
         /// <summary>O balão do mensageiro verde: um anel com o rabinho embaixo à esquerda e o fone dentro.</summary>
         static float Mensageiro(float x, float y)
         {
-            var anel = Mathf.Abs(Circulo(x, y, 0.02f, 0.03f, 0.52f)) - 0.07f;
+            var anel = Mathf.Abs(Circulo(x, y, 0.02f, 0.03f, 0.54f)) - 0.095f;
             // O rabinho: um triângulo embaixo à esquerda, colado no anel (o miolo do balão fica vazado).
-            var rabo = Menos(Triangulo(x, y, -0.5f, -0.18f, -0.18f, -0.5f, -0.62f, -0.62f), Circulo(x, y, 0.02f, 0.03f, 0.45f));
+            var rabo = Menos(Triangulo(x, y, -0.5f, -0.18f, -0.18f, -0.5f, -0.62f, -0.62f), Circulo(x, y, 0.02f, 0.03f, 0.445f));
             var balao = Uniao(anel, rabo);
-            var fone = Uniao(Uniao(Segmento(x, y, -0.2f, 0.2f, -0.1f, -0.04f, 0.085f), Segmento(x, y, -0.1f, -0.04f, 0.16f, -0.2f, 0.085f)),
+            var fone = Uniao(Uniao(Segmento(x, y, -0.2f, 0.2f, -0.1f, -0.04f, 0.1f), Segmento(x, y, -0.1f, -0.04f, 0.16f, -0.2f, 0.1f)),
                 Uniao(CaixaRedonda(x, y, -0.2f, 0.22f, 0.09f, 0.11f, 0.06f), CaixaRedonda(x, y, 0.21f, -0.2f, 0.11f, 0.09f, 0.06f)));
             return Uniao(balao, fone);
         }
@@ -474,9 +467,11 @@ namespace SmartChainCity.Cidade
 
         static Texture2D Textura(int w, int h, Color[] px)
         {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            // Com mipmaps e filtro trilinear: o ícone de 192 px aparece com uns 45 px no celular, e sem mipmap a redução
+            // granulava a borda e os detalhes (os ícones ficavam ilegíveis).
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             t.SetPixels(px);
-            t.Apply();
+            t.Apply(true);
             return t;
         }
     }
