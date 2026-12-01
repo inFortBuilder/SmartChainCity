@@ -192,17 +192,36 @@ namespace SmartChainCity.Cidade
             return false;
         }
 
+        /// <summary>Onde começam os painéis, logo abaixo da barra do topo (com a logo).</summary>
+        const float Topo = 98;
+        Texture2D logo;
+        GUIStyle selo;
+
+        /// <summary>
+        /// A logo da Smart Chain City num selo claro arredondado: o "CITY" da logo é escuro e sumia na barra escura.
+        /// </summary>
+        void Logo(Rect r)
+        {
+            if (!logo) logo = Resources.Load<Texture2D>("Marca/logo-scc");
+            if (!logo) return;
+            selo ??= VisualCelular.Fatia(10, new Color(0.93f, 0.95f, 0.98f, 0.95f));
+            GUI.Box(r, GUIContent.none, selo);
+            GUI.DrawTexture(new Rect(r.x + 4, r.y + 3, r.width - 8, r.height - 6), logo, ScaleMode.ScaleToFit);
+        }
+
+        /// <summary>A barra do topo, como a do mapa web: a logo da Smart Chain City, a cidade e o resumo.</summary>
         void Cabecalho(float w)
         {
-            var r = Painel(new Rect(10, 10, w - 20, 46));
-            GUI.Label(new Rect(r.x + 14, r.y + 12, 200, 24), "SMART CHAIN", cabecalho);
-            GUI.Label(new Rect(r.x + 150, r.y + 13, 220, 24), cidade ? cidade.nome : "", titulo);
+            var r = Painel(new Rect(10, 10, w - 20, 78));
+            Logo(new Rect(r.x + 8, r.y + 3, 140, 72));
+            if (!logo) GUI.Label(new Rect(r.x + 14, r.y + 28, 200, 24), "SMART CHAIN CITY", cabecalho);
+            GUI.Label(new Rect(r.x + 162, r.y + 27, 220, 24), cidade ? cidade.nome : "", titulo);
             var s = cidade ? cidade.ResumoCidade : null;
             if (s != null && cidade.Pronto)
             {
                 var lotes = cidade.LotesInfo.resumo;
                 var linha = $"{(s.sem_predios ? "Cidade sem prédios" : $"{s.predios.ToString("N0", Br)} prédios")} · {(s.base_m / 1000f).ToString("0.#", Br)} km de base · {s.glb_mb.ToString("0.#", Br)} MB · {lotes.total.ToString("N0", Br)} lotes em {lotes.bairros.ToString("N0", Br)} bairros · {cidade.Rotatorias.ToString("N0", Br)} rotatórias";
-                GUI.Label(new Rect(r.x + 340, r.y + 15, r.width - 350, 20), linha, mudo);
+                GUI.Label(new Rect(r.x + 352, r.y + 29, r.width - 362, 20), linha, mudo);
             }
         }
 
@@ -218,12 +237,12 @@ namespace SmartChainCity.Cidade
             if (cortina == null)
             {
                 // Fechadas: as abas na borda.
-                var a = Painel(new Rect(10, 66, 92, 76));
+                var a = Painel(new Rect(10, Topo, 92, 76));
                 if (GUI.Button(new Rect(a.x + 6, a.y + 6, 80, 30), "Jogo", botao)) cortina = "jogo";
                 if (GUI.Button(new Rect(a.x + 6, a.y + 40, 80, 30), "Camadas", botao)) cortina = "camadas";
                 return;
             }
-            var r = Painel(new Rect(10, 66, LarguraCortina, h - 76));
+            var r = Painel(new Rect(10, Topo, LarguraCortina, h - Topo - 10));
             // As duas abas no alto da cortina aberta, e o × para fechar.
             if (GUI.Button(new Rect(r.x + 10, r.y + 10, 90, 28), "Jogo", cortina == "jogo" ? botaoAzul : botao)) cortina = "jogo";
             if (GUI.Button(new Rect(r.x + 104, r.y + 10, 90, 28), "Camadas", cortina == "camadas" ? botaoAzul : botao)) cortina = "camadas";
@@ -453,7 +472,7 @@ namespace SmartChainCity.Cidade
                 if (mercadoAberto) leilao?.Atualizar();
             }
             if (!mercadoAberto || !leilao) return;
-            var r = Painel(new Rect(w - 370, 66, 360, h - 180));
+            var r = Painel(new Rect(w - 370, Topo, 360, h - Topo - 114));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 200, 22), "Mercado", titulo);
             if (GUI.Button(new Rect(r.xMax - 96, r.y + 8, 82, 26), leilao.Carregando ? "Lendo..." : "Atualizar", botao)) leilao.Atualizar();
             if (GUI.Button(new Rect(r.x + 14, r.y + 40, 160, 28), $"Leilões ({leilao.Leiloes.Count})", abaMercado == "leilao" ? botaoAzul : botao)) abaMercado = "leilao";
@@ -541,7 +560,7 @@ namespace SmartChainCity.Cidade
                     nota = $"Cada bairro abre quando os já abertos passam de {Mathf.RoundToInt(cidade.LotesInfo.liberacao.limiar * 100)}% vendidos, do centro para fora.";
             }
             var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0);
-            var r = Painel(new Rect(w - 290, 66, 280, altura));
+            var r = Painel(new Rect(w - 290, Topo, 280, altura));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 220, 22), tituloFicha, titulo);
             if (GUI.Button(new Rect(r.x + r.width - 34, r.y + 8, 24, 24), "×", botao)) Escolher(-1);
             var y = r.y + 42;
@@ -570,9 +589,10 @@ namespace SmartChainCity.Cidade
 
         void BarraStreetView(float w)
         {
-            var r = Painel(new Rect(10, 10, w - 20, 46));
-            if (GUI.Button(new Rect(r.x + 10, r.y + 8, 130, 30), "← Voltar ao mapa", botao)) streetView.Sair();
-            GUI.Label(new Rect(r.x + 156, r.y + 6, r.width - 290, 36),
+            var r = Painel(new Rect(10, 10, w - 20, 62));
+            Logo(new Rect(r.x + 8, r.y + 3, 108, 56));
+            if (GUI.Button(new Rect(r.x + 126, r.y + 16, 130, 30), "← Voltar ao mapa", botao)) streetView.Sair();
+            GUI.Label(new Rect(r.x + 272, r.y + 13, r.width - 406, 36),
                 "W A S D ou setas para andar · Shift corre · Espaço pula · clique na rua ou na calçada para ir até lá · arraste para olhar · roda aproxima · Esc volta ao mapa", mudo);
         }
     }
