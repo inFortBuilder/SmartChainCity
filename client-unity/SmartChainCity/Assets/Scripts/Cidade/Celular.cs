@@ -11,9 +11,12 @@
 //   (a do minimapa da web) fica para a etapa do grafo das ruas no Unity.
 // - Carro e EWgo: na grade, com o aviso de que chegam com o carro do jogador e as corridas.
 //
-// Visual de smartphone grande (proporção de 19,5:9, moldura escura, ilha no alto, barra de status, papel de parede em
-// gradiente, widget de data e hora, ícones quadrados coloridos, dock e barra de início). Telas dos apps: fundo preto,
-// "‹ Início" em azul, título grande e listas em cartões. Feito em IMGUI, como o HUD.
+// Visual dos iPhones recentes (VisualCelular.cs): proporção de 19,5:9, moldura de titânio com cantos bem redondos,
+// Dynamic Island, barra de status com sinal, Wi-Fi e bateria, papel de parede com manchas suaves, widget de vidro com
+// data e hora, ícones em squircle com gradiente e símbolo branco, dock de vidro sem rótulos e barra de início. Telas dos
+// apps no modo escuro do iOS: "‹ Início" em azul, título grande, cartões arredondados e botões azuis. As Conversas
+// imitam um mensageiro verde: fundo escuro, fotos redondas, não lidas em verde, balões verde-escuros (os seus) e
+// cinza-azulados (os dos outros, com o nome colorido), a hora dentro do balão. Feito em IMGUI, como o HUD.
 //
 // PREMISSAS (as do celular.js): chegada a pé a 1,5 m/s; "chegou" a menos de 12 m; a seta compara o rumo da câmera com
 // o rumo do destino (até 25° é "siga em frente").
@@ -36,6 +39,7 @@ namespace SmartChainCity.Cidade
         public Sessao sessao;
         public ChatBairro chat;
         public GrafoRuas grafo;
+        public CarroJogador carroJogador;
 
         /// <summary>O celular está aberto (o Esc do street view fecha o celular antes de sair da rua).</summary>
         public static bool Aberto { get; private set; }
@@ -182,8 +186,14 @@ namespace SmartChainCity.Cidade
 
         // ------------------------------------------------------------ estilos
 
-        GUIStyle tela, titulo, texto, mudo, azul, cartao, icone, rotuloIcone, balaoMeu, balaoOutro, nomeBalao, relogio, data, barraStatus, valor;
-        Texture2D fundoPreto, papel, moldura, cinza, verde, branco, barraFundo, barraCheia;
+        static Color Hex(int rgb, float a = 1) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+        // Cores do iOS (modo escuro) e as do mensageiro verde nas Conversas.
+        static readonly Color AzulIos = Hex(0x0A84FF), VerdeZap = Hex(0x00A884), FundoZap = Hex(0x0B141A), CinzaZap = Hex(0x8696A0);
+
+        GUIStyle titulo, texto, mudo, azul, verdeLink, cartao, rotuloIcone, balaoMeu, balaoOutro, textoBalao, horaBalao, horaMeu,
+            relogio, data, barraStatus, valor, botao, botaoCinza, campo, campoZap, vidro, dock, ilha, inicio, selo, seloZap, sistemaZap,
+            faixaVerde, barraFundo, barraCheia, avatarZap, separador, enviar;
 
         static Texture2D Cor(Color c)
         {
@@ -193,61 +203,84 @@ namespace SmartChainCity.Cidade
             return t;
         }
 
-        static Texture2D Gradiente(Color a, Color b)
+        static GUIStyle Fatia(int raio, Color cor) => VisualCelular.Fatia(raio, cor);
+
+        /// <summary>Botão do iOS: 9-slice com a cor, mais clara no hover e mais escura no clique.</summary>
+        static GUIStyle Botao(Color cor, Color textoCor)
         {
-            var t = new Texture2D(1, 64) { wrapMode = TextureWrapMode.Clamp };
-            for (var i = 0; i < 64; i++) t.SetPixel(0, i, Color.Lerp(b, a, i / 63f));
-            t.Apply();
-            return t;
+            var s = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, border = new RectOffset(10, 10, 10, 10),
+                normal = { background = Fatia(10, cor).normal.background, textColor = textoCor },
+                hover = { background = Fatia(10, Color.Lerp(cor, Color.white, 0.12f)).normal.background, textColor = textoCor },
+                active = { background = Fatia(10, Color.Lerp(cor, Color.black, 0.2f)).normal.background, textColor = textoCor },
+            };
+            return s;
         }
 
         void Estilos()
         {
-            if (tela != null) return;
-            fundoPreto = Cor(Color.black);
-            papel = Gradiente(new Color(0.24f, 0.3f, 0.78f), new Color(0.56f, 0.22f, 0.6f));
-            moldura = Cor(new Color(0.09f, 0.09f, 0.1f));
-            cinza = Cor(new Color(0.11f, 0.11f, 0.12f));
-            verde = Cor(new Color(0.2f, 0.73f, 0.35f));
-            branco = Cor(new Color(0.92f, 0.92f, 0.94f));
-            barraFundo = Cor(new Color(1, 1, 1, 0.15f));
-            barraCheia = Cor(new Color(0.2f, 0.78f, 0.35f));
-            tela = new GUIStyle { normal = { background = fundoPreto } };
-            titulo = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+            if (titulo != null) return;
+            titulo = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
             texto = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true, normal = { textColor = Color.white } };
-            mudo = new GUIStyle(texto) { fontSize = 12, normal = { textColor = new Color(0.6f, 0.6f, 0.65f) } };
+            mudo = new GUIStyle(texto) { fontSize = 12, normal = { textColor = Hex(0x8E8E93) } };
             valor = new GUIStyle(texto) { alignment = TextAnchor.MiddleRight, wordWrap = false };
-            azul = new GUIStyle(GUI.skin.label) { fontSize = 14, normal = { textColor = new Color(0.04f, 0.52f, 1f) }, hover = { textColor = new Color(0.4f, 0.7f, 1f) } };
-            cartao = new GUIStyle { normal = { background = cinza }, padding = new RectOffset(12, 12, 10, 10) };
-            icone = new GUIStyle(GUI.skin.button) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white }, hover = { textColor = Color.white }, active = { textColor = Color.white } };
-            rotuloIcone = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.UpperCenter, normal = { textColor = Color.white } };
-            balaoMeu = new GUIStyle(texto) { padding = new RectOffset(10, 10, 6, 6), normal = { background = verde, textColor = Color.white } };
-            balaoOutro = new GUIStyle(texto) { padding = new RectOffset(10, 10, 6, 6), normal = { background = branco, textColor = Color.black } };
-            nomeBalao = new GUIStyle(mudo) { fontSize = 11, fontStyle = FontStyle.Bold };
-            relogio = new GUIStyle(GUI.skin.label) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
-            data = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1, 1, 1, 0.85f) } };
-            barraStatus = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
-        }
-
-        static readonly Dictionary<string, Texture2D> coresIcone = new Dictionary<string, Texture2D>();
-
-        Texture2D CorIcone(string id)
-        {
-            if (coresIcone.TryGetValue(id, out var t)) return t;
-            var c = id switch
-            {
-                "carteira" => new Color(0.13f, 0.6f, 0.33f),
-                "status" => new Color(0.95f, 0.55f, 0.15f),
-                "cidade" => new Color(0.2f, 0.45f, 0.95f),
-                "carro" => new Color(0.86f, 0.22f, 0.25f),
-                "ewgo" => new Color(0.1f, 0.1f, 0.12f),
-                "conversas" => new Color(0.2f, 0.78f, 0.35f),
-                "mapas" => new Color(0.25f, 0.55f, 0.95f),
-                _ => Color.gray,
-            };
-            t = Cor(c);
-            coresIcone[id] = t;
-            return t;
+            azul = new GUIStyle(GUI.skin.label) { fontSize = 15, normal = { textColor = AzulIos }, hover = { textColor = Hex(0x64B5FF) } };
+            verdeLink = new GUIStyle(azul) { normal = { textColor = VerdeZap }, hover = { textColor = Hex(0x25D366) } };
+            cartao = Fatia(12, Hex(0x1C1C1E));
+            cartao.padding = new RectOffset(12, 12, 10, 10);
+            rotuloIcone = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.UpperCenter, clipping = TextClipping.Overflow, normal = { textColor = Color.white } };
+            // Balões do mensageiro: os seus em verde escuro, os dos outros em cinza azulado; a hora dentro, embaixo à direita.
+            balaoMeu = Fatia(9, Hex(0x005C4B));
+            balaoOutro = Fatia(9, Hex(0x1F2C34));
+            textoBalao = new GUIStyle(texto) { fontSize = 13, normal = { textColor = Hex(0xE9EDEF) } };
+            horaBalao = new GUIStyle(mudo) { fontSize = 10, alignment = TextAnchor.LowerRight, wordWrap = false, normal = { textColor = CinzaZap } };
+            horaMeu = new GUIStyle(horaBalao) { normal = { textColor = Hex(0x99BEB7) } };
+            sistemaZap = Fatia(7, Hex(0x182229));
+            sistemaZap.alignment = TextAnchor.MiddleCenter;
+            sistemaZap.fontSize = 11;
+            sistemaZap.normal.textColor = CinzaZap;
+            sistemaZap.padding = new RectOffset(10, 10, 3, 3);
+            relogio = new GUIStyle(GUI.skin.label) { fontSize = 48, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            data = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1, 1, 1, 0.85f) } };
+            barraStatus = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            botao = Botao(AzulIos, Color.white);
+            botaoCinza = Botao(Hex(0x2C2C2E), Hex(0xFF453A));
+            campo = Fatia(10, Hex(0x1C1C1E));
+            campo.padding = new RectOffset(10, 10, 6, 6);
+            campo.fontSize = 13;
+            campo.alignment = TextAnchor.MiddleLeft;
+            campo.normal.textColor = campo.focused.textColor = campo.hover.textColor = Color.white;
+            campo.focused.background = campo.hover.background = campo.normal.background;
+            campoZap = new GUIStyle(campo) { normal = { background = Fatia(14, Hex(0x1F2C34)).normal.background, textColor = Color.white }, border = new RectOffset(14, 14, 14, 14) };
+            campoZap.focused.background = campoZap.hover.background = campoZap.normal.background;
+            campoZap.focused.textColor = Color.white;
+            vidro = Fatia(20, new Color(1, 1, 1, 0.16f));
+            dock = Fatia(26, new Color(1, 1, 1, 0.2f));
+            ilha = Fatia(14, Color.black);
+            inicio = Fatia(3, Color.white);
+            selo = Fatia(10, Hex(0xFF3B30));
+            selo.alignment = TextAnchor.MiddleCenter;
+            selo.fontSize = 11;
+            selo.fontStyle = FontStyle.Bold;
+            selo.normal.textColor = Color.white;
+            seloZap = new GUIStyle(selo) { normal = { background = Fatia(10, Hex(0x25D366)).normal.background, textColor = FundoZap } };
+            faixaVerde = Fatia(12, Hex(0x1E8E3E));
+            barraFundo = Fatia(3, new Color(1, 1, 1, 0.15f));
+            barraCheia = Fatia(3, Hex(0x30D158));
+            avatarZap = Fatia(20, Hex(0x2A3942));
+            avatarZap.alignment = TextAnchor.MiddleCenter;
+            avatarZap.fontSize = 17;
+            avatarZap.fontStyle = FontStyle.Bold;
+            avatarZap.normal.textColor = Hex(0xD1D7DB);
+            separador = new GUIStyle { normal = { background = Cor(Hex(0x222D34)) } };
+            enviar = Botao(VerdeZap, Color.white);
+            enviar.border = new RectOffset(15, 15, 15, 15);
+            enviar.normal.background = Fatia(15, VerdeZap).normal.background;
+            enviar.hover.background = Fatia(15, Hex(0x06CF9C)).normal.background;
+            enviar.active.background = Fatia(15, Hex(0x008069)).normal.background;
+            enviar.fontSize = 16;
+            GUI.skin.settings.cursorColor = Color.white;
         }
 
         // ------------------------------------------------------------ desenho
@@ -269,33 +302,42 @@ namespace SmartChainCity.Cidade
                 AreaNaTela = new Rect(b.x * escala, b.y * escala, b.width * escala, b.height * escala);
                 return;
             }
-            var altura = Mathf.Min(640f, h - 80f);
+            var altura = Mathf.Min(660f, h - 76f);
             var largura = altura * 9f / 19.5f;
             var f = new Rect(w - largura - 24, h - altura - 16, largura, altura);
             AreaNaTela = new Rect(Mathf.Min(f.x, b.x) * escala, b.y * escala, (w - Mathf.Min(f.x, b.x)) * escala, (f.yMax - b.y) * escala);
 
-            // Moldura e tela.
-            GUI.DrawTexture(new Rect(f.x - 6, f.y - 6, f.width + 12, f.height + 12), moldura);
-            var t = f;
-            GUI.DrawTexture(t, app == null ? papel : fundoPreto);
-            // Ilha no alto e barra de status.
-            GUI.DrawTexture(new Rect(t.center.x - 40, t.y + 8, 80, 22), fundoPreto);
-            GUI.Label(new Rect(t.x + 18, t.y + 8, 60, 22), HoraDoJogo(), barraStatus);
-            GUI.Label(new Rect(t.xMax - 80, t.y + 8, 66, 22), "5G  100%", new GUIStyle(barraStatus) { alignment = TextAnchor.UpperRight });
-            var area = new Rect(t.x + 12, t.y + 40, t.width - 24, t.height - 64);
+            // A tela (dentro da moldura): o papel de parede no início, o fundo do app nos apps.
+            var m = VisualCelular.Espessura(f.width * escala) / escala;
+            var t = new Rect(f.x + m - 1, f.y + m - 1, f.width - 2 * m + 2, f.height - 2 * m + 2);
+            var raioTela = Mathf.RoundToInt(f.width * 0.16f - m + 1);
+            GUI.DrawTexture(t, VisualCelular.Tela(Mathf.RoundToInt(t.width), Mathf.RoundToInt(t.height), raioTela, app == null ? (Color?)null : app == "conversas" ? FundoZap : Color.black));
+            var ilhaL = t.width * 0.32f;
+            var ilhaA = t.width * 0.088f;
+            var area = new Rect(t.x + 14, t.y + ilhaA + 24, t.width - 28, t.height - ilhaA - 24 - 22);
             switch (app)
             {
                 case null: Inicio(area); break;
                 case "carteira": Carteira(area); break;
                 case "status": Status(area); break;
                 case "cidade": CidadeApp(area); break;
-                case "carro": EmBreve(area, "Carro", "Chamar o seu carro chega no Unity com o carro do jogador (a mesma etapa da direção)."); break;
+                case "carro": CarroApp(area); break;
                 case "ewgo": EmBreve(area, "EWgo", "O carro por aplicativo chega no Unity com as corridas: o orçamento pelo game-core, o motorista e a viagem."); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
+
+            // Por cima: a moldura de titânio (arredonda os cantos da tela), a Dynamic Island e a barra de status.
+            GUI.DrawTexture(f, VisualCelular.Moldura(Mathf.RoundToInt(f.width * escala), Mathf.RoundToInt(f.height * escala)));
+            var ilhaR = new Rect(t.center.x - ilhaL / 2, t.y + 9, ilhaL, ilhaA);
+            GUI.Box(ilhaR, GUIContent.none, ilha);
+            var orelha = (t.width - ilhaL) / 4; // centro de cada "orelha" ao lado da ilha
+            GUI.Label(new Rect(t.x + orelha - 30, ilhaR.y, 60, ilhaA), HoraDoJogo(), barraStatus);
+            GUI.DrawTexture(new Rect(t.xMax - orelha - 27, ilhaR.center.y - 8, 54, 16), VisualCelular.BarraDeStatus());
             // Barra de início: num app, volta ao início; no início, fecha.
-            if (GUI.Button(new Rect(t.center.x - 60, t.yMax - 16, 120, 8), GUIContent.none, new GUIStyle { normal = { background = branco } }))
+            var barra = new Rect(t.center.x - t.width * 0.18f, t.yMax - 11, t.width * 0.36f, 5);
+            GUI.Box(barra, GUIContent.none, inicio);
+            if (GUI.Button(new Rect(barra.x, barra.y - 10, barra.width, 20), GUIContent.none, GUIStyle.none))
             {
                 if (app == null) Fechar();
                 else if (conversa != null) conversa = null;
@@ -316,46 +358,55 @@ namespace SmartChainCity.Cidade
 
         void Inicio(Rect a)
         {
-            // Widget de data e hora.
+            // O widget de vidro: data, hora do jogo e dia ou noite.
             var hoje = DateTime.Now;
-            GUI.Label(new Rect(a.x, a.y + 16, a.width, 22), $"{Dias[(int)hoje.DayOfWeek]}, {hoje.Day} de {Meses[hoje.Month - 1]}", data);
-            GUI.Label(new Rect(a.x, a.y + 36, a.width, 60), HoraDoJogo(), relogio);
-            GUI.Label(new Rect(a.x, a.y + 94, a.width, 20), ciclo && ciclo.Noite ? "Noite em Pittsburg" : "Dia em Pittsburg", data);
-            // Grade de apps.
-            var apps = new[] { ("carteira", "Carteira", "$"), ("status", "Status", "+"), ("cidade", "Cidade", "C"), ("carro", "Carro", "P"), ("ewgo", "EWgo", "E") };
-            var lado = 58f;
+            var wg = new Rect(a.x, a.y + 6, a.width, 124);
+            GUI.Box(wg, GUIContent.none, vidro);
+            GUI.Label(new Rect(wg.x, wg.y + 10, wg.width, 20), $"{Dias[(int)hoje.DayOfWeek]}, {hoje.Day} de {Meses[hoje.Month - 1]}", data);
+            GUI.Label(new Rect(wg.x, wg.y + 30, wg.width, 60), HoraDoJogo(), relogio);
+            GUI.Label(new Rect(wg.x, wg.y + 92, wg.width, 20), ciclo && ciclo.Noite ? "Noite em Pittsburg" : "Dia em Pittsburg", new GUIStyle(data) { fontStyle = FontStyle.Normal });
+            // A grade de apps (4 colunas, rótulo embaixo).
             var colunas = 4;
-            var passo = (a.width - colunas * lado) / (colunas + 1);
+            var lado = Mathf.Floor(a.width / colunas * 0.74f);
+            var passo = (a.width - colunas * lado) / colunas;
+            var apps = new[] { ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo") };
             for (var i = 0; i < apps.Length; i++)
             {
-                var (id, nome, letra) = apps[i];
-                var x = a.x + passo + (i % colunas) * (lado + passo);
-                var y = a.y + 140 + (i / colunas) * (lado + 30);
-                if (BotaoIcone(new Rect(x, y, lado, lado), id, letra)) Abrir(id);
-                GUI.Label(new Rect(x - 10, y + lado + 2, lado + 20, 18), nome, rotuloIcone);
+                var (id, nome) = apps[i];
+                var x = a.x + passo / 2 + (i % colunas) * (lado + passo);
+                var y = wg.yMax + 20 + (i / colunas) * (lado + 28);
+                if (IconeApp(new Rect(x, y, lado, lado), id)) Abrir(id);
+                GUI.Label(new Rect(x - 10, y + lado + 3, lado + 20, 16), nome, rotuloIcone);
             }
-            // Dock de vidro: Conversas e Mapas.
-            var dock = new Rect(a.x + 8, a.yMax - 92, a.width - 16, 84);
-            GUI.DrawTexture(dock, barraFundo);
-            var naoLidas = NaoLidas("bairro") + NaoLidas("prefeitura");
-            if (BotaoIcone(new Rect(dock.center.x - lado - 14, dock.y + 6, lado, lado), "conversas", "···")) Abrir("conversas");
-            GUI.Label(new Rect(dock.center.x - lado - 24, dock.y + lado + 6, lado + 20, 16), "Conversas", rotuloIcone);
-            if (naoLidas > 0) Selo(new Rect(dock.center.x - 30, dock.y + 4, 22, 22), naoLidas);
-            if (BotaoIcone(new Rect(dock.center.x + 14, dock.y + 6, lado, lado), "mapas", "M")) Abrir("mapas");
-            GUI.Label(new Rect(dock.center.x + 4, dock.y + lado + 6, lado + 20, 16), "Mapas", rotuloIcone);
+            // O dock de vidro (sem rótulos, como no iOS): Conversas, Mapas, Carteira e Cidade.
+            var d = new Rect(a.x - 4, a.yMax - lado - 22, a.width + 8, lado + 20);
+            GUI.Box(d, GUIContent.none, dock);
+            var noDock = new[] { "conversas", "mapas", "carteira", "cidade" };
+            var passoDock = (d.width - 4 * lado) / 4;
+            for (var i = 0; i < noDock.Length; i++)
+            {
+                var r = new Rect(d.x + passoDock / 2 + i * (lado + passoDock), d.y + 10, lado, lado);
+                if (IconeApp(r, noDock[i])) Abrir(noDock[i]);
+                if (noDock[i] == "conversas")
+                {
+                    var n = NaoLidas("bairro") + NaoLidas("prefeitura");
+                    if (n > 0) Selo(new Rect(r.xMax - 14, r.y - 6, n > 9 ? 28 : 20, 20), n, selo);
+                }
+            }
         }
 
-        bool BotaoIcone(Rect r, string id, string letra)
+        /// <summary>O ícone do app (squircle do VisualCelular): escurece sob o mouse; devolve o clique.</summary>
+        bool IconeApp(Rect r, string id)
         {
-            var s = new GUIStyle(icone) { normal = { background = CorIcone(id), textColor = Color.white }, hover = { background = CorIcone(id), textColor = Color.white }, active = { background = CorIcone(id), textColor = Color.white } };
-            return GUI.Button(r, letra, s);
+            var sobre = r.Contains(Event.current.mousePosition);
+            var antes = GUI.color;
+            if (sobre) GUI.color = new Color(0.82f, 0.82f, 0.82f, 1);
+            GUI.DrawTexture(r, VisualCelular.Icone(id));
+            GUI.color = antes;
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
-        void Selo(Rect r, int n)
-        {
-            GUI.DrawTexture(r, Cor(new Color(1f, 0.23f, 0.19f)));
-            GUI.Label(r, n > 99 ? "99+" : n.ToString(), new GUIStyle(rotuloIcone) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
-        }
+        static void Selo(Rect r, int n, GUIStyle s) => GUI.Label(r, n > 99 ? "99+" : n.ToString(), s);
 
         void Abrir(string id)
         {
@@ -363,19 +414,20 @@ namespace SmartChainCity.Cidade
             conversa = null;
             rolagem = Vector2.zero;
             if (id == "carteira" && sessao && sessao.Logado) sessao.Recarregar();
+            if (id == "carro" && carroJogador) carroJogador.Atualizar();
         }
 
-        /// <summary>Cabeçalho dos apps: "‹ Início" em azul e o título grande. Devolve o y do conteúdo.</summary>
+        /// <summary>Cabeçalho dos apps: "‹ Início" (azul; verde nas Conversas) e o título grande. Devolve o y do conteúdo.</summary>
         float Cabecalho(Rect a, string nome, string voltar = "‹ Início")
         {
-            if (GUI.Button(new Rect(a.x, a.y, 120, 22), voltar, azul))
+            if (GUI.Button(new Rect(a.x, a.y, 120, 22), voltar, app == "conversas" ? verdeLink : azul))
             {
                 if (conversa != null) conversa = null;
                 else app = null;
                 GUIUtility.keyboardControl = 0;
             }
-            GUI.Label(new Rect(a.x, a.y + 24, a.width, 34), nome, titulo);
-            return a.y + 66;
+            GUI.Label(new Rect(a.x, a.y + 24, a.width, 36), nome, titulo);
+            return a.y + 68;
         }
 
         bool Logado(Rect a, ref float y)
@@ -393,15 +445,15 @@ namespace SmartChainCity.Cidade
             if (!Logado(a, ref y)) return;
             foreach (var (moeda, v, nota) in new[] { ("THALER", sessao.Thaler, "Moeda do jogo: salário, compras e serviços."), ("SCITY", sessao.Scity, "Token da cidade: lotes, imóveis e o mercado.") })
             {
-                var c = new Rect(a.x, y, a.width, 70);
+                var c = new Rect(a.x, y, a.width, 74);
                 GUI.Box(c, GUIContent.none, cartao);
-                GUI.Label(new Rect(c.x + 12, c.y + 8, 120, 20), moeda, mudo);
-                GUI.Label(new Rect(c.x + 12, c.y + 26, c.width - 24, 30), v.ToString("N2", Formato.Br), new GUIStyle(titulo) { fontSize = 22 });
-                GUI.Label(new Rect(c.x + 12, c.y + 50, c.width - 24, 18), nota, new GUIStyle(mudo) { fontSize = 10 });
-                y += 78;
+                GUI.Label(new Rect(c.x + 14, c.y + 8, 120, 20), moeda, mudo);
+                GUI.Label(new Rect(c.x + 14, c.y + 26, c.width - 28, 30), v.ToString("N2", Formato.Br), new GUIStyle(titulo) { fontSize = 22 });
+                GUI.Label(new Rect(c.x + 14, c.y + 52, c.width - 28, 18), nota, new GUIStyle(mudo) { fontSize = 10 });
+                y += 82;
             }
             GUI.enabled = !sessao.Ocupado;
-            if (GUI.Button(new Rect(a.x, y + 4, a.width, 30), sessao.Ocupado ? "Atualizando..." : "Atualizar")) sessao.Recarregar();
+            if (GUI.Button(new Rect(a.x, y + 4, a.width, 36), sessao.Ocupado ? "Atualizando..." : "Atualizar", botao)) sessao.Recarregar();
             GUI.enabled = true;
         }
 
@@ -411,23 +463,24 @@ namespace SmartChainCity.Cidade
             if (!Logado(a, ref y)) return;
             var c = new Rect(a.x, y, a.width, 64);
             GUI.Box(c, GUIContent.none, cartao);
-            GUI.Label(new Rect(c.x + 12, c.y + 8, c.width - 24, 22), sessao.Profissao ?? "Sem avatar", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
-            GUI.Label(new Rect(c.x + 12, c.y + 32, c.width - 24, 20), $"{sessao.AvatarNome ?? "—"} · {HoraDoJogo()} · {(ciclo && ciclo.Noite ? "noite" : "dia")}", mudo);
+            GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 28, 22), sessao.Profissao ?? "Sem avatar", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
+            GUI.Label(new Rect(c.x + 14, c.y + 32, c.width - 28, 20), $"{sessao.AvatarNome ?? "—"} · {HoraDoJogo()} · {(ciclo && ciclo.Noite ? "noite" : "dia")}", mudo);
             y += 72;
             if (sessao.Atributos == null) return;
-            var linhas = sessao.Atributos.Count * 24 + 16;
+            var linhas = sessao.Atributos.Count * 26 + 16;
             GUI.Box(new Rect(a.x, y, a.width, linhas), GUIContent.none, cartao);
             y += 8;
             foreach (var kv in sessao.Atributos)
             {
                 var v = kv.Value is double d ? d : 0;
                 var max = kv.Key == "education" ? 100 : 10;
-                GUI.Label(new Rect(a.x + 12, y, 90, 20), NomeAtributo(kv.Key), mudo);
+                GUI.Label(new Rect(a.x + 14, y, 90, 20), NomeAtributo(kv.Key), mudo);
                 var barra = new Rect(a.x + 100, y + 7, a.width - 150, 7);
-                GUI.DrawTexture(barra, barraFundo);
-                GUI.DrawTexture(new Rect(barra.x, barra.y, barra.width * Mathf.Clamp01((float)(v / max)), barra.height), barraCheia);
-                GUI.Label(new Rect(a.xMax - 48, y, 38, 20), $"{v:0}", valor);
-                y += 24;
+                GUI.Box(barra, GUIContent.none, barraFundo);
+                var cheia = barra.width * Mathf.Clamp01((float)(v / max));
+                if (cheia >= 7) GUI.Box(new Rect(barra.x, barra.y, cheia, barra.height), GUIContent.none, barraCheia);
+                GUI.Label(new Rect(a.xMax - 48, y, 36, 20), $"{v:0}", valor);
+                y += 26;
             }
         }
 
@@ -445,22 +498,58 @@ namespace SmartChainCity.Cidade
         void CidadeApp(Rect a)
         {
             var y = Cabecalho(a, "Cidade");
-            GUI.Label(new Rect(a.x, y, a.width, 40), "Volta para o mapa visto de cima, com os painéis Jogo e Camadas e o Mercado.", mudo);
-            if (GUI.Button(new Rect(a.x, y + 50, a.width, 34), "Voltar ao mapa"))
+            GUI.Box(new Rect(a.x, y, a.width, 60), GUIContent.none, cartao);
+            GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 44), "Volta para o mapa visto de cima, com os painéis Jogo e Camadas e o Mercado.", mudo);
+            if (GUI.Button(new Rect(a.x, y + 70, a.width, 36), "Voltar ao mapa", botao))
             {
                 Fechar();
                 streetView.Sair();
             }
         }
 
+        /// <summary>O app Carro: os carros da conta (game-core), "Chamar" e a situação do carro na rua.</summary>
+        void CarroApp(Rect a)
+        {
+            var y = Cabecalho(a, "Carro");
+            if (!Logado(a, ref y)) return;
+            var c = carroJogador;
+            if (!c)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 40), "Sem o carro nesta cena.", mudo);
+                return;
+            }
+            if (c.Dirigindo || c.Estacionado)
+            {
+                var r = new Rect(a.x, y, a.width, 56);
+                GUI.Box(r, GUIContent.none, cartao);
+                GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), c.Atual?.rotulo ?? "Meu carro", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(r.x + 14, r.y + 30, r.width - 28, 20), c.Dirigindo ? $"Dirigindo · {Mathf.Abs(c.Velocidade) * 3.6f:0} km/h" : "Estacionado: chegue perto e aperte E", mudo);
+                y += 64;
+            }
+            if (c.Ocupado) GUI.Label(new Rect(a.x, y, a.width, 20), "Lendo...", mudo);
+            foreach (var v in c.Veiculos)
+            {
+                var r = new Rect(a.x, y, a.width, 50);
+                GUI.Box(r, GUIContent.none, cartao);
+                GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 20), v.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(r.x + 14, r.y + 26, r.width - 28, 18), v.estado == "ok" ? "em dia" : v.estado, mudo);
+                y += 56;
+            }
+            GUI.enabled = !c.Ocupado && !c.Dirigindo;
+            if (GUI.Button(new Rect(a.x, y + 4, a.width, 36), c.Estacionado ? "Chamar de novo" : "Chamar meu carro", botao)) c.Chamar();
+            GUI.enabled = true;
+            y += 48;
+            if (!string.IsNullOrEmpty(c.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), c.Mensagem, texto);
+        }
+
         void EmBreve(Rect a, string nome, string aviso)
         {
             var y = Cabecalho(a, nome);
-            GUI.Box(new Rect(a.x, y, a.width, 80), GUIContent.none, cartao);
-            GUI.Label(new Rect(a.x + 12, y + 10, a.width - 24, 64), aviso, texto);
+            GUI.Box(new Rect(a.x, y, a.width, 84), GUIContent.none, cartao);
+            GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 68), aviso, texto);
         }
 
-        // ------------------------------------------------------------ Conversas
+        // ------------------------------------------------------------ Conversas (no visual do mensageiro verde)
 
         IEnumerable<ChatBairro.Linha> Da(string qual)
         {
@@ -482,6 +571,16 @@ namespace SmartChainCity.Cidade
             else vistasBairro = n;
         }
 
+        /// <summary>As cores dos nomes no grupo (como num mensageiro: cada pessoa com a sua).</summary>
+        static readonly Color[] CoresNome = { Hex(0x53BDEB), Hex(0xFFA06B), Hex(0xA791F2), Hex(0x06CF9C), Hex(0xFF72A1), Hex(0xFFD279) };
+
+        static Color CorDoNome(string nome)
+        {
+            var hsh = 0;
+            foreach (var ch in nome ?? "") hsh = hsh * 31 + ch;
+            return CoresNome[Mathf.Abs(hsh) % CoresNome.Length];
+        }
+
         void Conversas(Rect a)
         {
             if (conversa != null)
@@ -492,25 +591,29 @@ namespace SmartChainCity.Cidade
             var y = Cabecalho(a, "Conversas");
             if (!chat || !(sessao && sessao.Logado))
             {
-                GUI.Label(new Rect(a.x, y, a.width, 60), "Entre no jogo pela aba Jogo, no mapa, para conversar com o bairro.", mudo);
+                GUI.Label(new Rect(a.x, y, a.width, 60), "Entre no jogo pela aba Jogo, no mapa, para conversar com o bairro.", new GUIStyle(mudo) { normal = { textColor = CinzaZap } });
                 return;
             }
             foreach (var (id, nome) in new[] { ("bairro", chat.Bairro >= 0 ? $"Bairro {chat.Bairro + 1}" : "Bairro"), ("prefeitura", "Prefeitura") })
             {
                 var ultima = Da(id).LastOrDefault();
-                var c = new Rect(a.x, y, a.width, 60);
-                if (GUI.Button(c, GUIContent.none, cartao))
+                var c = new Rect(a.x, y, a.width, 62);
+                if (GUI.Button(c, GUIContent.none, GUIStyle.none))
                 {
                     conversa = id;
                     linhasVistas = -1;
                 }
-                GUI.Label(new Rect(c.x + 12, c.y + 8, c.width - 70, 20), nome, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
-                GUI.Label(new Rect(c.xMax - 60, c.y + 8, 50, 18), ultima?.hora ?? "", new GUIStyle(mudo) { alignment = TextAnchor.UpperRight });
-                var previa = ultima == null ? (id == "bairro" ? chat.Estado : "Avisos da Prefeitura aparecem aqui.") : ultima.sistema && id == "bairro" ? ultima.texto : $"{ultima.nome}: {ultima.texto}";
-                GUI.Label(new Rect(c.x + 12, c.y + 30, c.width - 50, 20), previa, mudo);
+                // A foto redonda (a inicial), o nome, a prévia, a hora e as não lidas em verde.
+                GUI.Label(new Rect(c.x, c.y + 10, 42, 42), id == "bairro" ? "B" : "P", avatarZap);
                 var n = NaoLidas(id);
-                if (n > 0) Selo(new Rect(c.xMax - 34, c.y + 30, 22, 20), n);
-                y += 66;
+                var tx = c.x + 52;
+                GUI.Label(new Rect(tx, c.y + 12, c.width - 110, 20), nome, new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 14, wordWrap = false });
+                GUI.Label(new Rect(c.xMax - 60, c.y + 13, 60, 18), ultima?.hora ?? "", new GUIStyle(mudo) { fontSize = 11, alignment = TextAnchor.UpperRight, normal = { textColor = n > 0 ? Hex(0x25D366) : CinzaZap } });
+                var previa = ultima == null ? (id == "bairro" ? chat.Estado : "Avisos da Prefeitura aparecem aqui.") : ultima.sistema && id == "bairro" ? ultima.texto : $"{ultima.nome}: {ultima.texto}";
+                GUI.Label(new Rect(tx, c.y + 34, c.width - 90, 18), previa, new GUIStyle(mudo) { wordWrap = false, clipping = TextClipping.Clip, normal = { textColor = CinzaZap } });
+                if (n > 0) Selo(new Rect(c.xMax - (n > 9 ? 28 : 20), c.y + 34, n > 9 ? 28 : 20, 20), n, seloZap);
+                GUI.Box(new Rect(tx, c.yMax, c.width - 52, 1), GUIContent.none, separador);
+                y += 64;
             }
         }
 
@@ -519,17 +622,26 @@ namespace SmartChainCity.Cidade
             MarcarLidas(conversa);
             var y = Cabecalho(a, conversa == "prefeitura" ? "Prefeitura" : chat.Bairro >= 0 ? $"Bairro {chat.Bairro + 1}" : "Bairro", "‹ Conversas");
             var linhas = Da(conversa).ToList();
-            var caixa = new Rect(a.x, y, a.width, a.yMax - y - (conversa == "bairro" ? 44 : 0));
+            var caixa = new Rect(a.x - 4, y, a.width + 8, a.yMax - y - (conversa == "bairro" ? 44 : 0));
             var largura = caixa.width - 16;
-            // Alturas dos balões (até 75% da largura).
-            var alturas = new List<float>();
+            // Cada balão: o nome (dos outros), o texto e a hora dentro, embaixo à direita. Até 78% da largura.
+            var medidas = new List<(float lb, float ht, float alt)>();
             var total = 0f;
             foreach (var l in linhas)
             {
-                var estilo = l.minha ? balaoMeu : balaoOutro;
-                var hl = l.sistema && conversa == "bairro" ? 22 : estilo.CalcHeight(new GUIContent(l.texto), largura * 0.75f) + (l.minha ? 18 : 32);
-                alturas.Add(hl);
-                total += hl;
+                if (l.sistema && conversa == "bairro")
+                {
+                    medidas.Add((0, 0, 28));
+                    total += 28;
+                    continue;
+                }
+                var cont = new GUIContent(l.texto);
+                var lb = Mathf.Clamp(textoBalao.CalcSize(cont).x + 22, 76, largura * 0.78f);
+                if (!l.minha) lb = Mathf.Max(lb, Mathf.Min(largura * 0.78f, textoBalao.CalcSize(new GUIContent(l.nome)).x + 22));
+                var ht = textoBalao.CalcHeight(cont, lb - 18);
+                var alt = 6 + (l.minha ? 0 : 16) + ht + 14 + 2;
+                medidas.Add((lb, ht, alt));
+                total += alt + 6;
             }
             if (linhas.Count != linhasVistas)
             {
@@ -541,36 +653,40 @@ namespace SmartChainCity.Cidade
             for (var i = 0; i < linhas.Count; i++)
             {
                 var l = linhas[i];
+                var (lb, ht, alt) = medidas[i];
                 if (l.sistema && conversa == "bairro")
                 {
-                    GUI.Label(new Rect(0, ly, largura, 20), $"{l.texto} · {l.hora}", new GUIStyle(mudo) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
+                    // Aviso do sistema: a pílula escura no meio.
+                    var txt = new GUIContent($"{l.texto} · {l.hora}");
+                    var lp = Mathf.Min(largura, sistemaZap.CalcSize(txt).x);
+                    GUI.Label(new Rect((largura - lp) / 2 + 4, ly + 3, lp, 20), txt, sistemaZap);
+                    ly += alt;
+                    continue;
                 }
-                else
+                var x = l.minha ? largura - lb + 4 : 4;
+                var r = new Rect(x, ly, lb, alt);
+                GUI.Box(r, GUIContent.none, l.minha ? balaoMeu : balaoOutro);
+                var top = r.y + 6;
+                if (!l.minha)
                 {
-                    var estilo = l.minha ? balaoMeu : balaoOutro;
-                    var lb = Mathf.Min(largura * 0.75f, estilo.CalcSize(new GUIContent(l.texto)).x + 4);
-                    var hb = estilo.CalcHeight(new GUIContent(l.texto), lb);
-                    var x = l.minha ? largura - lb : 0;
-                    var top = ly;
-                    if (!l.minha)
-                    {
-                        GUI.Label(new Rect(4, ly, largura, 14), l.nome, nomeBalao);
-                        top += 14;
-                    }
-                    GUI.Label(new Rect(x, top, lb, hb), l.texto, estilo);
-                    GUI.Label(new Rect(x, top + hb, lb, 14), l.hora, new GUIStyle(mudo) { fontSize = 10, alignment = l.minha ? TextAnchor.UpperRight : TextAnchor.UpperLeft });
+                    GUI.Label(new Rect(r.x + 9, top - 2, r.width - 18, 16), l.nome, new GUIStyle(textoBalao) { fontSize = 12, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = CorDoNome(l.nome) } });
+                    top += 16;
                 }
-                ly += alturas[i];
+                GUI.Label(new Rect(r.x + 9, top, r.width - 18, ht), l.texto, textoBalao);
+                GUI.Label(new Rect(r.x + 8, r.yMax - 16, r.width - 16, 14), l.hora, l.minha ? horaMeu : horaBalao);
+                ly += alt + 6;
             }
             GUI.EndScrollView();
             if (conversa != "bairro") return;
-            // O campo e o botão redondo de enviar (Enter também envia).
-            var campo = new Rect(a.x, a.yMax - 36, a.width - 44, 30);
+            // O campo em pílula e o botão redondo verde de enviar (Enter também envia).
+            var campoR = new Rect(a.x - 4, a.yMax - 36, a.width - 32, 30);
             GUI.enabled = chat.Conectado;
             GUI.SetNextControlName("celular-msg");
             var enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "celular-msg";
-            campoMsg = GUI.TextField(campo, campoMsg ?? "", 200);
-            if (GUI.Button(new Rect(a.xMax - 36, a.yMax - 36, 36, 30), "↑", new GUIStyle(icone) { fontSize = 16, normal = { background = CorIcone("conversas"), textColor = Color.white } }) || enter)
+            campoMsg = GUI.TextField(campoR, campoMsg ?? "", 200, campoZap);
+            if (string.IsNullOrEmpty(campoMsg) && GUI.GetNameOfFocusedControl() != "celular-msg")
+                GUI.Label(new Rect(campoR.x + 12, campoR.y, campoR.width - 20, campoR.height), "Mensagem", new GUIStyle(mudo) { alignment = TextAnchor.MiddleLeft, normal = { textColor = CinzaZap } });
+            if (GUI.Button(new Rect(a.xMax - 30, a.yMax - 36, 32, 30), "➤", enviar) || enter)
             {
                 chat.Enviar(campoMsg);
                 campoMsg = "";
@@ -592,25 +708,29 @@ namespace SmartChainCity.Cidade
             }
             GUI.Label(new Rect(a.x, y, a.width, 20), "Para onde?", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
             y += 24;
-            busca = GUI.TextField(new Rect(a.x, y, a.width, 26), busca ?? "", 40);
-            y += 32;
+            GUI.SetNextControlName("celular-busca");
+            busca = GUI.TextField(new Rect(a.x, y, a.width, 30), busca ?? "", 40, campo);
+            if (string.IsNullOrEmpty(busca) && GUI.GetNameOfFocusedControl() != "celular-busca")
+                GUI.Label(new Rect(a.x + 12, y, a.width - 20, 30), "Buscar lugar", new GUIStyle(mudo) { alignment = TextAnchor.MiddleLeft });
+            y += 38;
             var lista = Lugares.Todos(sessao ? sessao.ProfissaoCodigo : null, cidade)
                 .Where(l => string.IsNullOrEmpty(busca) || l.rotulo.ToLowerInvariant().Contains(busca.ToLowerInvariant()))
                 .OrderBy(l => Distancia(aqui, l)).ToList();
             if (lista.Count == 0) GUI.Label(new Rect(a.x, y, a.width, 40), "Nenhum lugar com esse nome.", mudo);
             foreach (var l in lista)
             {
-                var c = new Rect(a.x, y, a.width, 50);
-                if (GUI.Button(c, GUIContent.none, cartao))
+                var c = new Rect(a.x, y, a.width, 52);
+                GUI.Box(c, GUIContent.none, cartao);
+                if (GUI.Button(c, GUIContent.none, GUIStyle.none))
                 {
                     destino = l;
                     rota = null;
                     seguindo = false;
                     proximoCalculo = 0;
                 }
-                GUI.Label(new Rect(c.x + 12, c.y + 6, c.width - 24, 20), l.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
-                GUI.Label(new Rect(c.x + 12, c.y + 26, c.width - 24, 18), $"{DistanciaTexto(Distancia(aqui, l))} em linha reta", mudo);
-                y += 56;
+                GUI.Label(new Rect(c.x + 14, c.y + 7, c.width - 28, 20), l.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(c.x + 14, c.y + 27, c.width - 28, 18), $"{DistanciaTexto(Distancia(aqui, l))} em linha reta", mudo);
+                y += 58;
             }
         }
 
@@ -621,8 +741,8 @@ namespace SmartChainCity.Cidade
             if (dist < 12f)
             {
                 GUI.Box(new Rect(a.x, y, a.width, 70), GUIContent.none, cartao);
-                GUI.Label(new Rect(a.x + 12, y + 10, a.width - 24, 50), $"Você chegou: {d.rotulo}.", new GUIStyle(texto) { fontSize = 15, fontStyle = FontStyle.Bold });
-                if (GUI.Button(new Rect(a.x, y + 80, a.width, 32), "Encerrar"))
+                GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 50), $"Você chegou: {d.rotulo}.", new GUIStyle(texto) { fontSize = 15, fontStyle = FontStyle.Bold });
+                if (GUI.Button(new Rect(a.x, y + 80, a.width, 36), "Encerrar", botaoCinza))
                 {
                     destino = null;
                     rota = null;
@@ -644,36 +764,36 @@ namespace SmartChainCity.Cidade
                 instrucao = tipo == "chegada" ? $"Em {DistanciaTexto(em)}, chegada" : $"Em {DistanciaTexto(em)}, vire à {tipo}";
                 if (Mathf.Abs(angulo) >= 150) instrucao = "Volte";
             }
-            var faixa = new Rect(a.x, y, a.width, 56);
-            GUI.DrawTexture(faixa, verde);
-            GUI.Label(new Rect(faixa.x + 12, faixa.y + 6, faixa.width - 24, 22), instrucao, new GUIStyle(texto) { fontSize = 18, fontStyle = FontStyle.Bold });
-            GUI.Label(new Rect(faixa.x + 12, faixa.y + 30, faixa.width - 24, 20), $"para {d.rotulo}", texto);
-            y += 66;
+            var faixa = new Rect(a.x, y, a.width, 58);
+            GUI.Box(faixa, GUIContent.none, faixaVerde);
+            GUI.Label(new Rect(faixa.x + 14, faixa.y + 7, faixa.width - 28, 22), instrucao, new GUIStyle(texto) { fontSize = 18, fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(faixa.x + 14, faixa.y + 31, faixa.width - 28, 20), $"para {d.rotulo}", texto);
+            y += 68;
             // A seta grande, girada pelo ângulo.
             var centro = new Vector2(a.center.x, y + 70);
             var m = GUI.matrix;
             GUIUtility.RotateAroundPivot(angulo, centro * escala);
-            GUI.Label(new Rect(centro.x - 50, centro.y - 50, 100, 100), "▲", new GUIStyle(relogio) { fontSize = 80, normal = { textColor = new Color(0.25f, 0.55f, 0.95f) } });
+            GUI.Label(new Rect(centro.x - 50, centro.y - 50, 100, 100), "▲", new GUIStyle(relogio) { fontSize = 80, normal = { textColor = AzulIos } });
             GUI.matrix = m;
             y += 150;
             var minutos = Mathf.CeilToInt(dist / 1.5f / 60f);
-            GUI.Box(new Rect(a.x, y, a.width, 56), GUIContent.none, cartao);
-            GUI.Label(new Rect(a.x + 12, y + 6, a.width - 24, 22), $"{minutos} min · {DistanciaTexto(dist)}", new GUIStyle(texto) { fontSize = 16, fontStyle = FontStyle.Bold });
-            GUI.Label(new Rect(a.x + 12, y + 30, a.width - 24, 20), $"chegada em ~{minutos} min · a pé, {(rota != null ? "pelas ruas" : "em linha reta")}", mudo);
-            y += 64;
-            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 32), seguindo ? "Andando..." : "Ir andando"))
+            GUI.Box(new Rect(a.x, y, a.width, 58), GUIContent.none, cartao);
+            GUI.Label(new Rect(a.x + 14, y + 7, a.width - 28, 22), $"{minutos} min · {DistanciaTexto(dist)}", new GUIStyle(texto) { fontSize = 16, fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(a.x + 14, y + 31, a.width - 28, 20), $"chegada em ~{minutos} min · a pé, {(rota != null ? "pelas ruas" : "em linha reta")}", mudo);
+            y += 66;
+            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 36), seguindo ? "Andando..." : "Ir andando", botao))
             {
                 if (rota != null) seguindo = true;
                 else streetView.jogador.destino = CidadePittsburg.ParaUnity(d.x, CidadePittsburg.AlturaRuas, d.z);
             }
-            if (GUI.Button(new Rect(a.x + a.width * 0.5f, y, a.width * 0.5f, 32), "Encerrar"))
+            if (GUI.Button(new Rect(a.x + a.width * 0.5f + 4, y, a.width * 0.5f - 4, 36), "Encerrar", botaoCinza))
             {
                 destino = null;
                 rota = null;
                 seguindo = false;
                 streetView.jogador.destino = null;
             }
-            y += 40;
+            y += 44;
             if (rota == null)
                 GUI.Label(new Rect(a.x, y, a.width, 40), grafo != null && grafo.Pronto ? "Sem caminho pelas ruas até aqui: a seta aponta em linha reta." : "Carregando o grafo das ruas...", new GUIStyle(mudo) { fontSize = 10 });
         }

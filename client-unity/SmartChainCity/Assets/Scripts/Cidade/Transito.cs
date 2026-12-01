@@ -1,0 +1,224 @@
+// O trânsito do street view, como o carros.js do mapa web: carros do cliente (não jogadores), sorteados em volta do
+// avatar, andando pelas faixas do grafo das ruas (Vias.cs).
+// - Mão direita: cada carro segue a geometria da faixa do seu sentido (não há contramão nem saída da faixa).
+// - No fim da faixa, escolhe a saída (reto é o mais provável) e passa pelo cruzamento numa curva até a faixa nova;
+//   volta pelo mesmo trecho só no fim de rua.
+// - Um carro por vez no cruzamento: quem chega primeiro entra; os outros esperam 1 m antes do fim da faixa.
+// - Distância pelo IDM: o carro da frente na mesma faixa (ou na curva para ela), o avatar na faixa e o carro do jogador
+//   (estacionado ou dirigindo) entram como obstáculos.
+// - Nascem numa faixa de rua de 5 m ou mais, entre 30 e 85 m do avatar e a 15 m dos outros, e somem a 110 m.
+//
+// PREMISSAS (as do carros.js): até 10 carros, 7 a 10 m/s; o carro tem 4,4 m; obstáculo a até 1,6 m do eixo da faixa.
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SmartChainCity.Cidade
+{
+    public class Transito : MonoBehaviour
+    {
+        public StreetViewCidade streetView;
+        public GrafoRuas grafo;
+        public CarroJogador carroJogador;
+        [Tooltip("Material de base dos carros (URP/Lit, um asset: vai no build).")]
+        public Material baseCarro;
+
+        public int maximo = 10;
+        const float Perto = 30, Nasce = 85, Some = 110, Comprimento = 4.4f, Lateral = 1.6f, MinLargura = 5;
+
+        sealed class Carro
+        {
+            public GameObject go;
+            public Vias.Faixa faixa;
+            public List<Vector2> curva; // no cruzamento: a curva até `proxima`
+            public float curvaComp;
+            public Vias.Faixa proxima;
+            public float s, v, v0;
+            public int noReservado = -1;
+            public Vector2 pos;
+            public float rumo;
+        }
+
+        readonly List<Carro> carros = new List<Carro>();
+        readonly Dictionary<int, Carro> cruzamentos = new Dictionary<int, Carro>(); // nó → carro que está passando
+        readonly System.Random rand = new System.Random();
+        float proximoNascer;
+
+        /// <summary>Quantos carros estão na cena (para os testes e o HUD).</summary>
+        public int Quantos => carros.Count;
+
+        /// <summary>Os carros do trânsito (posição na web e rumo), para o carro do jogador frear atrás deles.</summary>
+        public IEnumerable<(Vector2 pos, float rumo)> Posicoes()
+        {
+            foreach (var c in carros) yield return (c.pos, c.rumo);
+        }
+
+        void Awake()
+        {
+            if (baseCarro) CarroMalha.Base = baseCarro;
+        }
+
+        void Update()
+        {
+            var ativo = streetView && streetView.Ativo && grafo && grafo.Pronto;
+            if (!ativo)
+            {
+                if (carros.Count > 0) Limpar();
+                return;
+            }
+            var dt = Mathf.Min(Time.deltaTime, 0.05f);
+            var avatar = CidadePittsburg.ParaWeb(Centro());
+            // Some quem ficou longe; nasce quem falta (um a cada 0,4 s).
+            for (var i = carros.Count - 1; i >= 0; i--)
+                if (Vector2.Distance(carros[i].pos, avatar) > Some) Remover(i);
+            if (carros.Count < maximo && Time.time >= proximoNascer)
+            {
+                proximoNascer = Time.time + 0.4f;
+                Nascer(avatar);
+            }
+            foreach (var c in carros) Passo(c, dt, avatar);
+        }
+
+        Vector3 Centro()
+        {
+            if (carroJogador && carroJogador.Dirigindo) return carroJogador.transform.position;
+            return streetView.jogador.transform.position;
+        }
+
+        void Limpar()
+        {
+            for (var i = carros.Count - 1; i >= 0; i--) Remover(i);
+            cruzamentos.Clear();
+        }
+
+        void Remover(int i)
+        {
+            var c = carros[i];
+            if (c.noReservado >= 0 && cruzamentos.TryGetValue(c.noReservado, out var r) && r == c) cruzamentos.Remove(c.noReservado);
+            Destroy(c.go);
+            carros.RemoveAt(i);
+        }
+
+        void Nascer(Vector2 avatar)
+        {
+            var trechos = new List<int>(grafo.TrechosPerto(avatar.x, avatar.y, Nasce));
+            for (var tentativa = 0; tentativa < 12 && trechos.Count > 0; tentativa++)
+            {
+                var t = trechos[rand.Next(trechos.Count)];
+                if (grafo.Largura(t) < MinLargura) continue;
+                var f = Vias.FaixaDe(grafo, t, rand.Next(2) == 0);
+                if (f == null || f.comprimento < 8) continue;
+                var s = (float)rand.NextDouble() * (f.comprimento - 6) + 3;
+                var (p, h) = Vias.Along(f.pts, s);
+                var d = Vector2.Distance(p, avatar);
+                if (d < Perto || d > Nasce) continue;
+                var longe = true;
+                foreach (var o in carros) if (Vector2.Distance(o.pos, p) < 15) { longe = false; break; }
+                if (!longe) continue;
+                var cor = CarroMalha.Cores[rand.Next(CarroMalha.Cores.Length)];
+                var c = new Carro { faixa = f, s = s, v0 = 7 + (float)rand.NextDouble() * 3, pos = p, rumo = h };
+                c.v = c.v0 * 0.7f;
+                c.go = CarroMalha.Criar("Carro do trânsito", cor, transform);
+                CarroMalha.Por(c.go.transform, p.x, p.y, h);
+                carros.Add(c);
+                return;
+            }
+        }
+
+        void Passo(Carro c, float dt, Vector2 avatar)
+        {
+            // O caminho à frente: o resto da faixa (ou da curva) e, depois, o começo da próxima.
+            var gap = float.PositiveInfinity;
+            var dvLider = 0f;
+            var naCurva = c.curva != null;
+            var restante = naCurva ? c.curvaComp - c.s : c.faixa.comprimento - c.s;
+            // O carro da frente: na mesma faixa (à frente), na curva para a mesma faixa ou no começo da faixa seguinte.
+            foreach (var o in carros)
+            {
+                if (o == c) continue;
+                float d;
+                if (!naCurva && o.curva == null && o.faixa == c.faixa && o.s > c.s) d = o.s - c.s;
+                else if (naCurva && o.curva == null && o.faixa == c.proxima) d = restante + o.s;
+                else if (!naCurva && o.curva == null && c.proxima != null && o.faixa == c.proxima) d = restante + o.s;
+                else if (!naCurva && o.curva != null && o.faixa == c.faixa) d = restante + o.s; // já passando pelo cruzamento
+                else continue;
+                d -= Comprimento;
+                if (d < gap) { gap = d; dvLider = c.v - o.v; }
+            }
+            // Obstáculos parados: o avatar e o carro do jogador, se estiverem na faixa à frente (até 14 m).
+            foreach (var ob in Obstaculos(avatar))
+            {
+                var (ok, d) = AFrente(c, ob, 14f);
+                if (ok && d - Comprimento * 0.5f < gap) { gap = d - Comprimento * 0.5f; dvLider = c.v; }
+            }
+            // Cruzamento ocupado por outro carro: espera 1 m antes do fim da faixa.
+            if (!naCurva && Ocupado(c, c.faixa.para))
+            {
+                var dFim = c.faixa.comprimento - 1 - c.s;
+                if (dFim < gap) { gap = Mathf.Max(0.05f, dFim); dvLider = c.v; }
+            }
+            var a = Vias.Idm(c.v, c.v0, gap, dvLider);
+            c.v = Mathf.Max(0, c.v + a * dt);
+            if (gap < 0.5f) c.v = 0;
+            c.s += c.v * dt;
+
+            if (!naCurva && c.s >= c.faixa.comprimento)
+            {
+                // Fim da faixa: escolhe a próxima (se ainda não) e entra na curva, reservando o cruzamento.
+                c.proxima ??= Vias.Proxima(grafo, c.faixa, rand)?.faixa;
+                if (c.proxima == null) { c.s = c.faixa.comprimento; c.v = 0; }
+                else
+                {
+                    c.s -= c.faixa.comprimento;
+                    c.curva = Vias.Conector(c.faixa, c.proxima);
+                    c.curvaComp = Vias.Comprimento(c.curva);
+                    c.noReservado = c.faixa.para;
+                    cruzamentos[c.noReservado] = c;
+                }
+            }
+            else if (!naCurva && c.proxima == null && c.faixa.comprimento - c.s < 30)
+                c.proxima = Vias.Proxima(grafo, c.faixa, rand)?.faixa; // escolhe a saída com antecedência
+            if (c.curva != null && c.s >= c.curvaComp)
+            {
+                c.s -= c.curvaComp;
+                c.faixa = c.proxima;
+                c.proxima = null;
+                c.curva = null;
+                if (c.noReservado >= 0 && cruzamentos.TryGetValue(c.noReservado, out var r) && r == c) cruzamentos.Remove(c.noReservado);
+                c.noReservado = -1;
+            }
+            var (p, h) = c.curva != null ? Vias.Along(c.curva, c.s) : Vias.Along(c.faixa.pts, c.s);
+            c.pos = p;
+            c.rumo = h;
+            CarroMalha.Por(c.go.transform, p.x, p.y, h);
+        }
+
+        /// <summary>O cruzamento no fim da faixa está com outro carro (que não vem da mesma faixa, logo à frente)?</summary>
+        bool Ocupado(Carro c, int no)
+        {
+            if (grafo.GrauDo(no) < 3) return false;
+            if (!cruzamentos.TryGetValue(no, out var o) || o == c) return false;
+            return o.curva == null || o.faixa != c.faixa; // quem vem atrás na mesma faixa segue junto
+        }
+
+        IEnumerable<Vector2> Obstaculos(Vector2 avatar)
+        {
+            if (carroJogador && carroJogador.Dirigindo) yield return CidadePittsburg.ParaWeb(carroJogador.transform.position);
+            else
+            {
+                yield return avatar;
+                if (carroJogador && carroJogador.Estacionado) yield return CidadePittsburg.ParaWeb(carroJogador.transform.position);
+            }
+        }
+
+        /// <summary>O ponto está na faixa à frente do carro (até `alcance` m, a até 1,6 m do eixo)? Devolve a distância.</summary>
+        static (bool, float) AFrente(Carro c, Vector2 q, float alcance)
+        {
+            var dir = new Vector2(Mathf.Sin(c.rumo), Mathf.Cos(c.rumo));
+            var rel = q - c.pos;
+            var frente = Vector2.Dot(rel, dir);
+            if (frente <= 0 || frente > alcance) return (false, 0);
+            var lado = Mathf.Abs(rel.x * dir.y - rel.y * dir.x);
+            return (lado < Lateral, frente);
+        }
+    }
+}

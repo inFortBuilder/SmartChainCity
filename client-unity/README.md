@@ -201,15 +201,20 @@ O chain-indexer de verdade não estava rodando: ele precisa da chain local (anvi
 O celular do street view (`Celular.cs`), como o `celular.js`.
 
 - **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
-- **Visual:** um smartphone 19,5:9, com moldura, ilha, barra de status com a hora do jogo, papel de parede em gradiente, widget de data e hora, grade de ícones, dock com Conversas e Mapas, e telas pretas com "‹ Início" e listas em cartões.
+- **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
+  - **Aparelho:** proporção 19,5:9, moldura de titânio com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora do jogo, sinal, Wi-Fi e bateria, e a barra de início.
+  - **Início:** papel de parede com manchas suaves, widget de vidro com data e hora, Status, Carro e EWgo na grade, e um dock de vidro sem rótulos com Conversas, Mapas, Carteira e Cidade.
+  - **Ícones:** squircle (a superelipse do iOS) com gradiente e símbolo branco. As Conversas imitam o ícone de um mensageiro verde (balão com fone), com o mesmo desenho do mapa web, sem usar o logotipo real.
+  - **Apps:** modo escuro do iOS, com "‹ Início" em azul, título grande, cartões arredondados (estilos 9-slice) e botões azuis.
+  - **Conversas:** cores de mensageiro, com fundo escuro, fotos redondas e não lidas em verde. Os seus balões ficam em verde-escuro; os dos outros, em cinza-azulado com o nome colorido. A hora fica dentro do balão, e os avisos aparecem numa pílula central.
 - **Carteira:** THALER e SCITY do economy (atualiza ao abrir).
 - **Status:** a profissão, a raridade, a hora e as barras dos atributos.
 - **Cidade:** volta ao mapa visto de cima.
-- **Conversas:** o grupo do bairro (o chat do `ChatBairro.cs`) e os avisos da Prefeitura, com a última mensagem, a hora e as não lidas. Na conversa, os balões (os seus à direita, em verde) e o campo com o botão de enviar.
+- **Conversas:** o grupo do bairro (o chat do `ChatBairro.cs`) e os avisos da Prefeitura, com a última mensagem, a hora e as não lidas. Na conversa, os balões (os seus à direita) e o campo em pílula com o botão redondo de enviar.
 - **Mapas:**
   - **Lugares:** "Para onde?", com busca, mostra os lugares do mapa web, nas mesmas coordenadas (`Lugares.cs`): a Loja do jogo, a Farmácia, o Mercado da Prefeitura, o trabalho do setor da profissão e a Praça da Prefeitura.
   - **Navegação:** com o destino, a faixa verde ("Vire à esquerda"), a seta girada para o destino, os minutos e a distância a pé, um marcador azul de 30 m no lugar e o "Ir andando" (o avatar vai em linha reta).
-- **Carro e EWgo:** na grade, com o aviso de que chegam com o carro do jogador e as corridas.
+- **Carro:** os carros da conta e o "Chamar meu carro" (ver "Trânsito e o carro do jogador"). **EWgo:** na grade, com o aviso de que chega com as corridas.
 - **Teclado:** com um campo de texto aberto (chat, busca), o avatar não anda nem pula com as teclas.
 
 Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GPS leva até o ponto da frente deles.
@@ -235,6 +240,34 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
 - o início, a Carteira (THALER 0,00 e SCITY 1.000,00 do servidor) e a conversa do bairro 6;
 - o Mapas com os 5 lugares e a navegação até "Trabalho: Clínica Pet" ("Vire à esquerda", 100 m, 2 min);
 - o console ficou sem erros.
+
+### Trânsito e o carro do jogador (etapa 4)
+
+- **Faixas** (`Vias.cs`, porte do `vias.js`):
+  - duas faixas por trecho do grafo, à direita de quem anda, a 1/4 da largura (mínimo de 1,6 m);
+  - param antes do cruzamento (0,6 vez a rua mais larga), e a curva pelo cruzamento é uma Bézier quadrática;
+  - a saída é sorteada (reto pesa 3, virar pesa 1), e a volta só acontece no fim de rua;
+  - a distância é o IDM (2,5 m e 1,2 s).
+  As faixas são montadas sob demanda e guardadas.
+- **Trânsito** (`Transito.cs`, o `carros.js`):
+  - até 10 carros, de 7 a 10 m/s, com cor sorteada (`CarroMalha.cs`), só no street view;
+  - nascem numa rua de 5 m ou mais, entre 30 e 85 m do avatar, e somem a 110 m;
+  - um carro por vez no cruzamento;
+  - o avatar e o carro do jogador na faixa são obstáculos.
+- **Carro do jogador** (`CarroJogador.cs`, o `carro-jogo.js`):
+  - **Chamar:** no app Carro do celular, a lista dos carros da conta (`GET /v1/vehicles`) e o "Chamar meu carro". O carro estaciona na faixa da direita da rua mais perto.
+  - **Embarcar:** perto dele, o E confirma, e o 2º E (em 4 s) paga. O game-core (`POST /v1/avatars/:id/drive`) confere a habilitação e cobra 2 THALER de combustível; sem a cobrança aceita, ninguém dirige.
+  - **Dirigir:** W acelera, S freia e dá ré, A e D viram (modelo de bicicleta). A velocidade máxima é a do modelo (50, 70 ou 90 km/h). O carro só anda na rua, freia atrás dos carros do trânsito e leva a câmera 7 m atrás.
+  - **Sair:** o E, parado, desce o avatar na calçada da direita.
+  - **Erros do servidor:** aparecem como na web (sem habilitação, THALER insuficiente, carro sem IPVA...).
+
+**Testado no Editor** em 2026-11-30, no cruzamento de (-232; 4.958):
+- **Trânsito:** em 20 s, 9 carros. A menor distância entre os centros foi de 4,5 m (o carro tem 4,4 m), sem sobreposição. Uma fila parou atrás do avatar, que estava na faixa. 3% das amostras ficaram fora da malha da rua, na curva do cruzamento. A cena ficou em 51 quadros por segundo.
+- **Carro, pelo servidor:** a conta de teste não tem carro, e o app disse "A conta não tem carro".
+- **Direção (iniciada direto):** o carro estacionou na faixa, andou 17 m até 22 km/h (com o trânsito à frente) e parou na guia ao virar. A saída pôs o avatar na calçada, a 3,4 m do carro.
+- **Console:** ficou sem erros.
+
+O ônibus, os semáforos e os pedestres do trânsito da web ficam para a etapa seguinte.
 
 **Próximas etapas:**
 - o login por carteira (SIWE);
