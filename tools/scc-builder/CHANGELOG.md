@@ -7,6 +7,13 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [0.1.0] — SCC Builder (em desenvolvimento)
 
+### Adicionado
+
+- **Parque ecológico** (`bin/city-park.js`, `bin/lib/park.js`): no vão em volta
+  do Centro Administrativo, com relevo, trilhas, lago, anfiteatro, pista de
+  skate, cachorródromo, academia ao ar livre, mirante, bosques, bancos e postes
+  (`parque.json` e `parque.bin`).
+
 ### Alterado
 
 - **Largura padrão das ruas** (`bin/lib/road-width.js`): a malha de ruas

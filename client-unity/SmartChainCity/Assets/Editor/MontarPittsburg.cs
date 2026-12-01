@@ -213,6 +213,15 @@ namespace SmartChainCity.EditorTools
             transito.grafo = grafo;
             transito.carroJogador = carroJogador;
             transito.baseCarro = Lit("CarroBase", Color.white, 0.6f);
+            // O Parque Ecológico do Centro Administrativo (parque.json e parque.bin do tools/scc-builder).
+            var parque = new GameObject("Parque").AddComponent<ParqueCidade>();
+            parque.cidade = cidade;
+            parque.materialBase = Lit("ParqueBase", Color.white, 0.15f);
+            // As árvores e as moitas são desenhadas por instância: o asset precisa da instância ligada, senão o build Web
+            // tira as variantes de instância do shader e elas não aparecem.
+            parque.materialBase.enableInstancing = true;
+            EditorUtility.SetDirty(parque.materialBase);
+            AssetDatabase.SaveAssets();
             carroJogador.streetView = sv;
             carroJogador.cidade = cidade;
             carroJogador.grafo = grafo;

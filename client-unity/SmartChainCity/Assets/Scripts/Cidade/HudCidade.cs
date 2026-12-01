@@ -733,7 +733,7 @@ namespace SmartChainCity.Cidade
                 return;
             }
             var web = CidadePittsburg.ParaWeb(ponto);
-            var naRua = cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y);
+            var naRua = (cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y)) || NoParque(web);
             var cor = naRua ? new Color(0.13f, 0.77f, 0.37f) : new Color(0.94f, 0.27f, 0.27f);
             materialAnel.color = cor;
             if (materialAnel.HasProperty("_BaseColor")) materialAnel.SetColor("_BaseColor", cor);
@@ -826,7 +826,7 @@ namespace SmartChainCity.Cidade
                 GUI.color = laranja;
                 GUI.DrawTexture(new Rect(posBoneco.x - 14, posBoneco.y - 38, 28, 34), VisualCelular.Simbolo("pessoa"), ScaleMode.ScaleToFit);
                 GUI.color = antes;
-                GUI.Label(new Rect(posBoneco.x - 90, posBoneco.y + 2, 180, 18), "Solte o boneco numa rua (azul)", new GUIStyle(textoAba) { fontSize = 11 });
+                GUI.Label(new Rect(posBoneco.x - 90, posBoneco.y + 2, 180, 18), "Solte o boneco numa rua (azul) ou no parque", new GUIStyle(textoAba) { fontSize = 11 });
             }
         }
 
@@ -840,7 +840,8 @@ namespace SmartChainCity.Cidade
                 return;
             }
             var web = CidadePittsburg.ParaWeb(p);
-            if (cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y))
+            // Na rua ou dentro do parque ecológico (as trilhas e os gramados também são lugar de andar).
+            if ((cidade.Ruas != null && cidade.Ruas.EhRua(web.x, web.y)) || NoParque(web))
             {
                 streetView.Entrar(p);
                 return;
@@ -875,6 +876,15 @@ namespace SmartChainCity.Cidade
                 }
             }
             Avisar("Aqui não é rua. Solte o boneco numa rua azul.");
+        }
+
+        ParqueCidade parque;
+
+        /// <summary>O ponto (web) está dentro do parque ecológico?</summary>
+        bool NoParque(Vector2 web)
+        {
+            if (!parque) parque = FindAnyObjectByType<ParqueCidade>();
+            return parque && parque.Pronto && parque.NoParque(web.x, web.y);
         }
 
         void Avisar(string msg)
