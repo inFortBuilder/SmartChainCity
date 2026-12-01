@@ -23,7 +23,7 @@
  * PREMISSAS: calçada de 3 m; testada de 16 m (12 a 20); fundo de 12 a 32 m; esquina livre até meia largura da rua
  * mais larga do cruzamento mais 6 m; fita com 1,5 m de sobra entre quadrados; disco do cruzamento com 0,55 × a rua
  * mais larga; esquina com raio de 4 m (até 10 m por rua); lote com até 2% de área sobre outro e só convexo; largura
- * da rua arredondada ao metro.
+ * da rua padrão por classe (lib/road-width.js): 10 m até 12 m medidos, 14 m até 16 m e 20 m acima.
  */
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,6 +33,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { roadIndex } from './lib/road-index.js';
+import { roadWidth } from './lib/road-width.js';
 import {
   LOT_POINTS,
   RELEASE_THRESHOLD,
@@ -210,14 +211,14 @@ for (let cz = bbox[1] + half; cz < bbox[3] + half; cz += OPT.step) {
     if (!nearRoad(cx, cz, half)) continue;
     tiles++;
     const g = roadGraph(isRoad, cx, cz, { ...GRAPH, size: OPT.tile });
-    // Largura arredondada ao metro: cada quadrado mede a mesma rua com 0,5 m a mais ou a menos, e isso fazia um
-    // degrau na costura entre dois quadrados.
+    // Largura padrão por classe (lib/road-width.js): medida no asfalto, a mesma rua saía com 5 m num pedaço e 9 m no
+    // outro, e a guia fazia um dente; o grafo dos carros usa a mesma largura.
     for (const e of g.edges)
       for (const piece of clip(e.points, cx, cz, half + OPT.overlap))
-        pieces.push({ pts: piece, w: Math.max(4, Math.round(e.width)) });
+        pieces.push({ pts: piece, w: roadWidth(e.width) });
     for (const n of g.nodes) {
       if (Math.abs(n.x - cx) > half || Math.abs(n.z - cz) > half) continue;
-      const w = Math.max(...n.edges.map((id) => g.edges[id].width));
+      const w = Math.max(...n.edges.map((id) => roadWidth(g.edges[id].width)));
       if (n.edges.length >= 3)
         junctions.push({
           x: n.x,
@@ -227,7 +228,7 @@ for (let cz = bbox[1] + half; cz < bbox[3] + half; cz += OPT.step) {
           // Os braços (rumo e meia largura), para arredondar as esquinas.
           arms: n.edges.map((id, i) => ({
             h: n.arms[i],
-            half: Math.max(4, Math.round(g.edges[id].width)) / 2,
+            half: roadWidth(g.edges[id].width) / 2,
           })),
         });
       else if (n.kind === 'fim') {

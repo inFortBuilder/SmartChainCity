@@ -20,20 +20,21 @@
  *   pontos: Float32 [x, z] × pontos (a linha do meio de cada trecho, de a para b)
  *   larguras: Uint8 × trechos (m)
  *
- * PREMISSAS: largura arredondada ao metro (mínimo de 4 m, como a malha); costura de até 2,5 m; as coordenadas são as do
+ * PREMISSAS: largura padrão por classe (lib/road-width.js: 10, 14 ou 20 m, a mesma da malha); costura de até 2,5 m; as coordenadas são as do
  * Three.js (o Unity troca o sinal do x).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readCity, roadIndex } from './lib/road-index.js';
+import { ROAD_CLASSES, roadWidth } from './lib/road-width.js';
 
 const [cityDir] = process.argv.slice(2);
 if (!cityDir) {
   console.error('uso: city-road-graph.js <pasta-da-cidade>');
   process.exit(2);
 }
-const OPT = { tile: 300, step: 200, snap: 2.5, minWidth: 4 };
+const OPT = { tile: 300, step: 200, snap: 2.5, widths: ROAD_CLASSES.map((c) => c.width) };
 const t0 = Date.now();
 const here = dirname(fileURLToPath(import.meta.url));
 const { roadGraph, GRAPH } = await import(
@@ -107,8 +108,7 @@ for (let cz = bbox[1] + half; cz < bbox[3] + half; cz += OPT.step) {
     tiles++;
     const g = roadGraph(isRoad, cx, cz, { ...GRAPH, size: OPT.tile });
     for (const e of g.edges)
-      for (const p of clip(e.points, cx, cz, half))
-        pieces.push({ pts: p, w: Math.max(OPT.minWidth, Math.round(e.width)) });
+      for (const p of clip(e.points, cx, cz, half)) pieces.push({ pts: p, w: roadWidth(e.width) });
   }
 }
 
@@ -265,13 +265,14 @@ for (let n = 0; n < nodes.length; n++) {
   const p2 = e2.a === n ? e2.pts : e2.pts.slice().reverse();
   const b2 = e2.a === n ? e2.b : e2.a;
   if (a1 === n || b2 === n) continue; // laço
+  // Onde a rua muda de classe (10 m → 14 m), o nó fica: cada trecho guarda a largura do seu asfalto. A média dos dois
+  // dava uma largura que não existe na malha (13 m), e o carro saía da faixa.
+  if (e1.w !== e2.w) continue;
   const novo = {
     a: a1,
     b: b2,
     pts: [...p1, ...p2.slice(1)],
-    w: Math.round(
-      (e1.w * length(p1) + e2.w * length(p2)) / Math.max(0.01, length(p1) + length(p2))
-    ),
+    w: e1.w,
     dead: false,
   };
   e1.dead = e2.dead = true;
