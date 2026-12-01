@@ -287,6 +287,60 @@ namespace SmartChainCity.Cidade
             return s;
         }
 
+        // ------------------------------------------------------------ acesso (para as faixas do trânsito)
+
+        public int PontaA(int t) => ea[t];
+        public int PontaB(int t) => eb[t];
+        public int Largura(int t) => largura[t];
+        public Vector2 No(int n) => new Vector2(nx[n], nz[n]);
+
+        /// <summary>Os trechos que chegam ao nó.</summary>
+        public IEnumerable<int> TrechosDo(int no)
+        {
+            for (var k = adjIni[no]; k < adjIni[no + 1]; k++) yield return adjTrecho[k];
+        }
+
+        public int GrauDo(int no) => adjIni[no + 1] - adjIni[no];
+
+        /// <summary>Os pontos da linha do meio do trecho, de a para b (Three.js).</summary>
+        public List<Vector2> Pontos(int t)
+        {
+            var l = new List<Vector2>(ini[t + 1] - ini[t]);
+            for (var k = ini[t]; k < ini[t + 1]; k++) l.Add(new Vector2(px[k], pz[k]));
+            return l;
+        }
+
+        /// <summary>Os trechos com algum segmento nas células em volta de (x, z), até `raio` m.</summary>
+        public HashSet<int> TrechosPerto(float x, float z, float raio)
+        {
+            var r = new HashSet<int>();
+            int c0 = Mathf.FloorToInt((x - raio) / Celula), c1 = Mathf.FloorToInt((x + raio) / Celula);
+            int r0 = Mathf.FloorToInt((z - raio) / Celula), r1 = Mathf.FloorToInt((z + raio) / Celula);
+            for (var cz = r0; cz <= r1; cz++)
+                for (var cx = c0; cx <= c1; cx++)
+                    if (grade.TryGetValue(Chave(cx, cz), out var l))
+                        foreach (var s in l) r.Add((int)(s >> 16));
+            return r;
+        }
+
+        /// <summary>O trecho mais perto de (x, z) e os metros desde a ponta a (para o carro chamado).</summary>
+        public bool PontoDaRua(float x, float z, out int trecho, out float aoInicio, out Vector2 ponto)
+        {
+            if (!Pronto || !MaisPerto(x, z, out var p))
+            {
+                trecho = -1;
+                aoInicio = 0;
+                ponto = default;
+                return false;
+            }
+            trecho = p.trecho;
+            aoInicio = p.aoInicio;
+            ponto = new Vector2(p.x, p.z);
+            return true;
+        }
+
+        public float Comprimento(int t) => comprimento[t];
+
         // ------------------------------------------------------------ manobra
 
         /// <summary>

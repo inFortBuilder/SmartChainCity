@@ -192,6 +192,20 @@ namespace SmartChainCity.EditorTools
             grafo.cidade = cidade;
             celular.grafo = grafo;
 
+            // O trânsito pelas faixas do grafo e o carro do jogador (carros.js e carro-jogo.js da web).
+            var carroJogador = new GameObject("CarroJogador").AddComponent<CarroJogador>();
+            var transito = new GameObject("Transito").AddComponent<Transito>();
+            transito.streetView = sv;
+            transito.grafo = grafo;
+            transito.carroJogador = carroJogador;
+            transito.baseCarro = Lit("CarroBase", Color.white, 0.6f);
+            carroJogador.streetView = sv;
+            carroJogador.cidade = cidade;
+            carroJogador.grafo = grafo;
+            carroJogador.transito = transito;
+            carroJogador.sessao = sessao;
+            celular.carroJogador = carroJogador;
+
             // A rua em volta do avatar no street view: calçada com guia, faixas, postes e árvores (as cores da web).
             var rua = new GameObject("RuaViva").AddComponent<RuaViva>();
             rua.cidade = cidade;

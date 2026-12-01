@@ -26,6 +26,10 @@ namespace SmartChainCity.Cidade
 
         public bool Ativo { get; private set; }
 
+        /// <summary>Outro alvo para a câmera (o carro do jogador dirigindo) e a distância dela; null: o avatar.</summary>
+        public static Transform AlvoExtra;
+        public static float DistanciaExtra = 7f;
+
         /// <summary>Esperando o clique no mapa que põe o avatar na rua.</summary>
         public bool Escolhendo { get; set; }
 
@@ -111,19 +115,23 @@ namespace SmartChainCity.Cidade
                 if (mouse.leftButton.wasReleasedThisFrame && !arrastou)
                 {
                     var raio = cameraMapa.GetComponent<Camera>().ScreenPointToRay(pos);
-                    if (Physics.Raycast(raio, out var hit, 500f, ~0, QueryTriggerInteraction.Ignore) && hit.transform.root != jogador.transform.root)
+                    if (!AlvoExtra && Physics.Raycast(raio, out var hit, 500f, ~0, QueryTriggerInteraction.Ignore) && hit.transform.root != jogador.transform.root)
                         jogador.destino = hit.point;
                 }
                 var roda = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(roda) > 0.01f) distancia = Mathf.Clamp(distancia * (roda > 0 ? 0.89f : 1.12f), minimo, maximo);
             }
             var cam = cameraMapa.transform;
-            var cabeca = jogador.transform.position + Vector3.up * altura;
+            var alvoT = AlvoExtra ? AlvoExtra : jogador.transform;
+            // Dirigindo, a câmera volta sozinha para trás do carro (menos quando o mouse arrasta).
+            var segurando = Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed);
+            if (AlvoExtra && !segurando) yaw = Mathf.LerpAngle(yaw, AlvoExtra.eulerAngles.y, 1 - Mathf.Exp(-3f * Time.deltaTime));
+            var cabeca = alvoT.position + Vector3.up * altura;
             var rot = Quaternion.Euler(pitch, yaw, 0);
-            var quer = cabeca - rot * Vector3.forward * distancia;
+            var quer = cabeca - rot * Vector3.forward * (AlvoExtra ? DistanciaExtra : distancia);
             // Não atravessa prédio: para 0,3 m antes do que estiver entre a cabeça e a câmera.
             var dir = quer - cabeca;
-            if (Physics.SphereCast(cabeca, 0.2f, dir.normalized, out var obst, dir.magnitude, ~0, QueryTriggerInteraction.Ignore) && obst.transform.root != jogador.transform.root && obst.collider.gameObject != chao)
+            if (Physics.SphereCast(cabeca, 0.2f, dir.normalized, out var obst, dir.magnitude, ~0, QueryTriggerInteraction.Ignore) && obst.transform.root != alvoT.root && obst.transform.root != jogador.transform.root && obst.collider.gameObject != chao)
                 quer = cabeca + dir.normalized * Mathf.Max(0.6f, obst.distance - 0.3f);
             if (quer.y < CidadePittsburg.AlturaRuas + 0.3f) quer.y = CidadePittsburg.AlturaRuas + 0.3f;
             cam.SetPositionAndRotation(quer, Quaternion.LookRotation(cabeca - quer));
