@@ -304,22 +304,36 @@ O ônibus, os semáforos e os pedestres do trânsito da web ficam para a etapa s
 
 ### Parque ecológico
 
-`ParqueCidade.cs` monta o Parque Ecológico do Centro Administrativo a partir do `parque.json` e do `parque.bin` (`tools/scc-builder/bin/city-park.js`). No build Web, os dois vão em `StreamingAssets/Pittsburg`.
+`ParqueCidade.cs` (o terreno, a vegetação, os caminhos e o mobiliário) e `ParqueObras.cs` (as obras) montam o Parque Ecológico do Centro Administrativo a partir do `parque.json` e do `parque.bin` (`tools/scc-builder/bin/city-park.js`). No build Web, os dois vão em `StreamingAssets/Pittsburg`.
 
-- **Relevo:** uma malha com um vértice por célula de 4 m e a grama com textura gerada no código. Tem colisor de malha: o avatar sobe e desce os morros no street view.
-- **Trilhas:** concreto claro de 3,5 m colado no relevo, com a borda de aço corten dos dois lados, como as fotos de referência. Na beira, canteiros de moitas e flores, em trechos alternados com gramado.
-- **Equipamentos:**
-  - anfiteatro: palco de madeira, cinco degraus em arco com assento de madeira e guarda-corpo;
-  - pista de skate: piso, dois quarter pipes, funbox com rampas, corrimão e caixote;
-  - cachorródromo: cerca redonda com portão, saltos de agility, túnel, rampa e bebedouro;
-  - academia ao ar livre: piso emborrachado, barras fixas, paralelas, banco e steps;
-  - lago com margem ondulada;
-  - mirante no topo do morro, com guarda-corpo e bancos.
-- **Bosques:** 1.200 árvores low-poly e as moitas e flores, desenhadas por instância (`Graphics.RenderMeshInstanced`). O SpeedTree da rua é pesado demais para tantas no navegador. Só o tronco tem colisor.
-- **Bancos e postes** ao longo das trilhas.
-- **Espelho:** tudo é montado nas coordenadas do Three.js, dentro de um pai com escala x = −1.
-- **Entrada:** o street view agora entra no chão de verdade (raio para baixo): no parque, o relevo fica acima do plano das ruas.
-- **Boneco:** pode ser solto também dentro do parque. O anel fica verde em cima do parque e o avatar entra no morro, na trilha ou no gramado.
+- **Terreno:** um Unity Terrain do tamanho da caixa do parque (heightmap 1025²), com buracos fora dele. Tem colisor: o avatar sobe e desce os morros no street view.
+- **Texturas do chão:** pintadas pelo desenho:
+  - grama;
+  - chão de mata sob os bosques;
+  - terra com folhas na beira das trilhas e no fundo do lago;
+  - seixos na orla.
+- **Caminhos:** piso de blocos de concreto colado no terreno, com a borda de aço corten nas trilhas e o meio-fio de granito no calçadão e nos eixos.
+- **Obras:**
+  - a praça do chafariz: bacia de 8 m, fonte de duas taças e jatos de partícula; canteiros de granito em arco e a escadaria de seis degraus;
+  - a praça da entrada, com a escultura;
+  - os espelhos d'água com borbulhadores;
+  - o lago: a água, a ilha com o gazebo de telhado de vidro e a ponte de madeira em arco;
+  - as pracinhas com gazebo;
+  - os equipamentos: anfiteatro, pista de skate, cachorródromo, academia ao ar livre e mirante.
+- **Água:** uma mureta invisível em volta do lago, do chafariz e dos espelhos: o avatar não entra na água.
+- **Árvores:** os plátanos SpeedTree são árvores do terreno, com LOD e billboard ao longe. Os coqueiros são procedurais. Todos os troncos têm colisor.
+- **Plantas e pedras:** os modelos do Poly Haven, desenhados por instância só até 170 m da câmera.
+- **Mobiliário:** bancos, mesas e postes do Poly Haven, com colisor.
+- **Espelho:** as obras e os caminhos são montados nas coordenadas do Three.js, dentro de um pai com escala x = −1. O terreno e as instâncias ficam no mundo do Unity: o Terrain não aceita escala negativa.
+- **Boneco:** pode ser solto dentro do parque. O street view entra no chão de verdade (raio para baixo).
+
+`MontarParque.cs` (Editor) liga os assets. O material do terreno e o das gotas do chafariz vão no git. O resto fica fora do git e só entra se estiver no projeto:
+
+- os plátanos SpeedTree, comprados, em `Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2`;
+- os modelos e as texturas do Poly Haven, CC0, em `Assets/_ThirdParty/PolyHaven` (`tools/scc-builder/bin/park-assets.js`);
+- os gerados, em `Assets/_ThirdParty/PolyHaven/Gerados`: cada `.glb` vira uma malha com materiais URP/Lit com a instância ligada.
+
+Sem esses assets, o parque fica de pé com o que é gerado no código: a grama, as árvores low-poly, as moitas e o piso liso.
 
 Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa web ficam para uma próxima etapa.
 

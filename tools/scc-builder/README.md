@@ -549,32 +549,59 @@ Em Pittsburg, no cruzamento de (-241,6; 4462,6) com 160 m de raio, saíram 26 KB
 
 #### Parque ecológico
 
-`bin/city-park.js` desenha o parque no vão em volta do Centro Administrativo e grava `parque.json` (o desenho) e `parque.bin` (a máscara e o relevo) na pasta da cidade. O Unity monta o parque a partir deles (`client-unity`, `ParqueCidade.cs`). As funções puras ficam em `bin/lib/park.js`, com testes em `tests/park.test.js`.
+`bin/city-park.js` desenha o parque no vão em volta do Centro Administrativo, no desenho dos parques urbanos das fotos de referência, e grava `parque.json` (o desenho) e `parque.bin` (a máscara e o relevo, recortados na caixa do parque) na pasta da cidade. O Unity monta o parque a partir deles (`client-unity`, `ParqueCidade.cs`). As funções puras ficam em `bin/lib/park.js`, com testes em `tests/park.test.js`.
 
 ```bash
 node bin/city-park.js ../../.local/cidades/pittsburg
 ```
 
-1. **Área:** o vão livre ligado à Prefeitura, numa grade de 4 m.
+1. **Área:** o vão livre ligado à Prefeitura, numa grade de 2 m.
    - Célula livre: fora de lote e a 6 m ou mais do asfalto, até 700 m do prédio.
-   - Saem as tiras finas (menos de 20 m) e a praça do prédio (a base com 12 m de folga).
-2. **Equipamentos**, postos um por vez onde cabem (longe da borda e uns dos outros):
-   - o anfiteatro, perto da Prefeitura (o lugar de encontro);
-   - o lago, a pista de skate, o cachorródromo e a academia ao ar livre, espalhados;
-   - o mirante, no topo do morro mais alto.
-3. **Entradas:** cinco, na borda de frente para a rua (a da Prefeitura e as mais espalhadas).
-4. **Trilhas:**
-   - **Ligações:** árvore geradora mínima entre entradas, equipamentos e três clareiras no miolo, mais laços curtos para dar voltas.
-   - **Traçado:** cada ligação é o caminho mais barato na grade (A*), que foge da borda e dos equipamentos, alisado em curvas (Chaikin).
-   - **Junção:** um trecho já usado custa menos para a próxima ligação, então as trilhas se juntam em vez de correr em paralelo.
-5. **Relevo** (Int16 em cm no `parque.bin`):
-   - morros de até ~7 m (ruído de valor), zero na borda;
-   - rampas suaves sob as trilhas;
-   - platôs nos equipamentos (o mirante na altura do topo);
-   - o lago no nível do chão, com um barranco de 0,7 m.
-6. **Árvores, bancos e postes:** as árvores em bosques (até 1.200), longe das trilhas e dos equipamentos; os bancos (a cada ~45 m) e os postes (a cada ~30 m) acompanham as trilhas.
+   - Saem as tiras finas e a praça do prédio (a base com 12 m de folga).
+2. **Entradas:** cinco, na borda de frente para a rua. A principal é a mais perto da Prefeitura.
+3. **O eixo formal** (a segunda foto):
+   - da entrada principal, um passeio reto de 7 m com coqueiros dos dois lados até a escadaria;
+   - a praça do chafariz (24 m de raio) fica 1,2 m acima, com canteiros em arco;
+   - da praça ao lago, o eixo das águas: 12 m de piso com espelhos d'água em degraus.
+4. **O lago** (a primeira foto):
+   - o maior que couber adiante, na direção do eixo;
+   - o contorno orgânico (`lakeOutline`: um círculo deformado por três ondas);
+   - a ilha com o gazebo e a ponte até o calçadão de 5 m em volta da água.
+5. **Equipamentos:**
+   - o anfiteatro perto da praça;
+   - o mirante no topo do morro mais alto;
+   - a pista de skate, o cachorródromo e a academia ao ar livre, espalhados;
+   - duas pracinhas com gazebo perto do lago.
+6. **Trilhas:**
+   - ligam entradas, praças, equipamentos e três clareiras (árvore geradora mínima e laços curtos);
+   - cada uma é o caminho mais barato na grade (A*), longe da borda, da água e dos equipamentos, alisado em curvas;
+   - um trecho que já tem caminho custa menos, então as trilhas se juntam ao calçadão e ao eixo.
+7. **Relevo** (Int16 em cm no `parque.bin`):
+   - morros de até ~9 m (ruído em três escalas), zero na borda;
+   - o lago no fundo do vale: os morros baixam até ~90 m da água;
+   - rampas suaves sob os caminhos e platôs nos equipamentos;
+   - o micro-relevo (ondulações de até ~30 cm) fora do que é pavimentado.
+8. **Vegetação e mobiliário:**
+   - bosques de plátanos (92% verdes, 8% alaranjados) e coqueiros no eixo, na praça e na beira do lago;
+   - plantas nos canteiros da praça, em touceiras na beira dos caminhos e samambaias sob os bosques;
+   - pedras na orla do lago;
+   - bancos e postes nos caminhos e na praça, mesas de piquenique nas clareiras.
 
-Pittsburg: 27,3 ha, relevo até 5,3 m, 17 trilhas (2,5 km), 6 equipamentos, 1.200 árvores, 57 bancos e 90 postes, em ~7 s.
+Pittsburg: 27,3 ha, relevo até 7,5 m, lago com ~55 m de raio, 6 espelhos d'água, 18 trilhas (1,9 km) e 0,5 km de passeios, 1.100 árvores (21 coqueiros), 4.078 plantas, 121 pedras, 65 bancos, 7 mesas e 96 postes, em ~2,5 min.
+
+#### Modelos do parque
+
+`bin/park-assets.js` prepara os modelos CC0 do Poly Haven (plantas, pedras, banco, mesa e poste) para o cliente Unity:
+
+- lê o `.gltf` de cada pasta, reduz os triângulos (meshoptimizer) e grava um `.glb`;
+- nas plantas, a borda de cada folha fica presa na redução: sem isso, a simplificação apaga folhas inteiras;
+- junta o mapa alfa (`<nome>_alpha_1k.jpg`) na textura de cor: o Poly Haven entrega a cor em JPG e o recorte das folhas à parte.
+
+```bash
+node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc0/parque
+```
+
+Os originais (com o `LICENCA.txt` de cada um) ficam em `.local/assets-cc0/polyhaven`; os `.glb` vão para `client-unity/SmartChainCity/Assets/_ThirdParty/PolyHaven/Modelos`. Os dois ficam fora do git.
 
 #### Centro Administrativo
 

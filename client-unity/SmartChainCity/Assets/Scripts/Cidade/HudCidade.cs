@@ -884,7 +884,8 @@ namespace SmartChainCity.Cidade
         bool NoParque(Vector2 web)
         {
             if (!parque) parque = FindAnyObjectByType<ParqueCidade>();
-            return parque && parque.Pronto && parque.NoParque(web.x, web.y);
+            // Na água do lago, não: o avatar cairia no fundo.
+            return parque && parque.Pronto && parque.NoParque(web.x, web.y) && !parque.NaAgua(web.x, web.y);
         }
 
         void Avisar(string msg)

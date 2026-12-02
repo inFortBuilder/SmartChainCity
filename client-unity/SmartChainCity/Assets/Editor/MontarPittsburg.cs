@@ -221,6 +221,8 @@ namespace SmartChainCity.EditorTools
             // tira as variantes de instância do shader e elas não aparecem.
             parque.materialBase.enableInstancing = true;
             EditorUtility.SetDirty(parque.materialBase);
+            // O terreno, as árvores, as texturas e os modelos do Poly Haven (os de fora do git, se estiverem no projeto).
+            Debug.Log($"[Montar] parque: {MontarParque.Configurar(parque)}");
             AssetDatabase.SaveAssets();
             carroJogador.streetView = sv;
             carroJogador.cidade = cidade;
