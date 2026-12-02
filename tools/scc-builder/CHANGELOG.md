@@ -10,9 +10,15 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 ### Adicionado
 
 - **Parque ecológico** (`bin/city-park.js`, `bin/lib/park.js`): no vão em volta
-  do Centro Administrativo, com relevo, trilhas, lago, anfiteatro, pista de
-  skate, cachorródromo, academia ao ar livre, mirante, bosques, bancos e postes
-  (`parque.json` e `parque.bin`).
+  do Centro Administrativo, no desenho das fotos de referência: eixo com
+  escadaria, praça do chafariz e espelhos d'água; lago orgânico com ilha,
+  gazebo, ponte e calçadão; pracinhas com gazebo; anfiteatro, pista de skate,
+  cachorródromo, academia e mirante; relevo de morros com o lago no vale e
+  micro-relevo; bosques, coqueiros, plantas, pedras, bancos, mesas e postes
+  (`parque.json` formato 2 e `parque.bin`, grade de 2 m).
+- **Modelos do parque** (`bin/park-assets.js`): reduz os modelos CC0 do Poly
+  Haven para o navegador, sem apagar as folhas, e junta o recorte das folhas
+  na textura de cor.
 
 ### Alterado
 
