@@ -600,7 +600,10 @@ Pittsburg: 27,3 ha, relevo até 7,5 m, lago com ~55 m de raio, 6 espelhos d'águ
 
 ```bash
 node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc0/parque
+node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc0/predio --conjunto predio
 ```
+
+O conjunto `predio` são os móveis do Centro Administrativo por dentro (mesa, poltrona, laptop, sofás, armários, estantes, luminárias, plantas, relógio, quadros), com alvos baixos: são dezenas de cópias de cada um por andar.
 
 Os originais (com o `LICENCA.txt` de cada um) ficam em `.local/assets-cc0/polyhaven`; os `.glb` vão para `client-unity/SmartChainCity/Assets/_ThirdParty/PolyHaven/Modelos` e as texturas soltas para `Assets/_ThirdParty/PolyHaven/Texturas/Modelos`. Os dois ficam fora do git.
 

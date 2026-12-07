@@ -337,6 +337,36 @@ Sem esses assets, o parque fica de pé com o que é gerado no código: a grama, 
 
 Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa web ficam para uma próxima etapa.
 
+### Centro Administrativo por dentro
+
+`PredioAdministrativo.cs` monta o prédio da Prefeitura por dentro. No street view, perto da torre, aparece "Entrar no Centro Administrativo" (tecla E ou clique), e o avatar vai para o saguão. O interior é um conjunto à parte, longe da cidade, com os andares empilhados: a malha de fora da torre é fechada.
+
+- **Térreo:**
+  - a recepção: balcão de granito e madeira em arco, com a recepcionista;
+  - a espera com sofás, plantas e o diretório dos andares;
+  - a fachada de vidro com a porta. "Sair para a rua" fica na porta e devolve o avatar ao lugar de onde ele entrou.
+- **Elevadores:** dois, com cabine de inox, portas de duas folhas que correm (na cabine e em cada andar) e o painel dos andares, que abre com o avatar dentro da cabine. O botão "Chamar o elevador" fica no hall. A cabine sobe e desce pelo poço, levando o avatar.
+- **Um órgão por andar** (14):
+  - 1º Licenciamento de Veículos (Detran), 2º IPTU e Cadastro Imobiliário, 3º Impostos e Taxas (ISS, ITBI), 4º Receita Municipal, 5º Secretaria de Saúde;
+  - 6º Secretaria do Comércio (alvarás), 7º Obras e Urbanismo, 8º Meio Ambiente, 9º Educação, 10º Assistência Social;
+  - 11º Trabalho e Emprego, 12º Mobilidade e Transportes, 13º Procon, 14º Ouvidoria e Gabinete do Prefeito.
+- **Cada andar** tem:
+  - a placa e a cor do órgão;
+  - o painel de senhas e a espera;
+  - cinco guichês, com a mesa, o computador, as cadeiras, as divisórias de vidro e o número em cima;
+  - os armários e as estantes no fundo.
+- **Atendentes:** o boneco do jogo, sentado (`Sitting_Idle_Loop`), na cor do órgão e com o crachá. A recepcionista fica em pé (`Idle_Talking_Loop`).
+- **Atendimento:** perto da cadeira do cidadão, "Ser atendido no guichê N" abre o painel com os serviços do órgão. Cada serviço gera um protocolo simulado. O atendimento de verdade, pelos serviços do jogo, fica para depois.
+- **Desempenho:** só o andar onde o avatar está fica ligado, com as luzes, os móveis e os atendentes. Os atendentes de um andar nascem na primeira visita.
+- **Placas:** `TextMesh` com a fonte embutida e o shader `SmartChainCity/TextoMundo` (`Assets/Shaders`). O shader de texto da fonte desenha por cima de tudo.
+
+`MontarPredio.cs` (Editor) liga ao prédio:
+
+- os móveis do Poly Haven, CC0, preparados por `tools/scc-builder/bin/park-assets.js --conjunto predio` e guardados em `Assets/_ThirdParty/PolyHaven/Predio`;
+- as texturas do piso do saguão (mármore), dos escritórios (laminado), das paredes e do forro.
+
+Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móveis.
+
 ## Onde colocar os assets
 
 | O que é | Onde | No git? |

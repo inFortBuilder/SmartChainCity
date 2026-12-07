@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 401524844}
+  m_Sun: {fileID: 1995469692}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &51240013
+--- !u!1 &229012336
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,65 +127,39 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 51240016}
-  - component: {fileID: 51240015}
-  - component: {fileID: 51240014}
+  - component: {fileID: 229012338}
+  - component: {fileID: 229012337}
   m_Layer: 0
-  m_Name: Jogador
+  m_Name: Transito
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!114 &51240014
+  m_IsActive: 1
+--- !u!114 &229012337
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51240013}
+  m_GameObject: {fileID: 229012336}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1cbf224068097704fbb8a20d4fdd60ba, type: 3}
+  m_Script: {fileID: 11500000, guid: 0bb53a5a93b4c0e43a1c665f1b002952, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Quarteirao.Jogador
-  andar: 1.5
-  correr: 4.2
-  pulo: 1.1
-  avatarGlb: Avatar/avatar-man.glb
-  cameraRef: {fileID: 158881178}
---- !u!143 &51240015
-CharacterController:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51240013}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Height: 2
-  m_Radius: 0.5
-  m_SlopeLimit: 45
-  m_StepOffset: 0.3
-  m_SkinWidth: 0.08
-  m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!4 &51240016
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.Transito
+  streetView: {fileID: 2002657385}
+  grafo: {fileID: 1442130825}
+  carroJogador: {fileID: 1371408095}
+  baseCarro: {fileID: 2100000, guid: 46a21a4d30295e744841f6449b4f5498, type: 2}
+  maximo: 10
+--- !u!4 &229012338
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 51240013}
+  m_GameObject: {fileID: 229012336}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -194,7 +168,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &158881177
+--- !u!1 &812015132
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -202,11 +176,84 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 158881178}
-  - component: {fileID: 158881182}
-  - component: {fileID: 158881181}
-  - component: {fileID: 158881180}
-  - component: {fileID: 158881179}
+  - component: {fileID: 812015136}
+  - component: {fileID: 812015133}
+  - component: {fileID: 812015135}
+  - component: {fileID: 812015134}
+  m_Layer: 0
+  m_Name: Servicos
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &812015133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812015132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45774a76c5c5f71429d2e7c096f6e96b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.Sessao
+--- !u!114 &812015134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812015132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4502a4724b0b95b48b21ced1fc5b5e0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.Leilao
+--- !u!114 &812015135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812015132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13566ef302d62bc42ae510803b52bd29, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.ChatBairro
+  cidade: {fileID: 1442130824}
+  cameraMapa: {fileID: 969562886}
+  streetView: {fileID: 2002657385}
+--- !u!4 &812015136
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 812015132}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &969562884
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 969562885}
+  - component: {fileID: 969562889}
+  - component: {fileID: 969562888}
+  - component: {fileID: 969562887}
+  - component: {fileID: 969562886}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -214,13 +261,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &158881178
+--- !u!4 &969562885
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 158881177}
+  m_GameObject: {fileID: 969562884}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -229,13 +276,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &158881179
+--- !u!114 &969562886
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 158881177}
+  m_GameObject: {fileID: 969562884}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4548babd59ed513439d7086ef7068bee, type: 3}
@@ -251,13 +298,13 @@ MonoBehaviour:
   elevacaoMaxima: 89
   sensibilidade: 0.25
   ativa: 1
---- !u!114 &158881180
+--- !u!114 &969562887
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 158881177}
+  m_GameObject: {fileID: 969562884}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
@@ -295,21 +342,21 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!81 &158881181
+--- !u!81 &969562888
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 158881177}
+  m_GameObject: {fileID: 969562884}
   m_Enabled: 1
---- !u!20 &158881182
+--- !u!20 &969562889
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 158881177}
+  m_GameObject: {fileID: 969562884}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -354,7 +401,7 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!1 &401524843
+--- !u!1 &1306893214
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -362,136 +409,153 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 401524845}
-  - component: {fileID: 401524844}
+  - component: {fileID: 1306893216}
+  - component: {fileID: 1306893215}
   m_Layer: 0
-  m_Name: Sol
+  m_Name: PredioAdministrativo
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &401524844
-Light:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 401524843}
-  m_Enabled: 1
-  serializedVersion: 12
-  m_Type: 1
-  m_Color: {r: 1, g: 0.957, b: 0.902, a: 1}
-  m_Intensity: 1.2
-  m_Range: 10
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.80208
-  m_CookieSize2D: {x: 0.5, y: 0.5}
-  m_Shadows:
-    m_Type: 2
-    m_Resolution: -1
-    m_CustomResolution: -1
-    m_Strength: 1
-    m_Bias: 0.05
-    m_NormalBias: 0.4
-    m_NearPlane: 0.2
-    m_CullingMatrixOverride:
-      e00: 1
-      e01: 0
-      e02: 0
-      e03: 0
-      e10: 0
-      e11: 1
-      e12: 0
-      e13: 0
-      e20: 0
-      e21: 0
-      e22: 1
-      e23: 0
-      e30: 0
-      e31: 0
-      e32: 0
-      e33: 1
-    m_UseCullingMatrixOverride: 0
-  m_Cookie: {fileID: 0}
-  m_DrawHalo: 0
-  m_Flare: {fileID: 0}
-  m_RenderMode: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingLayerMask: 1
-  m_Lightmapping: 4
-  m_LightShadowCasterMode: 0
-  m_AreaSize: {x: 1, y: 1}
-  m_BounceIntensity: 1
-  m_ColorTemperature: 6570
-  m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_UseBoundingSphereOverride: 0
-  m_UseViewFrustumForShadowCasterCull: 1
-  m_ForceVisible: 0
-  m_ShadowRadius: 0
-  m_ShadowAngle: 0
-  m_LightUnit: 1
-  m_LuxAtDistance: 1
-  m_EnableSpotReflector: 1
---- !u!4 &401524845
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 401524843}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &536093344
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 536093346}
-  - component: {fileID: 536093345}
-  m_Layer: 0
-  m_Name: Transito
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &536093345
+--- !u!114 &1306893215
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 536093344}
+  m_GameObject: {fileID: 1306893214}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0bb53a5a93b4c0e43a1c665f1b002952, type: 3}
+  m_Script: {fileID: 11500000, guid: ebbf4bd18b94e5e4ea5255311f7ebaf7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.Transito
-  streetView: {fileID: 2085141080}
-  grafo: {fileID: 1137642741}
-  carroJogador: {fileID: 1064803649}
-  baseCarro: {fileID: 2100000, guid: 46a21a4d30295e744841f6449b4f5498, type: 2}
-  maximo: 10
---- !u!4 &536093346
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.PredioAdministrativo
+  cidade: {fileID: 1442130824}
+  streetView: {fileID: 2002657385}
+  materialBase: {fileID: 2100000, guid: 207cfadf20a4ca542aadd4407214d5fc, type: 2}
+  pisoSaguao: {fileID: 2100000, guid: 45488718998581d47be49adcb606e28a, type: 2}
+  pisoEscritorio: {fileID: 2100000, guid: ede27769a91fff140bc7728cef2ba9c0, type: 2}
+  parede: {fileID: 2100000, guid: 06dd7f9460e4a614bb8c284ac61d9822, type: 2}
+  forro: {fileID: 2100000, guid: 262c8044099f1b8408776cbbadce7d1d, type: 2}
+  modelos:
+  - nome: binder_notebook
+    malha: {fileID: 4300000, guid: e2a05ff85e7645e48b2ce54bd215bf96, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: c393a627d909dbe47b0a1d5c262a5f45, type: 2}
+    giro: 0
+  - nome: classic_laptop
+    malha: {fileID: 4300000, guid: 3e3c26374e215ea40a92d992263b3a32, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: a8e324ca3b1dc2348a2eb5d846ffbddb, type: 2}
+    - {fileID: 2100000, guid: 02a81e2d0afc7984cb5ddd1f4cda2a65, type: 2}
+    giro: 0
+  - nome: clipboard
+    malha: {fileID: 4300000, guid: e59364e64b85e1247a39a983ff7ead7a, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: e4fa1b5972de884499a29bfd210397be, type: 2}
+    giro: 0
+  - nome: drawer_cabinet
+    malha: {fileID: 4300000, guid: 80612faab451b694e96f0970dcec570a, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 9ca726cb9676eb148a2849a81d7b23db, type: 2}
+    giro: 0
+  - nome: fire_alarm
+    malha: {fileID: 4300000, guid: 3215dd70ee0166f4cb4423508435c0eb, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 4b5b2cc48f7febb47a863f50bb31a9bd, type: 2}
+    giro: 0
+  - nome: hanging_picture_frame_01
+    malha: {fileID: 4300000, guid: 4a87a9de97fd63e4d86fd24c62ab93a6, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 7e67ef9550c43c8469433707596f6f55, type: 2}
+    - {fileID: 2100000, guid: 258071193b17c994d9d4c4e68d0b450c, type: 2}
+    - {fileID: 2100000, guid: 43f626459f67f7c4c97688765f19f78c, type: 2}
+    giro: 0
+  - nome: metal_office_desk
+    malha: {fileID: 4300000, guid: 731c14ad7d6f9624aab4bcba6ae0731c, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: f9fbc6e3a9f093b489268c281c366cac, type: 2}
+    giro: 0
+  - nome: modern_arm_chair_01
+    malha: {fileID: 4300000, guid: 2dd410ae13755174fa21bac93c2b4e9e, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: de5315c9948a6f04e973d3645e8eed42, type: 2}
+    - {fileID: 2100000, guid: 9b53452ed474e5b42a7323d4593d4da7, type: 2}
+    giro: 0
+  - nome: modern_ceiling_lamp_01
+    malha: {fileID: 4300000, guid: a2d12947b386c5b4aac8db7de78035fe, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 8c97bf9a3c84b0c4591682d4c9ad6804, type: 2}
+    - {fileID: 2100000, guid: 29d58854ea616bf4fb17e07308014e3a, type: 2}
+    giro: 0
+  - nome: modern_coffee_table_01
+    malha: {fileID: 4300000, guid: 577d94d788a31724e82e9f3bdc927e56, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: c1ac4227767079a438018616f513fbe8, type: 2}
+    giro: 0
+  - nome: modern_wooden_cabinet
+    malha: {fileID: 4300000, guid: dfd34a66590d2ec46bc064390b05e029, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: a310455df9a30a9478848e0f38f90699, type: 2}
+    giro: 0
+  - nome: mounted_fluorescent_lights
+    malha: {fileID: 4300000, guid: 85cdd082cdef78c4e9124dfff4fcae71, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 177bd5ab544993c42bf2ccf11a4194a4, type: 2}
+    - {fileID: 2100000, guid: f1026d312be4aba4e9ff8bb413dedfd7, type: 2}
+    giro: 0
+  - nome: potted_plant_02
+    malha: {fileID: 4300000, guid: e6d15c674b0977b4884b388b5e6b9097, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: de1a9c2b606d62c4abde18c2077d9b67, type: 2}
+    - {fileID: 2100000, guid: 9ffd480c2cfd9014980b3e45a5b56efe, type: 2}
+    giro: 0
+  - nome: potted_plant_04
+    malha: {fileID: 4300000, guid: dea0a84e6991c744ca7df4bc9ecc8542, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: cb7189749bd18bd4f91b20b5dab06bab, type: 2}
+    giro: 0
+  - nome: Shelf_01
+    malha: {fileID: 4300000, guid: e7edc34855f74d741a548e48f2cca05f, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 10dd5d50d0f762a439bca900779ccd63, type: 2}
+    giro: 0
+  - nome: sofa_02
+    malha: {fileID: 4300000, guid: ef222657dea15764681b0aba2692c47c, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: ed0cfbf94968b504fb1a32dd732cd527, type: 2}
+    giro: 0
+  - nome: sofa_03
+    malha: {fileID: 4300000, guid: 3effebbf514224448bdab4053339c11e, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: 21f7af57ca279654cbb696306dc76e1e, type: 2}
+    - {fileID: 2100000, guid: 4d1fb80c2a39f414f9a44470cae43338, type: 2}
+    giro: 0
+  - nome: stationery_supplies
+    malha: {fileID: 4300000, guid: 7f7c1f8a4a296e948977512ca1e68e0f, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: ba4e7f7c8c7671642b4dba8fcf27cf80, type: 2}
+    giro: 0
+  - nome: wall_clock
+    malha: {fileID: 4300000, guid: a034f676c03ee86418c01e3da5c1c395, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: d3f54983b6376f248b55e4c618be1644, type: 2}
+    - {fileID: 2100000, guid: 1e439b7d22b40484282b3ba591d92d55, type: 2}
+    giro: 0
+  - nome: WetFloorSign_01
+    malha: {fileID: 4300000, guid: aef4edc91492e5b40b8bfacd2616b73a, type: 2}
+    materiais:
+    - {fileID: 2100000, guid: cd7200144b29c47479261aa6797c6eac, type: 2}
+    giro: 0
+  materialTexto: {fileID: 2100000, guid: b1e1c02c59a6b8d4e8ea964258688c76, type: 2}
+  avatarGlb: Avatar/avatar-man.glb
+--- !u!4 &1306893216
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 536093344}
+  m_GameObject: {fileID: 1306893214}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -500,7 +564,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1064803648
+--- !u!1 &1371408094
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -508,8 +572,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1064803650}
-  - component: {fileID: 1064803649}
+  - component: {fileID: 1371408096}
+  - component: {fileID: 1371408095}
   m_Layer: 0
   m_Name: CarroJogador
   m_TagString: Untagged
@@ -517,30 +581,30 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1064803649
+--- !u!114 &1371408095
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1064803648}
+  m_GameObject: {fileID: 1371408094}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc518dd0595f62e409a386705f5fe963, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.CarroJogador
-  streetView: {fileID: 2085141080}
-  cidade: {fileID: 1137642740}
-  grafo: {fileID: 1137642741}
-  transito: {fileID: 536093345}
-  sessao: {fileID: 1571050433}
---- !u!4 &1064803650
+  streetView: {fileID: 2002657385}
+  cidade: {fileID: 1442130824}
+  grafo: {fileID: 1442130825}
+  transito: {fileID: 229012337}
+  sessao: {fileID: 812015133}
+--- !u!4 &1371408096
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1064803648}
+  m_GameObject: {fileID: 1371408094}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -549,7 +613,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1099525827
+--- !u!1 &1395526705
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -557,62 +621,39 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1099525830}
-  - component: {fileID: 1099525829}
-  - component: {fileID: 1099525828}
+  - component: {fileID: 1395526707}
+  - component: {fileID: 1395526706}
   m_Layer: 0
-  m_Name: HUD
+  m_Name: Global Volume
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1099525828
+--- !u!114 &1395526706
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099525827}
+  m_GameObject: {fileID: 1395526705}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5ebcaf59973e7d041b01cfd1d5d37514, type: 3}
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.Celular
-  streetView: {fileID: 2085141080}
-  cidade: {fileID: 1137642740}
-  cameraMapa: {fileID: 158881179}
-  ciclo: {fileID: 2144777585}
-  sessao: {fileID: 1571050433}
-  chat: {fileID: 1571050435}
-  grafo: {fileID: 1137642741}
-  carroJogador: {fileID: 1064803649}
---- !u!114 &1099525829
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099525827}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aef818ce469b4d24b84e6a3496384610, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.HudCidade
-  cidade: {fileID: 1137642740}
-  cameraMapa: {fileID: 158881179}
-  streetView: {fileID: 2085141080}
-  materialDestaque: {fileID: 2100000, guid: b65e0310194d037419fcd9cbd2838ca6, type: 2}
-  sessao: {fileID: 1571050433}
-  chat: {fileID: 1571050435}
-  leilao: {fileID: 1571050434}
---- !u!4 &1099525830
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 0
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: 93979b98130d361459a86cb2901158ae, type: 2}
+--- !u!4 &1395526707
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099525827}
+  m_GameObject: {fileID: 1395526705}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -621,7 +662,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1137642739
+--- !u!1 &1442130823
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -629,9 +670,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1137642742}
-  - component: {fileID: 1137642740}
-  - component: {fileID: 1137642741}
+  - component: {fileID: 1442130826}
+  - component: {fileID: 1442130824}
+  - component: {fileID: 1442130825}
   m_Layer: 0
   m_Name: Pittsburg
   m_TagString: Untagged
@@ -639,13 +680,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1137642740
+--- !u!114 &1442130824
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1137642739}
+  m_GameObject: {fileID: 1442130823}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 24000c5468a3fe14b8a762e1c5358391, type: 3}
@@ -664,26 +705,26 @@ MonoBehaviour:
   materialConcreto: {fileID: 2100000, guid: 4a6a668125e1e8d47bc861317aadbef1, type: 2}
   materialVidro: {fileID: 2100000, guid: 78ce8b9837f12984fa0127e42caaa3ae, type: 2}
   materialAluminio: {fileID: 2100000, guid: c1d3414a82088a44e890705354158f64, type: 2}
---- !u!114 &1137642741
+--- !u!114 &1442130825
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1137642739}
+  m_GameObject: {fileID: 1442130823}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe9d3cc0690dff04cb2913d9469953b4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.GrafoRuas
-  cidade: {fileID: 1137642740}
---- !u!4 &1137642742
+  cidade: {fileID: 1442130824}
+--- !u!4 &1442130826
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1137642739}
+  m_GameObject: {fileID: 1442130823}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -692,7 +733,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1291180166
+--- !u!1 &1450656910
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -700,46 +741,38 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1291180168}
-  - component: {fileID: 1291180167}
+  - component: {fileID: 1450656912}
+  - component: {fileID: 1450656911}
   m_Layer: 0
-  m_Name: RuaViva
+  m_Name: CicloDia
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1291180167
+--- !u!114 &1450656911
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1291180166}
+  m_GameObject: {fileID: 1450656910}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f77925c90c9a21b46ad5ec57a2b77785, type: 3}
+  m_Script: {fileID: 11500000, guid: adbb0a28ee82afd4288b8a8b0fe4e9ee, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.RuaViva
-  cidade: {fileID: 1137642740}
-  streetView: {fileID: 2085141080}
-  ciclo: {fileID: 2144777585}
-  calcada: {fileID: 2100000, guid: 7f11db03735807040812d112492bc51b, type: 2}
-  guia: {fileID: 2100000, guid: a7bcba0b460067444bc53ebb68db0ef1, type: 2}
-  listra: {fileID: 2100000, guid: 9f769868f4c47c24c879680dd3d9d303, type: 2}
-  metal: {fileID: 2100000, guid: 1b51191638d296d4c8e3be31cdb090b8, type: 2}
-  luminaria: {fileID: 2100000, guid: 07536a5abcbe4ba4fbb5cc8d664e02e4, type: 2}
-  tronco: {fileID: 2100000, guid: 821ba9b3b90b9a14d86a9333d2c35d13, type: 2}
-  copa: {fileID: 2100000, guid: 5fde2d41d0149874cb7c52c7a201613a, type: 2}
-  arvoreModelo: {fileID: 919132149155446097, guid: c849605d9d1d19c4a8fb93a4fabb90f3, type: 3}
-  arvoreAltura: 10
---- !u!4 &1291180168
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Quarteirao.CicloDia
+  sol: {fileID: 1995469692}
+  hora: 10
+  segundosPorHora: 2.5
+  rumoDoSol: -30
+--- !u!4 &1450656912
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1291180166}
+  m_GameObject: {fileID: 1450656910}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -748,7 +781,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1552418608
+--- !u!1 &1752471299
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -756,8 +789,80 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1552418610}
-  - component: {fileID: 1552418609}
+  - component: {fileID: 1752471302}
+  - component: {fileID: 1752471301}
+  - component: {fileID: 1752471300}
+  m_Layer: 0
+  m_Name: HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1752471300
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752471299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ebcaf59973e7d041b01cfd1d5d37514, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.Celular
+  streetView: {fileID: 2002657385}
+  cidade: {fileID: 1442130824}
+  cameraMapa: {fileID: 969562886}
+  ciclo: {fileID: 1450656911}
+  sessao: {fileID: 812015133}
+  chat: {fileID: 812015135}
+  grafo: {fileID: 1442130825}
+  carroJogador: {fileID: 1371408095}
+--- !u!114 &1752471301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752471299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aef818ce469b4d24b84e6a3496384610, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.HudCidade
+  cidade: {fileID: 1442130824}
+  cameraMapa: {fileID: 969562886}
+  streetView: {fileID: 2002657385}
+  materialDestaque: {fileID: 2100000, guid: b65e0310194d037419fcd9cbd2838ca6, type: 2}
+  sessao: {fileID: 812015133}
+  chat: {fileID: 812015135}
+  leilao: {fileID: 812015134}
+--- !u!4 &1752471302
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1752471299}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1835443590
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1835443592}
+  - component: {fileID: 1835443591}
   m_Layer: 0
   m_Name: Parque
   m_TagString: Untagged
@@ -765,19 +870,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1552418609
+--- !u!114 &1835443591
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1552418608}
+  m_GameObject: {fileID: 1835443590}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4acddc87d2979b44eab8d1f1e41e223b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.ParqueCidade
-  cidade: {fileID: 1137642740}
+  cidade: {fileID: 1442130824}
   materialBase: {fileID: 2100000, guid: 207cfadf20a4ca542aadd4407214d5fc, type: 2}
   materialTerreno: {fileID: 2100000, guid: bac8b4d2c15910244b3abdab3fd2100a, type: 2}
   camadas:
@@ -852,13 +957,13 @@ MonoBehaviour:
   materialPiso: {fileID: 2100000, guid: 43bdefeef73ce324e90f8594c5a9d035, type: 2}
   materialParticula: {fileID: 2100000, guid: 3826f3b4fb25c034dba3e02e47ca74f8, type: 2}
   alcancePlantas: 170
---- !u!4 &1552418610
+--- !u!4 &1835443592
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1552418608}
+  m_GameObject: {fileID: 1835443590}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -867,7 +972,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1571050432
+--- !u!1 &1967785505
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -875,72 +980,171 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1571050436}
-  - component: {fileID: 1571050433}
-  - component: {fileID: 1571050435}
-  - component: {fileID: 1571050434}
+  - component: {fileID: 1967785508}
+  - component: {fileID: 1967785507}
+  - component: {fileID: 1967785506}
   m_Layer: 0
-  m_Name: Servicos
+  m_Name: Jogador
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!114 &1967785506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1967785505}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1cbf224068097704fbb8a20d4fdd60ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Quarteirao.Jogador
+  andar: 1.5
+  correr: 4.2
+  pulo: 1.1
+  avatarGlb: Avatar/avatar-man.glb
+  cameraRef: {fileID: 969562885}
+--- !u!143 &1967785507
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1967785505}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 2
+  m_Radius: 0.5
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &1967785508
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1967785505}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1995469691
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1995469693}
+  - component: {fileID: 1995469692}
+  m_Layer: 0
+  m_Name: Sol
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1571050433
-MonoBehaviour:
+--- !u!108 &1995469692
+Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1571050432}
+  m_GameObject: {fileID: 1995469691}
   m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 45774a76c5c5f71429d2e7c096f6e96b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.Sessao
---- !u!114 &1571050434
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1571050432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4502a4724b0b95b48b21ced1fc5b5e0d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.Leilao
---- !u!114 &1571050435
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1571050432}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 13566ef302d62bc42ae510803b52bd29, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Servicos.ChatBairro
-  cidade: {fileID: 1137642740}
-  cameraMapa: {fileID: 158881179}
-  streetView: {fileID: 2085141080}
---- !u!4 &1571050436
+  serializedVersion: 12
+  m_Type: 1
+  m_Color: {r: 1, g: 0.957, b: 0.902, a: 1}
+  m_Intensity: 1.2
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 2
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
+--- !u!4 &1995469693
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1571050432}
+  m_GameObject: {fileID: 1995469691}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2053938399
+--- !u!1 &2001035306
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -948,39 +1152,46 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2053938401}
-  - component: {fileID: 2053938400}
+  - component: {fileID: 2001035308}
+  - component: {fileID: 2001035307}
   m_Layer: 0
-  m_Name: Global Volume
+  m_Name: RuaViva
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2053938400
+--- !u!114 &2001035307
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2053938399}
+  m_GameObject: {fileID: 2001035306}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Script: {fileID: 11500000, guid: f77925c90c9a21b46ad5ec57a2b77785, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
-  m_IsGlobal: 1
-  priority: 0
-  blendDistance: 0
-  weight: 1
-  sharedProfile: {fileID: 11400000, guid: 93979b98130d361459a86cb2901158ae, type: 2}
---- !u!4 &2053938401
+  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.RuaViva
+  cidade: {fileID: 1442130824}
+  streetView: {fileID: 2002657385}
+  ciclo: {fileID: 1450656911}
+  calcada: {fileID: 2100000, guid: 7f11db03735807040812d112492bc51b, type: 2}
+  guia: {fileID: 2100000, guid: a7bcba0b460067444bc53ebb68db0ef1, type: 2}
+  listra: {fileID: 2100000, guid: 9f769868f4c47c24c879680dd3d9d303, type: 2}
+  metal: {fileID: 2100000, guid: 1b51191638d296d4c8e3be31cdb090b8, type: 2}
+  luminaria: {fileID: 2100000, guid: 07536a5abcbe4ba4fbb5cc8d664e02e4, type: 2}
+  tronco: {fileID: 2100000, guid: 821ba9b3b90b9a14d86a9333d2c35d13, type: 2}
+  copa: {fileID: 2100000, guid: 5fde2d41d0149874cb7c52c7a201613a, type: 2}
+  arvoreModelo: {fileID: 919132149155446097, guid: c849605d9d1d19c4a8fb93a4fabb90f3, type: 3}
+  arvoreAltura: 10
+--- !u!4 &2001035308
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2053938399}
+  m_GameObject: {fileID: 2001035306}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -989,7 +1200,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2085141079
+--- !u!1 &2002657384
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -997,8 +1208,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 2085141081}
-  - component: {fileID: 2085141080}
+  - component: {fileID: 2002657386}
+  - component: {fileID: 2002657385}
   m_Layer: 0
   m_Name: StreetView
   m_TagString: Untagged
@@ -1006,21 +1217,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2085141080
+--- !u!114 &2002657385
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2085141079}
+  m_GameObject: {fileID: 2002657384}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d63794b4e40fb984e951eec0882d46d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Cidade.StreetViewCidade
-  cidade: {fileID: 1137642740}
-  cameraMapa: {fileID: 158881179}
-  jogador: {fileID: 51240014}
+  cidade: {fileID: 1442130824}
+  cameraMapa: {fileID: 969562886}
+  jogador: {fileID: 1967785506}
   distancia: 4.5
   minimo: 2
   maximo: 14
@@ -1028,61 +1239,13 @@ MonoBehaviour:
   yaw: 0
   pitch: 12
   sensibilidade: 0.2
---- !u!4 &2085141081
+--- !u!4 &2002657386
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2085141079}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2144777584
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2144777586}
-  - component: {fileID: 2144777585}
-  m_Layer: 0
-  m_Name: CicloDia
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &2144777585
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2144777584}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: adbb0a28ee82afd4288b8a8b0fe4e9ee, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SmartChainCity.Quarteirao.CicloDia
-  sol: {fileID: 401524844}
-  hora: 10
-  segundosPorHora: 2.5
-  rumoDoSol: -30
---- !u!4 &2144777586
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2144777584}
+  m_GameObject: {fileID: 2002657384}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1095,16 +1258,17 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 401524845}
-  - {fileID: 2053938401}
-  - {fileID: 1137642742}
-  - {fileID: 158881178}
-  - {fileID: 51240016}
-  - {fileID: 2085141081}
-  - {fileID: 2144777586}
-  - {fileID: 1099525830}
-  - {fileID: 1571050436}
-  - {fileID: 1064803650}
-  - {fileID: 536093346}
-  - {fileID: 1552418610}
-  - {fileID: 1291180168}
+  - {fileID: 1995469693}
+  - {fileID: 1395526707}
+  - {fileID: 1442130826}
+  - {fileID: 969562885}
+  - {fileID: 1967785508}
+  - {fileID: 2002657386}
+  - {fileID: 1450656912}
+  - {fileID: 1752471302}
+  - {fileID: 812015136}
+  - {fileID: 1371408096}
+  - {fileID: 229012338}
+  - {fileID: 1835443592}
+  - {fileID: 1306893216}
+  - {fileID: 2001035308}
