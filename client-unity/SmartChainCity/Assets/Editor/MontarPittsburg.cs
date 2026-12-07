@@ -223,6 +223,12 @@ namespace SmartChainCity.EditorTools
             EditorUtility.SetDirty(parque.materialBase);
             // O terreno, as árvores, as texturas e os modelos do Poly Haven (os de fora do git, se estiverem no projeto).
             Debug.Log($"[Montar] parque: {MontarParque.Configurar(parque)}");
+            // O Centro Administrativo por dentro: a recepção, os elevadores e um órgão da prefeitura por andar.
+            var predio = new GameObject("PredioAdministrativo").AddComponent<PredioAdministrativo>();
+            predio.cidade = cidade;
+            predio.streetView = sv;
+            predio.materialBase = parque.materialBase;
+            Debug.Log($"[Montar] prédio: {MontarPredio.Configurar(predio)}");
             AssetDatabase.SaveAssets();
             carroJogador.streetView = sv;
             carroJogador.cidade = cidade;

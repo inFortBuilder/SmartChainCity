@@ -9,6 +9,8 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Móveis do Centro Administrativo** (`bin/park-assets.js --conjunto predio`):
+  os móveis CC0 do Poly Haven para o prédio da Prefeitura por dentro.
 - **Parque ecológico** (`bin/city-park.js`, `bin/lib/park.js`): no vão em volta
   do Centro Administrativo, no desenho das fotos de referência: eixo com
   escadaria, praça do chafariz e espelhos d'água; lago orgânico com ilha,

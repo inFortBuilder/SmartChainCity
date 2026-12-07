@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Prepara os modelos do parque (plantas, pedras e mobiliário baixados do Poly Haven, CC0) para o cliente Unity: lê o
- * .gltf de cada pasta, reduz os triângulos (meshoptimizer) e grava um .glb por modelo.
+ * Prepara os modelos baixados do Poly Haven (CC0) para o cliente Unity: lê o .gltf de cada pasta, reduz os triângulos
+ * (meshoptimizer) e grava um .glb por modelo. Dois conjuntos: o do parque (plantas, pedras e mobiliário) e o do prédio
+ * do Centro Administrativo (os móveis dos escritórios e do saguão).
  *
- *   node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida>
+ *   node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio]
  *
  * A pasta dos originais tem uma subpasta por modelo (o nome do Poly Haven), com o .gltf, o .bin e as texturas, como
  * o Poly Haven entrega. As texturas ficam como estão (1k), menos a cor das folhas: o Poly Haven entrega a cor em JPG e o
@@ -35,24 +36,55 @@ const pixels = exigir.resolve('ndarray-pixels', {
 });
 const sharp = createRequire(pixels)('sharp');
 
-/** Triângulos que sobram de cada modelo. */
-export const ALVO = {
-  shrub_02: 5000,
-  shrub_03: 4000,
-  fern_02: 3000,
-  shrub_sorrel_01: 3000,
-  flower_gazania: 4000,
-  calathea_orbifolia_01: 4000,
-  rock_07: 1500,
-  rock_09: 1500,
-  modular_street_seating: 6000,
-  wooden_picnic_table: 3000,
-  street_lamp_02: 3000,
+/** Triângulos que sobram de cada modelo, por conjunto. */
+export const CONJUNTOS = {
+  parque: {
+    shrub_02: 5000,
+    shrub_03: 4000,
+    fern_02: 3000,
+    shrub_sorrel_01: 3000,
+    flower_gazania: 4000,
+    calathea_orbifolia_01: 4000,
+    rock_07: 1500,
+    rock_09: 1500,
+    modular_street_seating: 6000,
+    wooden_picnic_table: 3000,
+    street_lamp_02: 3000,
+  },
+  // Os escritórios: dezenas de cópias de cada móvel por andar, então os alvos são baixos.
+  predio: {
+    metal_office_desk: 2500,
+    modern_arm_chair_01: 2500,
+    classic_laptop: 1500,
+    sofa_02: 2728,
+    sofa_03: 3000,
+    modern_coffee_table_01: 1500,
+    drawer_cabinet: 3000,
+    modern_wooden_cabinet: 3000,
+    Shelf_01: 182,
+    mounted_fluorescent_lights: 2000,
+    modern_ceiling_lamp_01: 2000,
+    potted_plant_02: 6000,
+    potted_plant_04: 3000,
+    wall_clock: 1500,
+    clipboard: 1000,
+    stationery_supplies: 1500,
+    binder_notebook: 2000,
+    hanging_picture_frame_01: 2586,
+    fire_alarm: 1000,
+    WetFloorSign_01: 228,
+  },
 };
 
-const [entrada, saida] = process.argv.slice(2);
-if (!entrada || !saida) {
-  console.error('Uso: node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida>');
+const [entrada, saida] = process.argv
+  .slice(2)
+  .filter((a, k, l) => !a.startsWith('--') && l[k - 1] !== '--conjunto');
+const k = process.argv.indexOf('--conjunto');
+const ALVO = CONJUNTOS[k > 0 ? process.argv[k + 1] : 'parque'];
+if (!entrada || !saida || !ALVO) {
+  console.error(
+    'Uso: node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio]'
+  );
   process.exit(1);
 }
 fs.mkdirSync(saida, { recursive: true });

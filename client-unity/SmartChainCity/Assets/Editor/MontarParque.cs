@@ -21,8 +21,8 @@ namespace SmartChainCity.EditorTools
 {
     public static class MontarParque
     {
-        const string Pasta = "Assets/_ThirdParty/PolyHaven";
-        const string Gerados = Pasta + "/Gerados";
+        internal const string Pasta = "Assets/_ThirdParty/PolyHaven";
+        internal const string Gerados = Pasta + "/Gerados";
         const string PastaMateriais = "Assets/Art/Materiais/Pittsburg";
 
         public static string Configurar(ParqueCidade parque)
@@ -113,7 +113,7 @@ namespace SmartChainCity.EditorTools
             return string.Join(" · ", log);
         }
 
-        static Material Salvar(Material m, string caminho)
+        internal static Material Salvar(Material m, string caminho)
         {
             AssetDatabase.DeleteAsset(caminho);
             AssetDatabase.CreateAsset(m, caminho);
@@ -154,7 +154,7 @@ namespace SmartChainCity.EditorTools
         }
 
         /// <summary>A cor e o normal (o normal marcado como normal map no import) de uma textura do Poly Haven.</summary>
-        static (Texture2D cor, Texture2D normal) Texturas(string nome)
+        internal static (Texture2D cor, Texture2D normal) Texturas(string nome)
         {
             var pasta = $"{Pasta}/Texturas/{nome}";
             if (!AssetDatabase.IsValidFolder(pasta)) return (null, null);
@@ -169,7 +169,7 @@ namespace SmartChainCity.EditorTools
         }
 
         /// <summary>O .glb importado vira uma malha com uma submalha por material, e os materiais viram URP/Lit com a instância ligada.</summary>
-        static ModeloParque Preparar(string caminho)
+        internal static ModeloParque Preparar(string caminho)
         {
             var raiz = AssetDatabase.LoadAssetAtPath<GameObject>(caminho);
             if (!raiz) return null;
