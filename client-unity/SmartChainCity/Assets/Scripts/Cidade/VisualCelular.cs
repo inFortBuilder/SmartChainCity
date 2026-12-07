@@ -183,6 +183,17 @@ namespace SmartChainCity.Cidade
                         new Camada((x, y) => Uniao(Bola(x, y, 12, 10, 6.5f), Triangulo(x, y, SX(6.1f), SY(12.4f), SX(17.9f), SY(12.4f), SX(12), SY(21))), branco),
                         new Camada((x, y) => Bola(x, y, 12, 10, 2.4f), Liso(Hex(0x2563EB)), false),
                     });
+                case "prefeitura":
+                    // O prédio público: o frontão, a viga, quatro colunas e a base, no azul dos órgãos de governo.
+                    return (Css160(0x60A5FA, 0x1E40AF), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var d = Uniao(Triangulo(x, y, SX(2.5f), SY(8.5f), SX(12), SY(3), SX(21.5f), SY(8.5f)), Ret(x, y, 3.5f, 8.6f, 17, 1.6f, 0.3f, true));
+                            foreach (var cx in new[] { 5.5f, 9.5f, 14.5f, 18.5f }) d = Uniao(d, Ret(x, y, cx - 1, 10.8f, 2, 7, 0.3f, true));
+                            return Uniao(d, Ret(x, y, 2.5f, 18.4f, 19, 2.2f, 0.4f, true));
+                        }, branco, true),
+                    });
                 case "loja":
                     // A cesta no mesmo traço (não há Loja no mapa web): alça, borda e o corpo com as frestas.
                     return (Css160(0xFFD60A, 0xFF9500), new[]

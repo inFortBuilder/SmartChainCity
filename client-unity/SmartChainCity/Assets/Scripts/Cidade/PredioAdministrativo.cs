@@ -2,7 +2,8 @@
 // (a recepção com a recepcionista, a espera e os dois elevadores). O elevador leva a cada andar, um órgão da prefeitura
 // por andar (licenciamento de veículos, IPTU, impostos, receita, secretarias...), com a placa do órgão, o painel de
 // senhas, a espera e os guichês com os atendentes sentados. No guichê, E abre o atendimento: os serviços do órgão e o
-// protocolo (simulado: o atendimento de verdade, pelos serviços do jogo, fica para depois).
+// protocolo, que o app da Prefeitura no celular acompanha (ServicosPrefeitura); com horário marcado para o órgão no dia,
+// o guichê atende na hora. O andamento é simulado: o atendimento pelos serviços do jogo fica para depois.
 //
 // O prédio por dentro não fica dentro da torre (a malha de fora é fechada): é um conjunto à parte, longe da cidade
 // (Origem), com os andares empilhados. Só o andar onde o avatar está fica ligado (as luzes, os atendentes e os móveis
@@ -929,7 +930,9 @@ namespace SmartChainCity.Cidade
             var (k, guiche, atendente) = atendimento.Value;
             var o = Andares[k];
             var w = 380 * esc;
-            var h = (resultado == null ? 150 + o.servicos.Length * 40 : 250) * esc;
+            // Com horário marcado para este órgão hoje, o guichê atende na hora (o cartão do agendamento vem primeiro).
+            var marcado = k > 0 && resultado == null ? ServicosPrefeitura.DeHoje(k) : null;
+            var h = (resultado == null ? 150 + o.servicos.Length * 40 + (marcado != null ? 96 : 0) : 250) * esc;
             var r = new Rect(Screen.width / 2f - w / 2, Screen.height - h - 24 * esc, w, h);
             painel = r;
             GUILayout.BeginArea(r, sCartao);
@@ -938,11 +941,23 @@ namespace SmartChainCity.Cidade
             GUILayout.Space(10 * esc);
             if (resultado == null)
             {
+                if (marcado != null)
+                {
+                    GUILayout.Label($"Você tem horário marcado às {ServicosPrefeitura.Local(marcado.quando):HH:mm}: {marcado.servico} (código {marcado.codigo}).", sTexto);
+                    GUILayout.Space(4 * esc);
+                    if (GUILayout.Button("Ser atendido agora (agendado)", sBotaoCor, GUILayout.Height(34 * esc)))
+                    {
+                        var pa = ServicosPrefeitura.Atender(marcado, guiche, atendente);
+                        resultado = $"Pronto: atendimento agendado concluído.\nProtocolo nº {pa.numero}.\nAcompanhe o andamento no app da Prefeitura, no celular.";
+                    }
+                    GUILayout.Space(10 * esc);
+                    GUILayout.Label("Ou outro serviço:", sTexto);
+                }
                 foreach (var s in o.servicos)
                     if (GUILayout.Button(s, sBotao, GUILayout.Height(34 * esc)))
                         resultado = k == 0 && s.StartsWith("Informações")
-                            ? "Os órgãos ficam um por andar: é só pegar o elevador ao fundo e escolher o andar no painel. A lista está no diretório, ao lado dos elevadores."
-                            : $"Pronto: \"{s}\" registrado.\nProtocolo nº {DateTime.Now:yyyy}-{k:00}{guiche}{UnityEngine.Random.Range(1000, 9999)}.\nVocê acompanha o andamento pelo celular (em breve no app da Prefeitura).";
+                            ? "Os órgãos ficam um por andar: é só pegar o elevador ao fundo e escolher o andar no painel. A lista está no diretório, ao lado dos elevadores. Pelo app da Prefeitura, no celular, dá para marcar o atendimento e acompanhar os pedidos."
+                            : $"Pronto: \"{s}\" registrado.\nProtocolo nº {ServicosPrefeitura.Registrar(k, s, guiche, atendente).numero}.\nAcompanhe o andamento no app da Prefeitura, no celular.";
             }
             else
             {
