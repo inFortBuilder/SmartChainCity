@@ -347,7 +347,7 @@ Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa
   - Rente à água, o chão desce para baixo do espelho d'água.
   - Longe do que é construído, o relevo começa a subir, como no sul vazio da base.
 - **Em volta, a região, como a Pittsburg real:**
-  - a faixa rural, com lavouras em talhões e pasto;
+  - a faixa rural, com pasto e os sítios à venda (veja Área rural);
   - as colinas;
   - as serras, mais altas ao sul, com o maciço do Monte Diablo (~1,2 km);
   - a baía, que continua para fora da base pelas bordas oeste e leste.
@@ -358,6 +358,15 @@ Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa
 - **Montagem:** o relevo é calculado no Unity, com ruído de Perlin e numa grade de 513 por terreno. Leva ~15 s no Editor, um terreno por quadro.
 
 `MontarRegiao.cs` (Editor) liga as texturas e os modelos (`Assets/_ThirdParty/PolyHaven`, fora do git).
+
+#### Área rural
+
+O `RegiaoCidade.cs` também lê o `rural.json` (`tools/scc-builder/bin/city-rural.js`):
+
+- **Estradas de terra:** fitas de 6 m de terra batida, 12 cm acima do chão, uma malha por estrada. O relevo se aplaina na beira delas, e as pedras e as flores do campo ficam fora.
+- **Sítios:** o chão de cada sítio fica plano, na altura do meio dele. Seis em cada dez têm lavoura; os outros, pasto. Fora dos sítios não há mais talhões.
+- **Cercas e placa:** perto da câmera (até 450 m), cada sítio ganha uma cerca de mourões a cada 3 m com duas réguas, o vão de 8 m do portão virado para a estrada e a placa "VENDE-SE · Área rural · X ha".
+- **No mapa:** o sítio vazio aparece em amarelo-palha, e a ficha se chama "Venda de área rural": código do sítio, setor rural, área em hectares e preço. A área rural está à venda desde o começo, fora da regra de um bairro, com até 2 sítios por jogador.
 
 ### Centro Administrativo por dentro
 

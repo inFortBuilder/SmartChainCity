@@ -20,6 +20,9 @@ namespace SmartChainCity.EditorTools
         {
             regiao.materialTerreno = parque.materialTerreno;
             regiao.arvoresModelo = parque.arvoresModelo;
+            regiao.materialBase = parque.materialBase;
+            // O texto das placas dos sítios (vai no git): o shader que respeita a profundidade.
+            regiao.materialTexto = MontarParque.Salvar(new Material(Shader.Find("SmartChainCity/TextoMundo")) { name = "RegiaoTexto" }, "Assets/Art/Materiais/Pittsburg/RegiaoTexto.mat");
             if (!AssetDatabase.IsValidFolder(MontarParque.Pasta))
             {
                 regiao.camadas = new TerrainLayer[0];
@@ -41,6 +44,22 @@ namespace SmartChainCity.EditorTools
                 camadas.Add(c);
             }
             regiao.camadas = camadas.Count == 5 ? camadas.ToArray() : new TerrainLayer[0];
+            // A estrada de terra: a terra seca do Poly Haven bem clareada (terra batida), para destacar da lavoura escura.
+            var (terra, terraN) = MontarParque.Texturas("dry_mud_field_001");
+            if (terra)
+            {
+                var e = new Material(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = "Estrada de terra" };
+                e.SetTexture("_BaseMap", terra);
+                e.mainTexture = terra;
+                e.SetColor("_BaseColor", new Color(1.7f, 1.45f, 1.1f));
+                if (terraN)
+                {
+                    e.SetTexture("_BumpMap", terraN);
+                    e.EnableKeyword("_NORMALMAP");
+                }
+                e.SetFloat("_Smoothness", 0.05f);
+                regiao.materialEstrada = MontarParque.Salvar(e, $"{MontarParque.Gerados}/Regiao_Estrada.mat");
+            }
             var modelos = new List<ModeloParque>();
             var pasta = $"{MontarParque.Pasta}/Regiao/Modelos";
             if (AssetDatabase.IsValidFolder(pasta))

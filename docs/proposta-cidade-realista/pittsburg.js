@@ -241,8 +241,10 @@ canvas.addEventListener('pointerup', (e) => {
 
 // ---------- Lotes ----------
 // Polígonos fixos de N pontos num binário: 100 mil lotes em JSON pesariam 40 MB.
-const ZONE_COLORS = [0x60a5fa, 0xf59e0b, 0xf472b6];
+const ZONE_COLORS = [0x60a5fa, 0xf59e0b, 0xf472b6, 0x65a30d];
 const VACANT_COLOR = 0x8ddc0e;
+// Sítio da área rural à venda: amarelo-palha, o mesmo do Unity.
+const RURAL_COLOR = 0xd9a441;
 const CIVIC_COLOR = 0xfacc15;
 // Lote de bairro que ainda não abriu: existe no mapa, mas não está à venda.
 const LOCKED_COLOR = 0xaab2bd;
@@ -453,10 +455,14 @@ async function loadLots() {
   const district = new Uint16Array(districtBuffer);
   // Venda por bairro (doc 03 §5): só os primeiros abrem; o resto espera a vez.
   const openCount = meta.liberacao?.abertos_no_inicio ?? Infinity;
-  const isOpen = (i) => district[i] < openCount;
+  // Área rural (tools/scc-builder/bin/city-rural.js): os sítios vêm no fim e estão à venda desde já, à parte dos bairros.
+  const rural = meta.rural ?? null;
+  const isRural = (i) => rural !== null && i >= rural.inicio;
+  const isOpen = (i) => isRural(i) || district[i] < openCount;
+  const openBlock = (b) => b.bairro < openCount || (rural !== null && b.bairro >= rural.bairros_inicio);
   const civicLots = new Set(civic?.lotes ?? []);
   lots = {
-    n, count, district, isOpen, openCount,
+    n, count, district, isOpen, openCount, rural, isRural,
     polygons: new Float32Array(count * n * 2),
     areas: new Float32Array(count),
     zones: new Uint8Array(count),
@@ -467,12 +473,12 @@ async function loadLots() {
     blocos: meta.blocos.bairros, arquivo: meta.blocos.arquivo,
     loaded: new Map(), pending: 0, bytes: districtBuffer.byteLength,
   };
-  // À venda: vagos dos bairros abertos, menos os da Prefeitura.
+  // À venda: vagos dos bairros abertos e da área rural, menos os da Prefeitura.
   lots.forSale =
-    lots.blocos.filter((b) => b.bairro < openCount).reduce((s, b) => s + b.vagos, 0) -
+    lots.blocos.filter(openBlock).reduce((s, b) => s + b.vagos, 0) -
     [...civicLots].filter((i) => isOpen(i)).length;
-  // Os bairros abertos vêm primeiro: é onde o jogador compra.
-  await Promise.all(lots.blocos.filter((b) => b.bairro < openCount).map((b) => loadBairro(b.bairro)));
+  // Os bairros abertos e os setores rurais vêm primeiro: é onde o jogador compra.
+  await Promise.all(lots.blocos.filter(openBlock).map((b) => loadBairro(b.bairro)));
 }
 
 function loadBairro(order) {
@@ -522,7 +528,8 @@ function addChunk(c) {
     lots.vacant[i] = isCivic ? 0 : c.vacant[j];
     const open = lots.isOpen(i);
     const vacant = lots.vacant[i];
-    color.set(isCivic ? CIVIC_COLOR : vacant ? (open ? VACANT_COLOR : LOCKED_COLOR) : ZONE_COLORS[lots.zones[i]]);
+    const livre = lots.isRural(i) ? RURAL_COLOR : VACANT_COLOR;
+    color.set(isCivic ? CIVIC_COLOR : vacant ? (open ? livre : LOCKED_COLOR) : ZONE_COLORS[lots.zones[i]]);
     let cx = 0;
     let cz = 0;
     for (let p = 0; p < n; p++) {
@@ -618,6 +625,27 @@ function lotAt(x, z) {
   return (lots.grid.get(key) ?? []).find((i) => insidePolygon(x, z, lotRing(i))) ?? null;
 }
 
+/** A ficha do sítio da área rural: "Venda de área rural", com o setor e a área em hectares. */
+function showRural(i, zone, area, free) {
+  const ficha = $('[data-ficha]');
+  const r = lots.rural;
+  const setor = lots.district[i] - r.bairros_inicio + 1;
+  ficha.hidden = false;
+  ficha.innerHTML = `${fichaCab(r.nome ?? 'Venda de área rural')}<dl>
+    <dt>Situação</dt><dd>${free ? 'À venda' : 'Ocupado'}</dd>
+    <dt>Sítio</dt><dd>PIT-${String(i + 1).padStart(6, '0')}</dd>
+    <dt>Setor rural</dt><dd>${setor} de ${r.bairros}</dd>
+    <dt>Zona</dt><dd>${zone.label}</dd>
+    <dt>Área</dt><dd>${fmt.format(Math.round(area / 1000) / 10)} ha (${fmt.format(Math.round(area))} m²)</dd>
+    <dt>Uso</dt><dd>Lavoura e criação</dd>
+    <dt>Gabarito</dt><dd>${zone.max_height_m} m</dd>
+    <dt>Preço</dt><dd>${fmt.format(Math.round(area * zone.price))} SCITY</dd></dl>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">À venda desde já, à parte dos bairros da cidade: cada jogador pode ter até 2 áreas rurais, além dos lotes. Chega-se pela estrada de terra.</p>`;
+  const servidorAtivo = servidor?.decorateLot(i, ficha) ?? false;
+  gestao?.decorateLot(i, ficha, servidorAtivo);
+  mercado?.decorateLot(i, ficha);
+}
+
 function showLot(i) {
   const ficha = $('[data-ficha]');
   shownLot = i;
@@ -639,6 +667,10 @@ function showLot(i) {
   const area = lots.areas[i];
   const free = lots.vacant[i] === 1;
   const open = lots.isOpen(i);
+  if (lots.isRural(i)) {
+    showRural(i, zone, area, free);
+    return;
+  }
   const order = lots.district ? lots.district[i] : null;
   const total = lots.bairros.length;
   const status = !free ? 'Ocupado' : open ? 'À venda' : 'Bairro ainda fechado';
@@ -854,7 +886,7 @@ function ensureLots(label) {
     {
       const abertos = Math.min(lots.openCount, lots.bairros.length || 1);
       $('[data-resumo]').textContent += lots.bairros.length
-        ? ` · ${fmt.format(lots.resumo.total)} lotes em ${lots.bairros.length} bairros · ${abertos} aberto, ${fmt.format(lots.forSale)} à venda`
+        ? ` · ${fmt.format(lots.resumo.total)} lotes em ${lots.bairros.length} bairros · ${abertos} aberto${lots.rural ? ` e a área rural (${lots.rural.total} sítios)` : ''}, ${fmt.format(lots.forSale)} à venda`
         : ` · ${fmt.format(lots.resumo.total)} lotes, ${fmt.format(lots.resumo.vazios)} à venda`;
     }
   })();

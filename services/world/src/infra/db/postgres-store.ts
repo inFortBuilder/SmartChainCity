@@ -55,11 +55,12 @@ async function countPurchases(db: Db | Tx, code: string, accountId: string, sinc
 
 /** Contagem por bairro, a partir da tabela de lotes. */
 async function districtCounts(db: Db | Tx, code: string) {
-  const rows = await db.execute<{ order: number; lots: string; sold: string; for_sale: string; area: number }>(sql`
+  const rows = await db.execute<{ order: number; lots: string; sold: string; for_sale: string; area: number; rural: boolean }>(sql`
     select district as "order", count(*)::text as lots,
       count(*) filter (where status = 'sold')::text as sold,
       count(*) filter (where status <> 'civic')::text as for_sale,
-      sum(area_m2) as area
+      sum(area_m2) as area,
+      bool_and(zone = 'rural') as rural
     from world.lot where city = ${code} group by district order by district`);
   return rows.rows.map((r) => ({
     order: Number(r.order),
@@ -67,6 +68,7 @@ async function districtCounts(db: Db | Tx, code: string) {
     sold: Number(r.sold),
     forSale: Number(r.for_sale),
     areaM2: Number(r.area),
+    rural: Boolean(r.rural),
   }));
 }
 

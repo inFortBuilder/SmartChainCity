@@ -517,7 +517,7 @@ export function createGestao(api) {
         ${pending ? `<p class="muted">Compre o lote para colocar nele o ${esc(pending.name)}, que veio do SCC Builder.</p>` : ''}`;
     }
 
-    if (bairro && lots.isOpen(i)) {
+    if (bairro && lots.isOpen(i) && !lots.isRural?.(i)) {
       html += `<p class="muted pequeno">Bairro ${order + 1}: você tem ${vendidos} de ${fmt.format(bairro.lots)} lotes. O próximo bairro abre quando os abertos passam de ${limiar}% vendidos.</p>`;
     }
     if (!html) return;
