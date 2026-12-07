@@ -596,12 +596,13 @@ Pittsburg: 27,3 ha, relevo até 7,5 m, lago com ~55 m de raio, 6 espelhos d'águ
 - lê o `.gltf` de cada pasta, reduz os triângulos (meshoptimizer) e grava um `.glb`;
 - nas plantas, a borda de cada folha fica presa na redução: sem isso, a simplificação apaga folhas inteiras;
 - junta o mapa alfa (`<nome>_alpha_1k.jpg`) na textura de cor: o Poly Haven entrega a cor em JPG e o recorte das folhas à parte.
+- grava também as texturas soltas (`texturas/<modelo>/<material>_cor` e `_normal`): o Unity comprime as imagens soltas (Crunch), e a textura de dentro do `.glb` entra crua no build Web.
 
 ```bash
 node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc0/parque
 ```
 
-Os originais (com o `LICENCA.txt` de cada um) ficam em `.local/assets-cc0/polyhaven`; os `.glb` vão para `client-unity/SmartChainCity/Assets/_ThirdParty/PolyHaven/Modelos`. Os dois ficam fora do git.
+Os originais (com o `LICENCA.txt` de cada um) ficam em `.local/assets-cc0/polyhaven`; os `.glb` vão para `client-unity/SmartChainCity/Assets/_ThirdParty/PolyHaven/Modelos` e as texturas soltas para `Assets/_ThirdParty/PolyHaven/Texturas/Modelos`. Os dois ficam fora do git.
 
 #### Centro Administrativo
 

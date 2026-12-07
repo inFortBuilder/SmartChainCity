@@ -10,6 +10,9 @@
  * recorte num mapa à parte (`<nome>_alpha_1k.jpg`, baixado ao lado das texturas); aqui os dois viram um PNG RGBA,
  * como o glTF espera no modo MASK.
  *
+ * As texturas de cada material também saem soltas, em <saida>/texturas/<modelo>/<material>_cor e _normal: o Unity
+ * comprime as imagens soltas, e a textura de dentro do .glb entra crua no build Web.
+ *
  * PREMISSAS: o alvo de triângulos de cada modelo (ALVO) foi escolhido para o navegador: centenas de plantas na tela no
  * street view. As folhas usam recorte pelo alfa, então a simplificação não pode fechar os buracos: o erro máximo é
  * de 1% do tamanho do modelo, e nos modelos com folhas a borda de cada cartão fica presa (só o miolo e os galhos
@@ -120,6 +123,20 @@ for (const [nome, alvo] of Object.entries(ALVO)) {
   await doc.transform(prune());
   const arquivo = path.join(saida, `${nome}.glb`);
   await io.write(arquivo, doc);
+  // As texturas também soltas (texturas/<modelo>/<material>_cor e _normal): o Unity importa arquivo de imagem
+  // comprimido; a textura de dentro do .glb entra crua (RGBA32) no build Web.
+  const pastaTex = path.join(saida, 'texturas', nome);
+  fs.mkdirSync(pastaTex, { recursive: true });
+  for (const mat of doc.getRoot().listMaterials()) {
+    for (const [sufixo, tex] of [
+      ['cor', mat.getBaseColorTexture()],
+      ['normal', mat.getNormalTexture()],
+    ]) {
+      if (!tex) continue;
+      const ext = tex.getMimeType() === 'image/png' ? 'png' : 'jpg';
+      fs.writeFileSync(path.join(pastaTex, `${mat.getName()}_${sufixo}.${ext}`), tex.getImage());
+    }
+  }
   resumo.push({
     nome,
     antes,

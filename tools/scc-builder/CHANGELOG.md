@@ -18,7 +18,8 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
   (`parque.json` formato 2 e `parque.bin`, grade de 2 m).
 - **Modelos do parque** (`bin/park-assets.js`): reduz os modelos CC0 do Poly
   Haven para o navegador, sem apagar as folhas, e junta o recorte das folhas
-  na textura de cor.
+  na textura de cor. Grava também as texturas soltas, que o Unity comprime
+  (o build Web caía de ~125 MB de dados por causa das texturas cruas).
 
 ### Alterado
 
