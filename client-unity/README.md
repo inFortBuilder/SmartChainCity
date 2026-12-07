@@ -345,7 +345,7 @@ Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa
   - a recepção: balcão de granito e madeira em arco, com a recepcionista;
   - a espera com sofás, plantas e o diretório dos andares;
   - a fachada de vidro com a porta. "Sair para a rua" fica na porta e devolve o avatar ao lugar de onde ele entrou.
-- **Elevadores:** dois, com cabine de inox, portas de duas folhas que correm (na cabine e em cada andar) e o painel dos andares, que abre com o avatar dentro da cabine. O botão "Chamar o elevador" fica no hall. A cabine sobe e desce pelo poço, levando o avatar.
+- **Elevadores:** dois, com cabine de inox, portas de duas folhas que correm (na cabine e em cada andar) e o painel dos andares, que abre com o avatar dentro da cabine. O botão "Chamar o elevador" fica no hall. A cabine sobe e desce pelo poço, levando o avatar. Ao escolher o andar, o avatar vai para o meio da cabine, de frente para a porta, e fica parado (sem teclado nem clique para andar) da porta fechando até ela abrir no andar pedido.
 - **Um órgão por andar** (14):
   - 1º Licenciamento de Veículos (Detran), 2º IPTU e Cadastro Imobiliário, 3º Impostos e Taxas (ISS, ITBI), 4º Receita Municipal, 5º Secretaria de Saúde;
   - 6º Secretaria do Comércio (alvarás), 7º Obras e Urbanismo, 8º Meio Ambiente, 9º Educação, 10º Assistência Social;
