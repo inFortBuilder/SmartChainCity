@@ -57,7 +57,8 @@ namespace SmartChainCity.Cidade
             if (cc) cc.enabled = false;
             // No chão de verdade: no parque, o relevo fica acima do plano das ruas (o avatar não pode nascer dentro do morro).
             var y = CidadePittsburg.AlturaRuas + 0.05f;
-            if (Physics.Raycast(new Vector3(ponto.x, 400f, ponto.z), Vector3.down, out var chaoReal, 500f, ~0, QueryTriggerInteraction.Ignore))
+            // Do alto (3 km: acima das serras da região) para baixo.
+            if (Physics.Raycast(new Vector3(ponto.x, 3000f, ponto.z), Vector3.down, out var chaoReal, 3100f, ~0, QueryTriggerInteraction.Ignore))
                 y = Mathf.Max(y, chaoReal.point.y + 0.05f);
             jogador.transform.position = new Vector3(ponto.x, y, ponto.z);
             if (cc) cc.enabled = true;
@@ -140,8 +141,9 @@ namespace SmartChainCity.Cidade
             if (quer.y < CidadePittsburg.AlturaRuas + 0.3f) quer.y = CidadePittsburg.AlturaRuas + 0.3f;
             cam.SetPositionAndRotation(quer, Quaternion.LookRotation(cabeca - quer));
             var c = cam.GetComponent<Camera>();
-            c.nearClipPlane = 0.1f;
-            c.farClipPlane = 4000f;
+            // Até as serras (a 20–50 km, sumindo na neblina); o perto em 0,3 m guarda a precisão da profundidade.
+            c.nearClipPlane = 0.3f;
+            c.farClipPlane = 50000f;
         }
     }
 }

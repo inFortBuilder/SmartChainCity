@@ -607,6 +607,23 @@ O conjunto `predio` são os móveis do Centro Administrativo por dentro (mesa, p
 
 Os originais (com o `LICENCA.txt` de cada um) ficam em `.local/assets-cc0/polyhaven`; os `.glb` vão para `client-unity/SmartChainCity/Assets/_ThirdParty/PolyHaven/Modelos` e as texturas soltas para `Assets/_ThirdParty/PolyHaven/Texturas/Modelos`. Os dois ficam fora do git.
 
+#### Terreno da região
+
+`bin/city-region.js` prepara o chão da cidade para o terreno da região (`client-unity`, `RegiaoCidade.cs`):
+
+```bash
+node bin/city-region.js ../../.local/cidades/pittsburg
+node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc0/regiao --conjunto regiao
+```
+
+- **`regiao-cidade.png`:** o mapa da base da cidade em 2048² (17 m por pixel), em cinza: 0 área livre, 40 Parque Ecológico, 85 lote, 170 rua, 255 água. A classificação é feita em 4096²; cada bloco de 2 × 2 fica com a classe mais "construída", para o terreno nunca subir em cima de rua, lote ou água.
+- **`regiao.json`:** o lado da base, a fração de água em cada borda e a fração verde. Também leva as árvores das áreas verdes, até 25.000: onde não tem lote nem rua, a 12 m ou mais deles, em bosques, fora do Parque Ecológico.
+- **O relevo de fora** (a faixa rural, as colinas, as serras e a baía) é calculado no Unity, com a mesma semente, para o navegador não baixar megabytes de alturas.
+- **`bin/lib/road-index.js`:** o índice das ruas aceita outra camada (`layer: 'water'`).
+- **O conjunto `regiao`** do `park-assets.js` tem as pedras, as flores e os arbustos do campo e o tronco caído.
+
+Pittsburg: 73% da base é área livre; 25.000 árvores; o PNG tem 219 KB; ~40 s.
+
 #### Centro Administrativo
 
 `bin/city-civic.js` põe um prédio público no centro da cidade (`bin/lib/civic.js`). Ele procura, do centro para fora, o lugar onde a base do prédio, mais uma margem de praça, não cruza rua nem água:

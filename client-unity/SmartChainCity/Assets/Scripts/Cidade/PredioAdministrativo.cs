@@ -76,8 +76,8 @@ namespace SmartChainCity.Cidade
 
         // ------------------------------------------------------------ a planta
 
-        /// <summary>O canto do térreo (no mundo do Unity): longe da cidade, no nível das ruas.</summary>
-        public static readonly Vector3 Origem = new Vector3(30000f, CidadePittsburg.AlturaRuas + 0.02f, 30000f);
+        /// <summary>O canto do térreo (no mundo do Unity): longe da cidade e do terreno da região (que vai a ~52 km), no nível das ruas.</summary>
+        public static readonly Vector3 Origem = new Vector3(0f, CidadePittsburg.AlturaRuas + 0.02f, 250000f);
         const float Larg = 40f, Prof = 30f, PeDireito = 4.2f, Laje = 0.3f;
         const int Guiches = 5;
         // Os poços dos elevadores: o meio (x) de cada um, a frente (z) e o tamanho da cabine.

@@ -18,14 +18,15 @@ export async function readCity(glbPath) {
 
 /**
  * Os triângulos de rua no plano XZ (com a matriz do nó) e o predicado. `keep(tri)` filtra os triângulos
- * (por exemplo, só os de uma região). Devolve {isRoad, bbox: [x0, z0, x1, z1], triangles}.
+ * (por exemplo, só os de uma região). Devolve {isRoad, bbox: [x0, z0, x1, z1], triangles}. `layer` troca a camada (por
+ * exemplo, `water`: o predicado diz se o ponto cai na água).
  */
-export function roadIndex(doc, { cell = 8, keep = () => true } = {}) {
+export function roadIndex(doc, { cell = 8, keep = () => true, layer = 'roads' } = {}) {
   const node = doc
     .getRoot()
     .listNodes()
-    .find((n) => n.getName() === 'roads');
-  if (!node?.getMesh()) throw new Error('cidade.glb sem a camada roads');
+    .find((n) => n.getName() === layer);
+  if (!node?.getMesh()) throw new Error(`cidade.glb sem a camada ${layer}`);
   const m = node.getWorldMatrix();
   const tris = [];
   for (const prim of node.getMesh().listPrimitives()) {
