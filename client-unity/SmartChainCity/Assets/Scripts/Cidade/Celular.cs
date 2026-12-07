@@ -12,6 +12,8 @@
 // - Carro: os carros da conta e o "Chamar meu carro". EWgo: a logo do site ewgo.com.br (Resources/Marca), "por
 //   EventosWeb" e o aviso de que as corridas chegam depois.
 // - Loja (na grade): a vitrine dos apps internos que vêm depois (música, vídeos e minigames com prêmios).
+// - Prefeitura: os serviços pedidos nos guichês do Centro Administrativo e o agendamento de atendimento nos órgãos
+//   (CelularPrefeitura.cs).
 //
 // Visual dos iPhones recentes (VisualCelular.cs): proporção de 19,5:9, moldura de titânio com cantos bem redondos,
 // Dynamic Island, barra de status com sinal, Wi-Fi e bateria, papel de parede com manchas suaves, widget de vidro com
@@ -32,7 +34,7 @@ using UnityEngine.InputSystem;
 
 namespace SmartChainCity.Cidade
 {
-    public class Celular : MonoBehaviour
+    public partial class Celular : MonoBehaviour
     {
         public StreetViewCidade streetView;
         public CidadePittsburg cidade;
@@ -340,6 +342,7 @@ namespace SmartChainCity.Cidade
                 case "carro": CarroApp(area); break;
                 case "ewgo": Ewgo(area); break;
                 case "loja": Loja(area); break;
+                case "prefeitura": Prefeitura(area); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
@@ -389,7 +392,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("loja", "Loja") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {

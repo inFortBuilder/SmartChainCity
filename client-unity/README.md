@@ -360,6 +360,13 @@ Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa
 - **Desempenho:** só o andar onde o avatar está fica ligado, com as luzes, os móveis e os atendentes. Os atendentes de um andar nascem na primeira visita.
 - **Placas:** `TextMesh` com a fonte embutida e o shader `SmartChainCity/TextoMundo` (`Assets/Shaders`). O shader de texto da fonte desenha por cima de tudo.
 
+**App da Prefeitura** (no celular, `CelularPrefeitura.cs`, com os dados em `ServicosPrefeitura.cs`):
+
+- **Serviços:** os protocolos pedidos nos guichês, com a etapa (recebido, em análise, concluído) e o detalhe com a linha do tempo, o guichê e o atendente. O andamento é simulado pelo tempo: em análise 2 min depois do pedido, concluído 8 min depois.
+- **Agendar:** o órgão, o serviço, o dia (os próximos 7 dias úteis), o horário (8h às 16h30, de 30 em 30 min; os ocupados apagados) e a confirmação, com o código e o andar.
+- **Agenda:** os atendimentos marcados, com o cancelamento. No dia, o guichê do órgão mostra o horário marcado e atende na hora ("Ser atendido agora"); o agendamento vira protocolo.
+- **Onde fica:** no aparelho (PlayerPrefs, o localStorage no navegador), por conta (a carteira, ou "convidado"). Quando os serviços do jogo tiverem a Prefeitura, o registro passa para o servidor com a mesma forma.
+
 `MontarPredio.cs` (Editor) liga ao prédio:
 
 - os móveis do Poly Haven, CC0, preparados por `tools/scc-builder/bin/park-assets.js --conjunto predio` e guardados em `Assets/_ThirdParty/PolyHaven/Predio`;
