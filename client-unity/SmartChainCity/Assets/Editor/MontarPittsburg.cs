@@ -118,8 +118,9 @@ namespace SmartChainCity.EditorTools
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.81f, 0.878f, 0.937f);
-            RenderSettings.fogStartDistance = 9000f;
-            RenderSettings.fogEndDistance = 42000f;
+            // A neblina das serras: começa a 15 km e fecha a 60 km (as do sul ficam azuladas, como de longe).
+            RenderSettings.fogStartDistance = 15000f;
+            RenderSettings.fogEndDistance = 60000f;
 
             var perfil = PerfilDaWeb();
             var vol = new GameObject("Global Volume").AddComponent<Volume>();
@@ -223,6 +224,10 @@ namespace SmartChainCity.EditorTools
             EditorUtility.SetDirty(parque.materialBase);
             // O terreno, as árvores, as texturas e os modelos do Poly Haven (os de fora do git, se estiverem no projeto).
             Debug.Log($"[Montar] parque: {MontarParque.Configurar(parque)}");
+            // O terreno da região: a cidade no meio, a faixa rural, as colinas, as serras e a baía em volta.
+            var regiao = new GameObject("RegiaoCidade").AddComponent<RegiaoCidade>();
+            regiao.cidade = cidade;
+            Debug.Log($"[Montar] região: {MontarRegiao.Configurar(regiao, parque)}");
             // O Centro Administrativo por dentro: a recepção, os elevadores e um órgão da prefeitura por andar.
             var predio = new GameObject("PredioAdministrativo").AddComponent<PredioAdministrativo>();
             predio.cidade = cidade;

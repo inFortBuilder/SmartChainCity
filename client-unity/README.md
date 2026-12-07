@@ -337,6 +337,28 @@ Sem esses assets, o parque fica de pé com o que é gerado no código: a grama, 
 
 Os outros jogadores no parque (a presença na sala do bairro) e o parque no mapa web ficam para uma próxima etapa.
 
+### Terreno da região
+
+`RegiaoCidade.cs` monta o terreno da cidade e da região em volta: uma grade de 3 × 3 Unity Terrains do tamanho da base (34,6 km cada). Ele lê o `regiao.json` e o `regiao-cidade.png` (`tools/scc-builder/bin/city-region.js`); no build Web, os dois vão em `StreamingAssets/Pittsburg`.
+
+- **No meio, a cidade:** o chão fica 10 cm abaixo das ruas e substitui as camadas antigas `ground` e `land`.
+  - Os lotes e as ruas ficam com grama aparada.
+  - Onde não tem lote nem rua, fica o campo nativo, com as árvores do `regiao.json`.
+  - Rente à água, o chão desce para baixo do espelho d'água.
+  - Longe do que é construído, o relevo começa a subir, como no sul vazio da base.
+- **Em volta, a região, como a Pittsburg real:**
+  - a faixa rural, com lavouras em talhões e pasto;
+  - as colinas;
+  - as serras, mais altas ao sul, com o maciço do Monte Diablo (~1,2 km);
+  - a baía, que continua para fora da base pelas bordas oeste e leste.
+- **Texturas:** cinco texturas do Poly Haven, pintadas pela classe, pela altura e pela inclinação: grama aparada, pasto, encosta com pedra, rocha e lavoura.
+- **Árvores:** os plátanos SpeedTree, como árvores do terreno. Nas matas das colinas e soltas na faixa rural, são até 2.200 por terreno de fora.
+- **Perto da câmera** (até 160 m), desenhados por instância: as flores do campo, os arbustos, os dentes-de-leão, as pedras e os troncos caídos.
+- **Câmera:** o street view enxerga até 50 km. A neblina começa a 15 km e fecha a 60 km.
+- **Montagem:** o relevo é calculado no Unity, com ruído de Perlin e numa grade de 513 por terreno. Leva ~15 s no Editor, um terreno por quadro.
+
+`MontarRegiao.cs` (Editor) liga as texturas e os modelos (`Assets/_ThirdParty/PolyHaven`, fora do git).
+
 ### Centro Administrativo por dentro
 
 `PredioAdministrativo.cs` monta o prédio da Prefeitura por dentro. No street view, perto da torre, aparece "Entrar no Centro Administrativo" (tecla E ou clique), e o avatar vai para o saguão. O interior é um conjunto à parte, longe da cidade, com os andares empilhados: a malha de fora da torre é fechada.

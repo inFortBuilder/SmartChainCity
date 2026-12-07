@@ -22,7 +22,7 @@ namespace SmartChainCity.EditorTools
 
         static readonly string[] Arquivos =
         {
-            "cidade.glb", "ruas-grafo.bin", "ruas-grafo.json", "lotes.bin", "lotes.json", "predios.json", "civico.json", "rotatorias.json", "parque.json", "parque.bin",
+            "cidade.glb", "ruas-grafo.bin", "ruas-grafo.json", "lotes.bin", "lotes.json", "predios.json", "civico.json", "rotatorias.json", "parque.json", "parque.bin", "regiao.json", "regiao-cidade.png",
             "civico/edificio-lod0.glb", "civico/edificio-lod1.glb", "civico/edificio-lod2.glb",
         };
 

@@ -4,7 +4,7 @@
  * (meshoptimizer) e grava um .glb por modelo. Dois conjuntos: o do parque (plantas, pedras e mobiliário) e o do prédio
  * do Centro Administrativo (os móveis dos escritórios e do saguão).
  *
- *   node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio]
+ *   node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio|regiao]
  *
  * A pasta dos originais tem uma subpasta por modelo (o nome do Poly Haven), com o .gltf, o .bin e as texturas, como
  * o Poly Haven entrega. As texturas ficam como estão (1k), menos a cor das folhas: o Poly Haven entrega a cor em JPG e o
@@ -16,7 +16,7 @@
  *
  * PREMISSAS: o alvo de triângulos de cada modelo (ALVO) foi escolhido para o navegador: centenas de plantas na tela no
  * street view. As folhas usam recorte pelo alfa, então a simplificação não pode fechar os buracos: o erro máximo é
- * de 1% do tamanho do modelo, e nos modelos com folhas a borda de cada cartão fica presa (só o miolo e os galhos
+ * de 1% do tamanho do modelo (4% nos modelos sem folhas), e nos modelos com folhas a borda de cada cartão fica presa (só o miolo e os galhos
  * perdem triângulos).
  */
 import fs from 'node:fs';
@@ -52,6 +52,14 @@ export const CONJUNTOS = {
     street_lamp_02: 3000,
   },
   // Os escritórios: dezenas de cópias de cada móvel por andar, então os alvos são baixos.
+  // A região em volta da cidade: pedras, flores e arbustos do campo, o tronco caído (perto da câmera, por instância).
+  regiao: {
+    rock_moss_set_01: 2000,
+    flower_heliophila: 3000,
+    wild_rooibos_bush: 3000,
+    dandelion_01: 2000,
+    dead_tree_trunk_02: 2500,
+  },
   predio: {
     metal_office_desk: 2500,
     modern_arm_chair_01: 2500,
@@ -83,7 +91,7 @@ const k = process.argv.indexOf('--conjunto');
 const ALVO = CONJUNTOS[k > 0 ? process.argv[k + 1] : 'parque'];
 if (!entrada || !saida || !ALVO) {
   console.error(
-    'Uso: node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio]'
+    'Uso: node bin/park-assets.js <pasta-dos-originais> <pasta-de-saida> [--conjunto parque|predio|regiao]'
   );
   process.exit(1);
 }
@@ -147,7 +155,8 @@ for (const [nome, alvo] of Object.entries(ALVO)) {
       simplify({
         simplifier: MeshoptSimplifier,
         ratio: alvo / antes,
-        error: 0.01,
+        // Sem folhas, um erro maior: as pedras escaneadas não descem do teto com 1%.
+        error: folhas ? 0.01 : 0.04,
         lockBorder: folhas,
       })
     );

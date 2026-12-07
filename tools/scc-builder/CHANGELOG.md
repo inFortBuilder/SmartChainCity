@@ -9,6 +9,10 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Terreno da região** (`bin/city-region.js`): o mapa do que é livre, parque,
+  lote, rua e água na base da cidade e as árvores das áreas verdes, para o
+  terreno da região no Unity. O `road-index.js` aceita outra camada (`water`) e o
+  `park-assets.js` ganha o conjunto `regiao`.
 - **Móveis do Centro Administrativo** (`bin/park-assets.js --conjunto predio`):
   os móveis CC0 do Poly Haven para o prédio da Prefeitura por dentro.
 - **Parque ecológico** (`bin/city-park.js`, `bin/lib/park.js`): no vão em volta
