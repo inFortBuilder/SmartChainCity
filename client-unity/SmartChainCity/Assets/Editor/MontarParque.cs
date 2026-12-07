@@ -48,6 +48,14 @@ namespace SmartChainCity.EditorTools
                 .Select(n => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2/{n}.st"))
                 .Where(a => a).ToArray();
             log.Add($"{parque.arvoresModelo.Length} plátanos");
+            // As texturas do SpeedTree vêm em PNG cheio (5,6 MB cada no build Web): comprimidas.
+            const string pastaPlatano = "Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2";
+            if (AssetDatabase.IsValidFolder(pastaPlatano))
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { pastaPlatano }))
+                {
+                    var c = AssetDatabase.GUIDToAssetPath(guid);
+                    Comprimir(c, AssetImporter.GetAtPath(c) is TextureImporter ti && ti.textureType == TextureImporterType.NormalMap, 1024);
+                }
 
             if (!AssetDatabase.IsValidFolder(Pasta))
             {
@@ -112,6 +120,39 @@ namespace SmartChainCity.EditorTools
             return m;
         }
 
+        /// <summary>
+        /// Importa a imagem comprimida (Crunch, qualidade 50) com o tamanho máximo dado; o normal marcado como normal map.
+        /// Sem isso, o build Web leva as texturas cruas (190 MB).
+        /// </summary>
+        static Texture2D Comprimir(string caminho, bool normal, int maximo)
+        {
+            if (AssetImporter.GetAtPath(caminho) is TextureImporter imp)
+            {
+                var tipo = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (imp.textureType != tipo || imp.maxTextureSize != maximo || imp.textureCompression != TextureImporterCompression.Compressed || !imp.crunchedCompression || imp.compressionQuality != 50)
+                {
+                    imp.textureType = tipo;
+                    imp.maxTextureSize = maximo;
+                    imp.textureCompression = TextureImporterCompression.Compressed;
+                    imp.crunchedCompression = true;
+                    imp.compressionQuality = 50;
+                    imp.SaveAndReimport();
+                }
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(caminho);
+        }
+
+        /// <summary>A textura solta de um material de modelo (<modelo>/<material>_cor ou _normal), comprimida; ou null.</summary>
+        static Texture2D Solta(string modelo, string material, string sufixo)
+        {
+            foreach (var ext in new[] { "png", "jpg" })
+            {
+                var c = $"{Pasta}/Texturas/Modelos/{modelo}/{material}_{sufixo}.{ext}";
+                if (File.Exists(c)) return Comprimir(c, sufixo == "normal", sufixo == "normal" ? 512 : 1024);
+            }
+            return null;
+        }
+
         /// <summary>A cor e o normal (o normal marcado como normal map no import) de uma textura do Poly Haven.</summary>
         static (Texture2D cor, Texture2D normal) Texturas(string nome)
         {
@@ -121,17 +162,8 @@ namespace SmartChainCity.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { pasta }))
             {
                 var caminho = AssetDatabase.GUIDToAssetPath(guid);
-                if (caminho.Contains("_diff_")) cor = AssetDatabase.LoadAssetAtPath<Texture2D>(caminho);
-                else if (caminho.Contains("_nor_gl_"))
-                {
-                    var imp = (TextureImporter)AssetImporter.GetAtPath(caminho);
-                    if (imp.textureType != TextureImporterType.NormalMap)
-                    {
-                        imp.textureType = TextureImporterType.NormalMap;
-                        imp.SaveAndReimport();
-                    }
-                    normal = AssetDatabase.LoadAssetAtPath<Texture2D>(caminho);
-                }
+                if (caminho.Contains("_diff_")) cor = Comprimir(caminho, false, 1024);
+                else if (caminho.Contains("_nor_gl_")) normal = Comprimir(caminho, true, 512);
             }
             return (cor, normal);
         }
@@ -170,7 +202,7 @@ namespace SmartChainCity.EditorTools
                 var parte = new Mesh { indexFormat = IndexFormat.UInt32 };
                 parte.CombineMeshes(porMaterial[ordem[k]].ToArray(), true, true);
                 partes.Add(new CombineInstance { mesh = parte, transform = Matrix4x4.identity });
-                materiais.Add(Converter(ordem[k], $"{nome}_{k}"));
+                materiais.Add(Converter(ordem[k], $"{nome}_{k}", nome));
             }
             var final = new Mesh { name = nome, indexFormat = IndexFormat.UInt32 };
             final.CombineMeshes(partes.ToArray(), false, true);
@@ -182,12 +214,13 @@ namespace SmartChainCity.EditorTools
             return new ModeloParque { nome = nome, malha = final, materiais = materiais.ToArray(), giro = 0 };
         }
 
-        static Material Converter(Material origem, string nome)
+        static Material Converter(Material origem, string nome, string modelo)
         {
             var m = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = nome, enableInstancing = true };
             Texture Tex(params string[] ps) { foreach (var p in ps) if (origem.HasProperty(p) && origem.GetTexture(p)) return origem.GetTexture(p); return null; }
-            var cor = Tex("baseColorTexture", "_BaseMap", "_MainTex");
-            var normal = Tex("normalTexture", "_BumpMap");
+            // As texturas soltas (comprimidas), se o park-assets.js as gravou; senão, as de dentro do .glb (cruas).
+            var cor = (Texture)Solta(modelo, origem.name, "cor") ?? Tex("baseColorTexture", "_BaseMap", "_MainTex");
+            var normal = (Texture)Solta(modelo, origem.name, "normal") ?? Tex("normalTexture", "_BumpMap");
             var fator = origem.HasProperty("baseColorFactor") ? origem.GetColor("baseColorFactor") : origem.HasProperty("_BaseColor") ? origem.GetColor("_BaseColor") : Color.white;
             if (cor)
             {
