@@ -118,7 +118,7 @@ namespace SmartChainCity.Cidade
             var antes = CameraMapa.PainelEm;
             CameraMapa.PainelEm = tela => (antes != null && antes(tela)) || (painel.width > 0 && painel.Contains(new Vector2(tela.x, Screen.height - tela.y)));
             var teclado = Jogador.TecladoOcupado;
-            Jogador.TecladoOcupado = () => (teclado != null && teclado()) || PainelAberto;
+            Jogador.TecladoOcupado = () => (teclado != null && teclado()) || PainelAberto || Travado;
             Debug.Log($"[Prédio] Centro Administrativo por dentro: {Andares.Length} andares, {lugares.Count} guichês, 2 elevadores");
         }
 
@@ -653,11 +653,12 @@ namespace SmartChainCity.Cidade
 
         void Mover(Elevador e, Jogador jogador, bool levando)
         {
-            // Primeiro fecha; depois anda; chegando, abre.
-            if (e.destino >= 0)
+            // Primeiro fecha (as portas andam antes: sem isso, a cabine esperava uma porta que nunca fechava); depois anda;
+            // chegando, abre.
+            if (e.destino >= 0) e.abrir = false;
+            Portas(e, levando);
+            if (e.destino >= 0 && e.abertura <= 0.001f)
             {
-                e.abrir = false;
-                if (e.abertura > 0.001f) return;
                 var alvo = e.destino * PeDireito;
                 var antes = e.y;
                 e.y = Mathf.MoveTowards(e.y, alvo, 2.5f * Time.deltaTime);
@@ -680,13 +681,20 @@ namespace SmartChainCity.Cidade
                 }
                 else e.andar = Mathf.RoundToInt(e.y / PeDireito);
             }
-            // As portas: 1 s para abrir ou fechar; aberta, fecha sozinha depois de 8 s sem ninguém na porta.
+        }
+
+        /// <summary>As portas: 1 s para abrir ou fechar; aberta, fecha sozinha depois de 8 s sem ninguém dentro.</summary>
+        static void Portas(Elevador e, bool levando)
+        {
             e.abertura = Mathf.MoveTowards(e.abertura, e.abrir ? 1 : 0, Time.deltaTime);
             if (e.abrir) { e.aberta += Time.deltaTime; if (e.aberta > 8f && !levando) e.abrir = false; }
             Abrir(e.portasCabine, 0, e.abertura);
-            var parado = Mathf.RoundToInt(e.y / PeDireito);
-            for (var k = 0; k < e.portasAndar.Count; k++) Abrir(e.portasAndar[k], e.x, k == parado && e.destino < 0 ? e.abertura : 0);
+            // A porta do andar acompanha a da cabine enquanto ela está parada nele; nos outros andares, fechada.
+            for (var k = 0; k < e.portasAndar.Count; k++) Abrir(e.portasAndar[k], e.x, Mathf.Abs(e.y - k * PeDireito) < 0.01f ? e.abertura : 0);
         }
+
+        /// <summary>O avatar está dentro de uma cabine que vai andar, anda ou ainda abre a porta: fica parado.</summary>
+        public static bool Travado { get; private set; }
 
         /// <summary>Liga o andar `k` (e apaga os outros), pondo os atendentes na primeira visita.</summary>
         void IrAoAndar(int k)
@@ -736,6 +744,9 @@ namespace SmartChainCity.Cidade
                 var local = raiz.InverseTransformPoint(jogador.transform.position);
                 var dentroDe = ElevadorDentro(local);
                 for (var i = 0; i < elevadores.Count; i++) Mover(elevadores[i], jogador, i == dentroDe);
+                // Dentro da cabine, parado da porta fechando até ela abrir de novo no andar pedido.
+                Travado = dentroDe >= 0 && (elevadores[dentroDe].destino >= 0 || elevadores[dentroDe].abertura < 0.98f);
+                if (Travado) jogador.destino = null;
                 if (dentroDe >= 0)
                 {
                     // Dentro da cabine: o painel dos andares.
@@ -803,6 +814,7 @@ namespace SmartChainCity.Cidade
         void Sair(bool paraRua)
         {
             Dentro = false;
+            Travado = false;
             atendimento = null;
             PainelAberto = false;
             foreach (var a in andares) a.SetActive(false);
@@ -877,6 +889,17 @@ namespace SmartChainCity.Cidade
             }
         }
 
+        /// <summary>Manda a cabine (com o avatar dentro) ao andar `k`: o avatar vai para o meio da cabine, de frente para a porta.</summary>
+        void Ir(Elevador e, int k)
+        {
+            var j = streetView.jogador;
+            Teleportar(j, e.cabine.position + Vector3.up * 0.05f);
+            j.transform.rotation = Quaternion.LookRotation(-raiz.forward);
+            streetView.yaw = raiz.eulerAngles.y + 180f;
+            e.destino = k;
+            Travado = true;
+        }
+
         void PainelElevador(Elevador e)
         {
             var w = 330 * esc;
@@ -886,7 +909,7 @@ namespace SmartChainCity.Cidade
             painel = r;
             GUILayout.BeginArea(r, sCartao);
             var andarCabine = Mathf.RoundToInt(e.y / PeDireito);
-            GUILayout.Label(e.destino >= 0 ? $"Subindo… {andarCabine}º  →  {(e.destino == 0 ? "T" : e.destino + "º")}" : "Elevador · escolha o andar", sTitulo);
+            GUILayout.Label(e.destino >= 0 ? $"{(e.destino > andarCabine ? "Subindo" : "Descendo")}: {(andarCabine == 0 ? "T" : andarCabine + "º")} para {(e.destino == 0 ? "T" : e.destino + "º")}" : "Elevador · escolha o andar", sTitulo);
             GUILayout.Space(8 * esc);
             for (var k = Andares.Length - 1; k >= 0; k--)
             {
@@ -894,7 +917,7 @@ namespace SmartChainCity.Cidade
                 var aqui = k == andarCabine && e.destino < 0;
                 var antes = GUI.backgroundColor;
                 if (aqui) GUI.backgroundColor = o.cor;
-                if (GUILayout.Button($"{(k == 0 ? "T " : k.ToString().PadLeft(2) + "º")}   {o.nome}", sBotao, GUILayout.Height(linha)) && e.destino < 0 && !aqui) e.destino = k;
+                if (GUILayout.Button($"{(k == 0 ? "T " : k.ToString().PadLeft(2) + "º")}   {o.nome}", sBotao, GUILayout.Height(linha)) && e.destino < 0 && !aqui) Ir(e, k);
                 GUI.backgroundColor = antes;
                 GUILayout.Space(3 * esc);
             }
