@@ -46,7 +46,7 @@ import {
   hotelRooms,
   venueOpen,
 } from './domain/properties.js';
-import { type LandPayments, type Lot, type WorldStore, lotCode, priceOf } from './domain/lots.js';
+import { type LandPayments, type Lot, type WorldStore, isOpen, lotCode, priceOf } from './domain/lots.js';
 import { buyLot } from './domain/purchase.js';
 import {
   type UnitPayments,
@@ -256,7 +256,7 @@ export async function buildApp(
     const districts = await store.districts(code);
     return {
       city: { code: c.code, name: c.name, open_count: c.openCount, release_threshold: c.releaseThreshold, scity_usd: scityUsd() },
-      districts: districts.map((d) => ({ order: d.order, open: d.order < c.openCount, lots: d.lots, for_sale: d.forSale, sold: d.sold })),
+      districts: districts.map((d) => ({ order: d.order, open: d.rural || d.order < c.openCount, rural: d.rural, lots: d.lots, for_sale: d.forSale, sold: d.sold })),
     };
   });
 
@@ -266,7 +266,7 @@ export async function buildApp(
     const c = await cityOr404(code);
     const me = await maybePlayer(request);
     const lots = await store.lotsOfDistrict(code, order);
-    return { lots: lots.map((l) => lotDto(l, me, l.district < c.openCount, c.zones)) };
+    return { lots: lots.map((l) => lotDto(l, me, isOpen(l, c), c.zones)) };
   });
 
   // Imóveis de um bairro, para o mapa desenhar as casas (biblioteca de imóveis, imoveis.js): o tipo, o nível e se
@@ -295,7 +295,7 @@ export async function buildApp(
     const c = await cityOr404(code);
     const lot = await store.getLot(code, id);
     if (!lot) throw new AppError('not_found', 'Lote não encontrado.', 404);
-    return { lot: lotDto(lot, await maybePlayer(request), lot.district < c.openCount, c.zones) };
+    return { lot: lotDto(lot, await maybePlayer(request), isOpen(lot, c), c.zones) };
   });
 
   app.get('/v1/world/me/lots', async (request) => {
@@ -304,7 +304,7 @@ export async function buildApp(
     const out = [];
     for (const l of lots) {
       const c = await cityOr404(l.city);
-      out.push(lotDto(l, me, l.district < c.openCount, c.zones));
+      out.push(lotDto(l, me, isOpen(l, c), c.zones));
     }
     return { lots: out };
   });
@@ -325,7 +325,7 @@ export async function buildApp(
     const lot = (await store.getLot(code, id))!;
     return reply.status(201).send({
       purchase: { id: purchase.id, price_usd: purchase.priceUsd, price_scity: scityText(purchase.priceWei), status: 'paid' },
-      lot: lotDto(lot, me, lot.district < c.openCount, c.zones),
+      lot: lotDto(lot, me, isOpen(lot, c), c.zones),
       city: { open_count: c.openCount },
     });
   });

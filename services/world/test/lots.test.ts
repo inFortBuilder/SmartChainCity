@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { type Lot, checkPurchase, lotCode, nextOpenCount, priceOf } from '../src/domain/lots.js';
+import { type Lot, checkPurchase, isOpen, lotCode, nextOpenCount, priceOf } from '../src/domain/lots.js';
 import { testCity } from './fixtures.js';
 
 const now = new Date('2026-11-12T12:00:00Z');
@@ -78,5 +78,46 @@ describe('nextOpenCount', () => {
 describe('lotCode', () => {
   it('mostra o número começando em 1, como no mapa', () => {
     expect(lotCode('pittsburg', 17341)).toBe('PIT-017342');
+  });
+});
+
+describe('área rural', () => {
+  const city = { openCount: 1 } as Parameters<typeof checkPurchase>[1];
+  const now = new Date('2026-12-07T12:00:00Z');
+  const rural = () => ({ city: 'pittsburg', id: 148600, district: 250, zone: 'rural', areaM2: 40000, status: 'vacant' }) as Lot;
+  const code = (f: () => void) => {
+    try {
+      f();
+      return 'ok';
+    } catch (e) {
+      return (e as { code: string }).code;
+    }
+  };
+  const buyer = (owned: (Pick<Lot, 'district' | 'areaM2'> & { zone?: string })[] = []) => ({ accountId: 'a', owned, districtArea: 1e6 });
+
+  it('fica à venda mesmo com o bairro rural depois dos abertos', () => {
+    expect(code(() => checkPurchase(rural(), city, buyer(), now))).toBe('ok');
+  });
+
+  it('não conta para a regra de um bairro: quem tem lote na cidade compra o sítio', () => {
+    expect(code(() => checkPurchase(rural(), city, buyer([{ district: 0, areaM2: 500, zone: 'residential' }]), now))).toBe('ok');
+  });
+
+  it('o sítio não impede comprar lote na cidade', () => {
+    const lote = { city: 'pittsburg', id: 1, district: 0, zone: 'residential', areaM2: 500, status: 'vacant' } as Lot;
+    expect(code(() => checkPurchase(lote, city, buyer([{ district: 250, areaM2: 40000, zone: 'rural' }]), now))).toBe('ok');
+  });
+
+  it('até 2 por jogador', () => {
+    const dois = [
+      { district: 250, areaM2: 40000, zone: 'rural' },
+      { district: 251, areaM2: 30000, zone: 'rural' },
+    ];
+    expect(code(() => checkPurchase(rural(), city, buyer(dois), now))).toBe('rural_limit');
+  });
+
+  it('o lote rural está sempre aberto', () => {
+    expect(isOpen({ district: 250, zone: 'rural' }, city)).toBe(true);
+    expect(isOpen({ district: 250, zone: 'residential' }, city)).toBe(false);
   });
 });

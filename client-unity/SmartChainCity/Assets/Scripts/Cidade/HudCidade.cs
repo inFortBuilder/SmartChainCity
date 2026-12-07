@@ -628,6 +628,23 @@ namespace SmartChainCity.Cidade
                 linhas.Add(("Do centro", $"{civ.distancia_do_centro_m.ToString("N0", Br)} m"));
                 nota = "Sede do governo da cidade, no centro. Os lotes dele saíram da venda.";
             }
+            else if (cidade.EhRural(i))
+            {
+                // A venda de área rural: o sítio, em hectares, no setor rural; sempre à venda, até 2 por jogador.
+                var z = cidade.LotesInfo.zonas[Mathf.Clamp(cidade.ZonaDoLote(i), 0, cidade.LotesInfo.zonas.Length - 1)];
+                var area = cidade.Area(i);
+                var ru = cidade.LotesInfo.rural;
+                tituloFicha = string.IsNullOrEmpty(ru.nome) ? "Venda de área rural" : ru.nome;
+                linhas.Add(("Situação", cidade.Vazio(i) ? "À venda" : "Vendido"));
+                linhas.Add(("Sítio", cidade.Codigo(i)));
+                linhas.Add(("Setor rural", $"{cidade.Bairro(i) - ru.bairros_inicio + 1} de {ru.bairros}"));
+                linhas.Add(("Zona", z.label));
+                linhas.Add(("Área", $"{(area / 10000f).ToString("0.0", Br)} ha ({Mathf.Round(area).ToString("N0", Br)} m²)"));
+                linhas.Add(("Uso", "Lavoura e criação"));
+                linhas.Add(("Gabarito", $"{z.max_height_m.ToString("N0", Br)} m"));
+                linhas.Add(("Preço", $"{Mathf.Round(area * z.price).ToString("N0", Br)} SCITY"));
+                nota = "À venda desde já, à parte dos bairros da cidade: cada jogador pode ter até 2 áreas rurais, além dos lotes. Chega-se pela estrada de terra.";
+            }
             else
             {
                 tituloFicha = $"Lote {cidade.Codigo(i)}";

@@ -36,6 +36,9 @@ export const ZONES = [
     setback_m: 3,
     price: 2.85,
   },
+  // A área rural (doc 03, região A3): os sítios de 2 a 6 ha na faixa rural em volta da cidade (bin/city-rural.js), à
+  // venda desde o início e fora da regra de um bairro por jogador (services/world). Casa e galpões baixos.
+  { key: 'rural', label: 'Área rural', max_height_m: 12, far: 0.15, setback_m: 10, price: 0.06 },
 ];
 
 /**

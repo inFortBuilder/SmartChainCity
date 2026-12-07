@@ -9,6 +9,7 @@ import {
   type Purchase,
   type PurchaseCap,
   RESERVATION_MS,
+  RURAL_ZONE,
   type WorldStore,
   checkCap,
   checkPurchase,
@@ -52,9 +53,10 @@ export class MemoryWorldStore implements WorldStore {
   }
 
   async districts(code: string) {
-    const by = new Map<number, { order: number; lots: number; sold: number; forSale: number; areaM2: number }>();
+    const by = new Map<number, { order: number; lots: number; sold: number; forSale: number; areaM2: number; rural: boolean }>();
     for (const l of this.cityLots(code)) {
-      const d = by.get(l.district) ?? { order: l.district, lots: 0, sold: 0, forSale: 0, areaM2: 0 };
+      const d = by.get(l.district) ?? { order: l.district, lots: 0, sold: 0, forSale: 0, areaM2: 0, rural: true };
+      if (l.zone !== RURAL_ZONE) d.rural = false;
       d.lots++;
       d.areaM2 += l.areaM2;
       if (l.status !== 'civic') d.forSale++;

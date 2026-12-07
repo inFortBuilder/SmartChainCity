@@ -66,6 +66,16 @@ export interface Purchase {
 /** Quanto tempo a reserva segura o lote enquanto o pagamento passa pelo ledger. */
 export const RESERVATION_MS = 2 * 60_000;
 
+/**
+ * A área rural (doc 03, região A3): os sítios da zona `rural` (tools/scc-builder, bin/city-rural.js) ficam à venda
+ * desde o início, fora da regra de um bairro por jogador e do teto de área do bairro, com até `RURAL_MAX` por jogador.
+ */
+export const RURAL_ZONE = 'rural';
+export const RURAL_MAX = 2;
+
+/** O lote está num bairro aberto à venda? A área rural está sempre aberta. */
+export const isOpen = (lot: Pick<Lot, 'district' | 'zone'>, city: Pick<City, 'openCount'>) => lot.zone === RURAL_ZONE || lot.district < city.openCount;
+
 /** Teto de área de um jogador num bairro (doc 13 §3: "até 30% da área do bairro"). */
 export const AREA_CAP_SHARE = 0.3;
 
@@ -93,7 +103,7 @@ export const isAvailable = (lot: Lot, now: Date) =>
 export function checkPurchase(
   lot: Lot,
   city: City,
-  buyer: { accountId: string; owned: Pick<Lot, 'district' | 'areaM2'>[]; districtArea: number },
+  buyer: { accountId: string; owned: (Pick<Lot, 'district' | 'areaM2'> & { zone?: string })[]; districtArea: number },
   now: Date,
 ) {
   if (lot.status === 'civic') throw notForSale('Este lote é da Prefeitura.');
@@ -101,15 +111,22 @@ export function checkPurchase(
   if (lot.status === 'reserved' && !isAvailable(lot, now) && lot.reservedBy !== buyer.accountId) {
     throw new AppError('lot_reserved', 'Outro jogador está comprando este lote agora.', 409);
   }
+  // A área rural: aberta, fora da regra do bairro, até RURAL_MAX por jogador.
+  if (lot.zone === RURAL_ZONE) {
+    const rurais = buyer.owned.filter((o) => o.zone === RURAL_ZONE).length;
+    if (rurais >= RURAL_MAX) throw new AppError('rural_limit', `Cada jogador pode ter até ${RURAL_MAX} áreas rurais.`, 409);
+    return;
+  }
   if (lot.district >= city.openCount) {
     throw new AppError('district_closed', 'Este bairro ainda não abriu para venda.', 409);
   }
-  // doc 03 §5: um bairro por jogador na região.
-  const other = buyer.owned.find((o) => o.district !== lot.district);
+  // doc 03 §5: um bairro por jogador na região (as áreas rurais não contam).
+  const urbanos = buyer.owned.filter((o) => o.zone !== RURAL_ZONE);
+  const other = urbanos.find((o) => o.district !== lot.district);
   if (other) {
     throw new AppError('other_district', `Seus lotes ficam no bairro ${other.district + 1}: compre lá.`, 409);
   }
-  const area = buyer.owned.reduce((s, o) => s + o.areaM2, 0) + lot.areaM2;
+  const area = urbanos.reduce((s, o) => s + o.areaM2, 0) + lot.areaM2;
   if (area > buyer.districtArea * AREA_CAP_SHARE) {
     throw new AppError('area_cap', `Um jogador pode ter até ${AREA_CAP_SHARE * 100}% da área do bairro.`, 409);
   }
@@ -153,7 +170,8 @@ export interface WorldStore {
   /** Carrega (ou recarrega) a cidade; lotes já vendidos mantêm o dono. */
   importCity(city: City, lots: LotImport[]): Promise<void>;
   getCity(code: string): Promise<City | null>;
-  districts(code: string): Promise<{ order: number; lots: number; sold: number; forSale: number; areaM2: number }[]>;
+  /** `rural`: o bairro só tem lotes da área rural (sempre aberto). */
+  districts(code: string): Promise<{ order: number; lots: number; sold: number; forSale: number; areaM2: number; rural: boolean }[]>;
   lotsOfDistrict(code: string, district: number): Promise<Lot[]>;
   getLot(code: string, id: number): Promise<Lot | null>;
   lotsOf(accountId: string): Promise<Lot[]>;

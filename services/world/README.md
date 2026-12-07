@@ -13,6 +13,7 @@ Cidade, bairros e lotes: situação, dono, preço e a venda primária (doc 03 §
 | Preço em dólar, pago em SCITY | Área × US$/m² da zona (residencial 0,78, uso misto 1,56, comercial 2,85), convertido pela cotação do câmbio do economy (`GET /v1/economy/fx`, renovada a cada minuto). Sem o economy, vale a última cotação lida ou o `SCITY_USD` do `.env`. A reserva fixa o preço em SCITY |
 | Prefeitura | Lotes do Centro Administrativo (`civico.json`) não estão à venda |
 | Um bairro por jogador | Todos os lotes de um jogador ficam no mesmo bairro (doc 03 §5), até 30% da área do bairro (doc 13 §3) |
+| Área rural | Os lotes da zona `rural` (sítios fora da cidade) estão à venda desde o começo, fora da regra de um bairro e do teto de 30%: até 2 por jogador (`rural_limit`). Não contam para as regras dos lotes da cidade |
 | Liberação por bairro | Um bairro aberto no começo; o próximo abre quando os abertos passam de 70% vendidos (doc 03 §5) |
 | Compra sem cobrar sem entregar | Reserva com trava, cobrança no ledger, posse. Detalhes abaixo |
 | Observabilidade | Log JSON com `service` e `requestId`, `x-request-id` repassado ao economy na cobrança e `GET /metrics` ([infra/observability](../../infra/observability/README.md)) |

@@ -88,8 +88,8 @@ namespace SmartChainCity.Cidade
         readonly Dictionary<long, List<int>> grade = new Dictionary<long, List<int>>();
         GameObject grupoLotes;
 
-        static readonly Color CorVenda = Hex(0x8ddc0e), CorFechado = Hex(0xaab2bd), CorCivico = Hex(0xfacc15);
-        static readonly Color[] CorZona = { Hex(0x60a5fa), Hex(0xf59e0b), Hex(0xf472b6) };
+        static readonly Color CorVenda = Hex(0x8ddc0e), CorFechado = Hex(0xaab2bd), CorCivico = Hex(0xfacc15), CorRural = Hex(0xd9a441);
+        static readonly Color[] CorZona = { Hex(0x60a5fa), Hex(0xf59e0b), Hex(0xf472b6), Hex(0x65a30d) };
 
         static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
@@ -296,7 +296,9 @@ namespace SmartChainCity.Cidade
         static long Chave(int gx, int gz) => ((long)gx << 32) ^ (uint)gz;
 
         public int AbertosNoInicio => LotesInfo?.liberacao != null && LotesInfo.liberacao.abertos_no_inicio > 0 ? LotesInfo.liberacao.abertos_no_inicio : int.MaxValue;
-        public bool Aberto(int i) => bairros[i] < AbertosNoInicio;
+        /// <summary>O lote é um sítio da área rural (sempre à venda, fora da regra de um bairro).</summary>
+        public bool EhRural(int i) => LotesInfo?.rural != null && LotesInfo.rural.total > 0 && i >= LotesInfo.rural.inicio;
+        public bool Aberto(int i) => EhRural(i) || bairros[i] < AbertosNoInicio;
         public bool EhCivico(int i) => lotesCivicos.Contains(i);
         public bool Vazio(int i) => !EhCivico(i) && vazios[i] == 1;
         public float Area(int i) => areas[i];
@@ -304,7 +306,7 @@ namespace SmartChainCity.Cidade
         public int Bairro(int i) => bairros[i];
         public string Codigo(int i) => $"{prefixoLote}-{i + 1:000000}";
 
-        public Color CorDoLote(int i) => EhCivico(i) ? CorCivico : Vazio(i) ? (Aberto(i) ? CorVenda : CorFechado) : CorZona[Mathf.Clamp(zonas[i], 0, 2)];
+        public Color CorDoLote(int i) => EhCivico(i) ? CorCivico : Vazio(i) ? (EhRural(i) ? CorRural : Aberto(i) ? CorVenda : CorFechado) : CorZona[Mathf.Clamp(zonas[i], 0, CorZona.Length - 1)];
 
         /// <summary>O centro do lote, no Unity.</summary>
         public Vector3 CentroDoLote(int i)
@@ -938,6 +940,15 @@ namespace SmartChainCity.Cidade
             public Zona[] zonas;
             public ResumoLotes resumo;
             public Liberacao liberacao;
+            public Rural rural;
+        }
+
+        /// <summary>A área rural (tools/scc-builder, city-rural.js): os sítios ficam no fim dos lotes, em bairros próprios.</summary>
+        [Serializable]
+        public class Rural
+        {
+            public string nome;
+            public int inicio, total, bairros_inicio, bairros;
         }
 
         [Serializable]

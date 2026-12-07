@@ -624,6 +624,23 @@ node bin/park-assets.js ../../.local/assets-cc0/polyhaven ../../.local/assets-cc
 
 Pittsburg: 73% da base é área livre; 25.000 árvores; o PNG tem 219 KB; ~40 s.
 
+#### Área rural
+
+`bin/city-rural.js` demarca os sítios à venda fora da cidade e as estradas de terra que levam até eles. Roda depois do `city-region.js`, e o `city-chunks.js` roda de novo depois dele:
+
+```bash
+node bin/city-rural.js ../../.local/cidades/pittsburg
+node bin/city-chunks.js ../../.local/cidades/pittsburg
+```
+
+- **Estradas de terra** (`bin/lib/rural.js`, curvas de nível por marching squares): dois anéis em volta da mancha urbana, a 900 m e a 2.100 m do que é construído, cortados perto da água. As saídas partem da rua da cidade mais perto, a cada ~2,5 km, e vão até o primeiro anel; ligações a cada ~3,5 km unem os dois anéis.
+- **Sítios:** dos dois lados das estradas, com frente de 150 a 220 m e fundo de 160 a 280 m (de 2 a 6 ha). Ficam a 220 m ou mais da cidade e a 150 m ou mais da água, sem encostar em outro sítio nem em outra estrada. Dos candidatos, 300 são escolhidos espalhados por todas as estradas.
+- **Venda:** os sítios entram no fim do `lotes.bin` como lotes da zona `rural` (US$ 0,06/m², gabarito de 12 m), vazios, em 8 setores rurais (um a cada 45° em volta do centro). O número dos lotes da cidade não muda. O `lotes.json` ganha o bloco `rural` ("Venda de área rural", primeiro lote, total e setores).
+- **`rural.json`:** as estradas (pontos a cada 25 m) e, de cada sítio, os quatro cantos, o portão, o rumo, a área e o número do lote, para as cercas e a placa no Unity.
+- **Pode rodar de novo:** os lotes e setores rurais antigos saem antes.
+
+Pittsburg: 111 estradas (377 km), 59 saídas, 300 sítios de 2,5 a 6 ha, 148.872 lotes no total.
+
 #### Centro Administrativo
 
 `bin/city-civic.js` põe um prédio público no centro da cidade (`bin/lib/civic.js`). Ele procura, do centro para fora, o lugar onde a base do prédio, mais uma margem de praça, não cruza rua nem água:

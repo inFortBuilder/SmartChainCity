@@ -12,8 +12,12 @@
 // PREMISSAS: o chão da cidade 10 cm abaixo das ruas (o avatar pisa no plano das ruas e a grama fica rente); perto da
 // água o chão desce para baixo do espelho d'água; o relevo só sobe longe do que é construído (ondulação a partir de
 // 120 m, colinas a partir de 400 m, serras a partir de 1,2 km); serras de até ~1 km e o Monte Diablo com ~1,2 km;
-// lavouras em talhões de 240 m × 170 m na faixa de 250 m a 3,5 km da cidade; até 2.200 árvores por terreno de fora;
+// a lavoura só dentro dos sítios (60% deles; o resto é pasto); até 2.200 árvores por terreno de fora;
 // as plantas e as pedras só até `alcanceProps` m da câmera.
+//
+// A área rural (rural.json, tools/scc-builder/bin/city-rural.js): cada sítio vira um platô na altura das colinas no
+// meio dele, com lavoura ou pasto; as estradas de terra (fitas de 6 m) seguem as colinas, sem a ondulação miúda nem a
+// serra; perto da câmera, a cerca de cada sítio (mourões a cada 3 m, duas réguas), a porteira e a placa "VENDE-SE".
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -35,6 +39,12 @@ namespace SmartChainCity.Cidade
         [Tooltip("Pedras, flores, arbustos e troncos (Poly Haven), pelo nome do modelo.")]
         public ModeloParque[] modelos;
         public float alcanceProps = 160f;
+        [Tooltip("A estrada de terra (a terra seca do Poly Haven); sem ela, uma cor de terra.")]
+        public Material materialEstrada;
+        [Tooltip("URP/Lit de base (as cercas e as placas saem de cópias dele).")]
+        public Material materialBase;
+        [Tooltip("O texto das placas (shader SmartChainCity/TextoMundo).")]
+        public Material materialTexto;
 
         public bool Pronto { get; private set; }
 
@@ -79,6 +89,7 @@ namespace SmartChainCity.Cidade
                 for (var i = 0; i < nMapa; i++)
                     mapa[j * nMapa + i] = px[(nMapa - 1 - j) * nMapa + i].r;
             Campos();
+            yield return Rural();
             yield return null;
             // A cidade primeiro (é onde o jogador está); depois as oito de volta, uma por quadro.
             var ordem = new List<(int, int)> { (0, 0) };
@@ -100,6 +111,7 @@ namespace SmartChainCity.Cidade
                 kv.Value.SetNeighbors(T(ti + 1, tj), T(ti, tj + 1), T(ti - 1, tj), T(ti, tj - 1));
             }
             Baia();
+            Estradas();
             // O chão antigo (o quadrado da base e as manchas de terra do OSM) fica embaixo do terreno: some.
             foreach (var antigo in new[] { "ground", "land" })
                 if (cidade.Camadas.TryGetValue(antigo, out var go)) go.SetActive(false);
@@ -275,12 +287,302 @@ namespace SmartChainCity.Cidade
             float dx = x + 9000f, dz = z - 24000f;
             var diablo = Mathf.Exp(-(dx * dx + dz * dz) / (2 * 7000f * 7000f)) * (950f + 300f * crista);
             var h = ondula + colinas + (serra + diablo) * S(1200, 6000, db);
+            // Os sítios: platôs na altura das colinas no meio deles; as estradas de terra: só as colinas (sem a ondulação
+            // miúda nem a serra), com a transição em ~25 m.
+            if (sitios.Count > 0)
+            {
+                var (fs, nivel, _) = Sitio(x, z);
+                if (fs > 0) h = Mathf.Lerp(h, nivel + ondula * 0.15f, fs);
+                var fe = Estrada(x, z);
+                if (fe > 0) h = Mathf.Lerp(h, Colinas(x, z), fe);
+            }
             if (NaBase(x, z))
             {
                 // Rente à água, o chão desce para baixo do espelho d'água (a margem da água é a do mapa).
                 if (PertoDaAgua(x, z)) return -0.6f;
             }
             return Mathf.Lerp(h, -6f, a);
+        }
+
+        /// <summary>As colinas (a parte suave do relevo): o nível dos sítios e das estradas de terra.</summary>
+        float Colinas(float x, float z) => Fbm(x * 0.00035f + 3.7f, z * 0.00035f + 5.3f, 4) * 220f * S(400, 2500, Grade(dist, x, z));
+
+        // ------------------------------------------------------------ a área rural
+
+        class Sitio0
+        {
+            public Vector2[] c; // os 4 cantos (a frente é c[0] → c[1], na estrada)
+            public Vector2 portao;
+            public float rumo, area, nivel;
+            public int lote;
+            public bool lavoura;
+        }
+
+        readonly List<Sitio0> sitios = new List<Sitio0>();
+        readonly List<(Vector2 a, Vector2 b)> segmentos = new List<(Vector2, Vector2)>();
+        readonly List<List<Vector2>> estradas = new List<List<Vector2>>();
+        readonly Dictionary<long, List<int>> hashSitios = new Dictionary<long, List<int>>(), hashSegs = new Dictionary<long, List<int>>();
+        const float Celula = 250f;
+
+        static long ChaveH(int i, int j) => ((long)i << 32) ^ (uint)j;
+
+        static void Por(Dictionary<long, List<int>> h, float x0, float z0, float x1, float z1, int k)
+        {
+            for (var j = Mathf.FloorToInt(z0 / Celula); j <= Mathf.FloorToInt(z1 / Celula); j++)
+                for (var i = Mathf.FloorToInt(x0 / Celula); i <= Mathf.FloorToInt(x1 / Celula); i++)
+                {
+                    var ch = ChaveH(i, j);
+                    if (!h.TryGetValue(ch, out var l)) h[ch] = l = new List<int>();
+                    l.Add(k);
+                }
+        }
+
+        static Vector2 V(object o) => o is List<object> l && l.Count >= 2 ? new Vector2(Convert.ToSingle(l[0]), Convert.ToSingle(l[1])) : Vector2.zero;
+
+        /// <summary>Lê o rural.json: os sítios (com o nível do platô) e as estradas, e os índices por célula de 250 m.</summary>
+        IEnumerator Rural()
+        {
+            byte[] b = null;
+            yield return Baixar("rural.json", x => b = b ?? x);
+            if (b == null) yield break;
+            var raw = Servicos.Json.Ler(System.Text.Encoding.UTF8.GetString(b));
+            foreach (var e in Servicos.Json.Lista(raw, "estradas"))
+            {
+                var pts = new List<Vector2>();
+                foreach (var p in Servicos.Json.Lista(e, "pts")) pts.Add(V(p));
+                if (pts.Count < 2) continue;
+                estradas.Add(pts);
+                for (var k = 1; k < pts.Count; k++)
+                {
+                    var a = pts[k - 1];
+                    var c = pts[k];
+                    segmentos.Add((a, c));
+                    Por(hashSegs, Mathf.Min(a.x, c.x) - 30, Mathf.Min(a.y, c.y) - 30, Mathf.Max(a.x, c.x) + 30, Mathf.Max(a.y, c.y) + 30, segmentos.Count - 1);
+                }
+            }
+            foreach (var o in Servicos.Json.Lista(raw, "sitios"))
+            {
+                var cantos = Servicos.Json.Lista(o, "cantos");
+                if (cantos.Count < 4) continue;
+                var s = new Sitio0
+                {
+                    c = new[] { V(cantos[0]), V(cantos[1]), V(cantos[2]), V(cantos[3]) },
+                    portao = V(Servicos.Json.Em(o, "portao")),
+                    rumo = (float)Servicos.Json.Numero(o, "rumo"),
+                    area = (float)Servicos.Json.Numero(o, "area_m2"),
+                    lote = (int)Servicos.Json.Numero(o, "lote"),
+                };
+                var meio = (s.c[0] + s.c[1] + s.c[2] + s.c[3]) / 4;
+                s.nivel = Colinas(meio.x, meio.y);
+                // Uns de lavoura, outros de pasto (sorteio fixo pelo lote).
+                s.lavoura = (s.lote * 2654435761u >> 16) % 100 < 60;
+                sitios.Add(s);
+                float x0 = Mathf.Min(s.c[0].x, Mathf.Min(s.c[1].x, Mathf.Min(s.c[2].x, s.c[3].x))), x1 = Mathf.Max(s.c[0].x, Mathf.Max(s.c[1].x, Mathf.Max(s.c[2].x, s.c[3].x)));
+                float z0 = Mathf.Min(s.c[0].y, Mathf.Min(s.c[1].y, Mathf.Min(s.c[2].y, s.c[3].y))), z1 = Mathf.Max(s.c[0].y, Mathf.Max(s.c[1].y, Mathf.Max(s.c[2].y, s.c[3].y)));
+                Por(hashSitios, x0 - 50, z0 - 50, x1 + 50, z1 + 50, sitios.Count - 1);
+            }
+            Debug.Log($"[Região] área rural: {sitios.Count} sítios, {estradas.Count} estradas de terra");
+        }
+
+        static float DistSeg(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            var t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        static bool Dentro(Vector2 p, Vector2[] c)
+        {
+            var d = false;
+            for (int a = 0, b = c.Length - 1; a < c.Length; b = a++)
+                if ((c[a].y > p.y) != (c[b].y > p.y) && p.x < (c[b].x - c[a].x) * (p.y - c[a].y) / (c[b].y - c[a].y) + c[a].x) d = !d;
+            return d;
+        }
+
+        /// <summary>A influência do sítio mais perto no ponto (1 dentro, caindo até 45 m fora), o nível dele e o índice.</summary>
+        (float f, float nivel, int indice) Sitio(float x, float z)
+        {
+            if (!hashSitios.TryGetValue(ChaveH(Mathf.FloorToInt(x / Celula), Mathf.FloorToInt(z / Celula)), out var l)) return (0, 0, -1);
+            var p = new Vector2(x, z);
+            float melhor = 0, nivel = 0;
+            var qual = -1;
+            foreach (var k in l)
+            {
+                var s = sitios[k];
+                float f;
+                if (Dentro(p, s.c)) f = 1;
+                else
+                {
+                    var d = Mathf.Min(Mathf.Min(DistSeg(p, s.c[0], s.c[1]), DistSeg(p, s.c[1], s.c[2])), Mathf.Min(DistSeg(p, s.c[2], s.c[3]), DistSeg(p, s.c[3], s.c[0])));
+                    f = 1 - S(0, 45, d);
+                }
+                if (f > melhor) { melhor = f; nivel = s.nivel; qual = k; }
+            }
+            return (melhor, nivel, qual);
+        }
+
+        /// <summary>A influência da estrada de terra mais perto (1 até 4 m do meio, caindo até 28 m).</summary>
+        float Estrada(float x, float z)
+        {
+            if (!hashSegs.TryGetValue(ChaveH(Mathf.FloorToInt(x / Celula), Mathf.FloorToInt(z / Celula)), out var l)) return 0;
+            var p = new Vector2(x, z);
+            var d = float.MaxValue;
+            foreach (var k in l) d = Mathf.Min(d, DistSeg(p, segmentos[k].a, segmentos[k].b));
+            return 1 - S(4, 28, d);
+        }
+
+        /// <summary>As estradas de terra: fitas de 6 m (uma malha por estrada), 12 cm acima do chão.</summary>
+        void Estradas()
+        {
+            if (estradas.Count == 0) return;
+            var mat = materialEstrada;
+            if (!mat && materialBase)
+            {
+                mat = new Material(materialBase) { name = "Estrada de terra" };
+                mat.SetColor("_BaseColor", new Color(0.55f, 0.44f, 0.32f));
+            }
+            var pai = new GameObject("Estradas de terra").transform;
+            pai.SetParent(transform, false);
+            foreach (var e in estradas)
+            {
+                var v = new List<Vector3>();
+                var uv = new List<Vector2>();
+                var tri = new List<int>();
+                var andou = 0f;
+                // Reamostra a cada 6 m.
+                var pts = new List<Vector2> { e[0] };
+                for (var k = 1; k < e.Count; k++)
+                {
+                    var a = pts[pts.Count - 1];
+                    var n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, e[k]) / 6f));
+                    for (var s = 1; s <= n; s++) pts.Add(Vector2.Lerp(a, e[k], (float)s / n));
+                }
+                for (var k = 0; k < pts.Count; k++)
+                {
+                    if (k > 0) andou += Vector2.Distance(pts[k], pts[k - 1]);
+                    var d = (pts[Mathf.Min(pts.Count - 1, k + 1)] - pts[Mathf.Max(0, k - 1)]).normalized;
+                    var nrm = new Vector2(-d.y, d.x) * 3f;
+                    var y = BaseY + Altura(pts[k].x, pts[k].y) + 0.12f;
+                    foreach (var s in new[] { -1f, 1f })
+                    {
+                        var q = pts[k] + nrm * s;
+                        v.Add(new Vector3(-q.x, y, q.y));
+                        uv.Add(new Vector2((s + 1) / 2f, andou / 6f));
+                    }
+                    if (k == 0) continue;
+                    var b = v.Count - 4;
+                    // O X é espelhado (-q.x): a ordem inverte para a face olhar para cima.
+                    tri.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 });
+                }
+                var m = new Mesh { name = "Estrada de terra", indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                m.SetVertices(v);
+                m.SetUVs(0, uv);
+                m.SetTriangles(tri, 0);
+                m.RecalculateNormals();
+                m.RecalculateBounds();
+                var go = new GameObject("Estrada de terra");
+                go.transform.SetParent(pai, false);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        // As cercas e as placas dos sítios perto da câmera.
+        readonly List<Matrix4x4> instCerca = new List<Matrix4x4>(), instPlaca = new List<Matrix4x4>();
+        readonly Dictionary<int, GameObject> placas = new Dictionary<int, GameObject>();
+        Material matCerca, matPlaca;
+        Mesh cubo;
+        Font fonte;
+
+        /// <summary>A cerca de um sítio: mourões a cada 3 m e duas réguas, com a porteira (8 m) no meio da frente.</summary>
+        void Cerca(Sitio0 s)
+        {
+            for (var k = 0; k < 4; k++)
+            {
+                var a = s.c[k];
+                var b = s.c[(k + 1) % 4];
+                var l = Vector2.Distance(a, b);
+                var n = Mathf.Max(1, Mathf.CeilToInt(l / 3f));
+                Vector3 P(Vector2 q) => new Vector3(-q.x, BaseY + Altura(q.x, q.y), q.y);
+                for (var i = 0; i < n; i++)
+                {
+                    float t0 = (float)i / n, t1 = (float)(i + 1) / n;
+                    var q0 = Vector2.Lerp(a, b, t0);
+                    var q1 = Vector2.Lerp(a, b, t1);
+                    // A porteira: um vão no meio da frente.
+                    if (k == 0 && Mathf.Abs((t0 + t1) / 2 - 0.5f) * l < 4f) continue;
+                    var p0 = P(q0);
+                    var p1 = P(q1);
+                    instCerca.Add(Matrix4x4.TRS(p0 + Vector3.up * 0.65f, Quaternion.identity, new Vector3(0.12f, 1.3f, 0.12f)));
+                    var meio = (p0 + p1) / 2;
+                    var dir = p1 - p0;
+                    var rot = Quaternion.LookRotation(dir.sqrMagnitude > 1e-4f ? dir : Vector3.forward);
+                    foreach (var y in new[] { 0.55f, 1.05f }) instCerca.Add(Matrix4x4.TRS(meio + Vector3.up * y, rot, new Vector3(0.05f, 0.1f, dir.magnitude)));
+                }
+            }
+            // A placa: dois postes e a tábua de frente para a estrada, ao lado da porteira.
+            var u = (s.c[1] - s.c[0]).normalized;
+            var pos = s.portao + u * 7f;
+            var c = new Vector3(-pos.x, BaseY + Altura(pos.x, pos.y), pos.y);
+            var q = Quaternion.Euler(0, -s.rumo * Mathf.Rad2Deg, 0);
+            instCerca.Add(Matrix4x4.TRS(c + q * new Vector3(-0.8f, 1.1f, 0), q, new Vector3(0.12f, 2.2f, 0.12f)));
+            instCerca.Add(Matrix4x4.TRS(c + q * new Vector3(0.8f, 1.1f, 0), q, new Vector3(0.12f, 2.2f, 0.12f)));
+            instPlaca.Add(Matrix4x4.TRS(c + Vector3.up * 1.75f, q, new Vector3(2.1f, 0.95f, 0.06f)));
+        }
+
+        /// <summary>O texto da placa ("VENDE-SE · Área rural · X ha"), um objeto por sítio perto da câmera.</summary>
+        void Placa(int k, Sitio0 s)
+        {
+            if (placas.ContainsKey(k) || !materialTexto) return;
+            if (!fonte) fonte = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var u = (s.c[1] - s.c[0]).normalized;
+            var pos = s.portao + u * 7f;
+            var go = new GameObject("Placa do sítio");
+            go.transform.SetParent(transform, false);
+            var q = Quaternion.Euler(0, -s.rumo * Mathf.Rad2Deg, 0);
+            // O texto na face da tábua que olha a estrada (o TextMesh se lê olhando para +z dele).
+            go.transform.SetPositionAndRotation(new Vector3(-pos.x, BaseY + Altura(pos.x, pos.y) + 1.75f, pos.y) + q * new Vector3(0, 0, 0.04f), q * Quaternion.Euler(0, 180, 0));
+            var t = go.AddComponent<TextMesh>();
+            t.font = fonte;
+            t.fontSize = 64;
+            t.characterSize = 0.035f;
+            t.anchor = TextAnchor.MiddleCenter;
+            t.alignment = TextAlignment.Center;
+            t.color = new Color(0.15f, 0.1f, 0.05f);
+            t.text = $"VENDE-SE\nÁrea rural · {(s.area / 10000f):0.0} ha";
+            var m = new Material(materialTexto) { mainTexture = fonte.material.mainTexture };
+            go.GetComponent<MeshRenderer>().sharedMaterial = m;
+            placas[k] = go;
+        }
+
+        /// <summary>As cercas e as placas dos sítios a até 250 m da câmera (as placas longe somem).</summary>
+        void Cercas(Vector3 cam)
+        {
+            instCerca.Clear();
+            instPlaca.Clear();
+            if (sitios.Count == 0) return;
+            if (!cubo) cubo = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var wx = -cam.x;
+            var perto = new HashSet<int>();
+            for (var j = Mathf.FloorToInt((cam.z - 250) / Celula); j <= Mathf.FloorToInt((cam.z + 250) / Celula); j++)
+                for (var i = Mathf.FloorToInt((wx - 250) / Celula); i <= Mathf.FloorToInt((wx + 250) / Celula); i++)
+                    if (hashSitios.TryGetValue(ChaveH(i, j), out var l))
+                        foreach (var k in l)
+                        {
+                            var s = sitios[k];
+                            if (Vector2.Distance(s.portao, new Vector2(wx, cam.z)) > 450 || !perto.Add(k)) continue;
+                            Cerca(s);
+                            Placa(k, s);
+                        }
+            var longe = new List<int>();
+            foreach (var kv in placas) if (!perto.Contains(kv.Key)) longe.Add(kv.Key);
+            foreach (var k in longe)
+            {
+                Destroy(placas[k]);
+                placas.Remove(k);
+            }
         }
 
         bool PertoDaAgua(float x, float z)
@@ -394,17 +696,17 @@ namespace SmartChainCity.Cidade
             encosta = Mathf.Clamp01(S(0.22f, 0.5f, incl) + S(250, 500, h) * 0.7f) * (1 - rocha);
             grama = classe == 85 || classe == 170 || classe == 40 ? 0.85f : 0f;
             lavoura = 0;
-            if (classe == 0)
+            // Dentro do sítio: a lavoura (terra arada) ou o pasto, de ponta a ponta.
+            if (sitios.Count > 0)
             {
-                var db = Grade(dist, x, z);
-                if (db > 250 && db < 3500 && h < 40 && incl < 0.12f)
+                var (fs, _, qual) = Sitio(x, z);
+                if (fs > 0.9f && qual >= 0)
                 {
-                    // Os talhões: retângulos de 240 m × 170 m, uns de lavoura (terra), outros de pasto, por sorteio fixo.
-                    int ti = Mathf.FloorToInt(x / 240f), tj = Mathf.FloorToInt(z / 170f);
-                    var sorte = Mathf.Abs((ti * 73856093) ^ (tj * 19349663)) % 100;
-                    if (sorte < 55) lavoura = 0.9f * S(250, 500, db) * (1 - S(2800, 3500, db));
+                    rocha = encosta = 0;
+                    if (sitios[qual].lavoura) lavoura = 0.85f;
                 }
             }
+            // (A lavoura agora é só dentro dos sítios: os talhões soltos da faixa rural confundiam a demarcação.)
             // O campo nativo: o pasto do Poly Haven é quase só terra; misturado com a grama verde, fica o campo das fotos.
             var resto = Mathf.Max(0, 1 - rocha - encosta - grama - lavoura);
             grama += resto * 0.55f;
@@ -532,6 +834,18 @@ namespace SmartChainCity.Cidade
         Vector3 ultimoCentro = new Vector3(float.NaN, 0, 0);
         static readonly Matrix4x4[] lote = new Matrix4x4[1023];
 
+        static void Instancias(Mesh m, Material mat, List<Matrix4x4> inst)
+        {
+            if (!m || !mat || inst.Count == 0) return;
+            var rp = new RenderParams(mat) { shadowCastingMode = ShadowCastingMode.On, receiveShadows = true };
+            for (var k = 0; k < inst.Count; k += 1023)
+            {
+                var n = Mathf.Min(1023, inst.Count - k);
+                inst.CopyTo(k, lote, 0, n);
+                Graphics.RenderMeshInstanced(rp, m, 0, lote, n);
+            }
+        }
+
         ModeloParque Modelo(string nome)
         {
             if (modelos == null) return null;
@@ -563,6 +877,8 @@ namespace SmartChainCity.Cidade
                     if ((new Vector2(x, z) - new Vector2(wx, cam.z)).sqrMagnitude > alcanceProps * alcanceProps) continue;
                     if (NaBase(x, z) && Classe(x, z) != 0) continue;
                     if (Grade(agua, x, z) > 0.2f) continue;
+                    // Nada na estrada de terra nem na beira dela (a pedra maior passa de 3 m).
+                    if (Estrada(x, z) > 0.5f) continue;
                     var h = Altura(x, z);
                     if (h < 0.2f && NaBase(x, z) && PertoDaAgua(x, z)) continue;
                     var incl = Mathf.Abs(Altura(x + 3, z) - h) / 3 + Mathf.Abs(Altura(x, z + 3) - h) / 3;
@@ -595,6 +911,19 @@ namespace SmartChainCity.Cidade
             {
                 ultimoCentro = p;
                 Props(p);
+                Cercas(p);
+            }
+            if (instCerca.Count > 0)
+            {
+                if (!matCerca && materialBase)
+                {
+                    matCerca = new Material(materialBase) { name = "Cerca", enableInstancing = true };
+                    matCerca.SetColor("_BaseColor", new Color(0.42f, 0.31f, 0.2f));
+                    matPlaca = new Material(materialBase) { name = "Placa", enableInstancing = true };
+                    matPlaca.SetColor("_BaseColor", new Color(0.95f, 0.85f, 0.45f));
+                }
+                Instancias(cubo, matCerca, instCerca);
+                Instancias(cubo, matPlaca, instPlaca);
             }
             foreach (var g in grupos.Values)
             {
