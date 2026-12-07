@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   chaikin,
+  chaikinClosed,
   cleanMask,
   distanceField,
+  distanceToLine,
   floodRegion,
+  insidePolygon,
+  lakeOutline,
+  offsetFromCenter,
   pathGraph,
   placeFeatures,
   routeCells,
@@ -104,5 +109,27 @@ describe('ruído', () => {
       expect(v).toBeLessThanOrEqual(1);
     }
     expect(valueNoise(12, 34, 20, 5)).toBe(valueNoise(12, 34, 20, 5));
+  });
+});
+
+describe('lago', () => {
+  it('o contorno é fechado, orgânico e fica em volta do centro', () => {
+    const c = lakeOutline(100, 200, 40, 3);
+    expect(c.length).toBe(72);
+    const raios = c.map(([x, z]) => Math.hypot(x - 100, z - 200));
+    expect(Math.min(...raios)).toBeGreaterThan(40 * 0.6);
+    expect(Math.max(...raios)).toBeLessThan(40 * 1.4);
+    expect(Math.max(...raios) - Math.min(...raios)).toBeGreaterThan(5);
+    expect(insidePolygon(100, 200, c)).toBe(true);
+    expect(insidePolygon(100, 300, c)).toBe(false);
+  });
+
+  it('a orla afastada fica por fora e à distância pedida', () => {
+    const c = chaikinClosed(lakeOutline(0, 0, 30, 1), 2);
+    const orla = offsetFromCenter(c, 6);
+    for (const [x, z] of orla) {
+      expect(insidePolygon(x, z, c)).toBe(false);
+      expect(distanceToLine(x, z, c, true)).toBeLessThan(6.01);
+    }
   });
 });

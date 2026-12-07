@@ -158,13 +158,15 @@ export function distanceField(mask, w, h, cell) {
 /**
  * Põe os equipamentos, um por vez, na ordem dada: cada um num centro de célula com distância à borda ≥ raio + folga
  * e longe dos já postos (soma dos raios + `gap`). Entre os lugares possíveis, o de menor `score(x, z)` (sem score,
- * o mais longe dos já postos). Devolve os que couberam.
+ * o mais longe dos já postos). Devolve os que couberam. `opts.placed`: os postos numa chamada anterior (ocupam lugar).
  */
 export function placeFeatures(grid, dist, specs, opts = {}) {
   const { w, h, cell, x0, z0 } = grid;
   const folga = opts.margin ?? 8;
   const gap = opts.gap ?? 20;
-  const placed = [];
+  // Os já postos antes (de outra chamada) ocupam lugar, mas não voltam na lista.
+  const antes = opts.placed ?? [];
+  const placed = [...antes];
   for (const spec of specs) {
     let best = null;
     let bestScore = Infinity;
@@ -192,7 +194,7 @@ export function placeFeatures(grid, dist, specs, opts = {}) {
       }
     if (best) placed.push(best);
   }
-  return placed;
+  return placed.slice(antes.length);
 }
 
 /**
@@ -336,4 +338,87 @@ export function pathGraph(points, extraFactor = 1.6) {
     }
   }
   return edges;
+}
+
+/**
+ * O contorno orgânico de um lago (polígono fechado, sem repetir o primeiro ponto): um círculo de raio `raio` deformado
+ * por três ondas (2, 3 e 5 lóbulos) com fases tiradas da `semente`, como o "coração" das fotos de parque.
+ * @returns {Array<[number, number]>}
+ */
+export function lakeOutline(cx, cz, raio, semente = 1, pontos = 72) {
+  const fase = (k) => valueNoise(semente * 13.7 + k * 31.1, k * 7.9, 1, semente) * Math.PI * 2;
+  const [f2, f3, f5] = [fase(1), fase(2), fase(3)];
+  const out = [];
+  for (let k = 0; k < pontos; k++) {
+    const a = (k / pontos) * Math.PI * 2;
+    const r =
+      raio *
+      (1 + 0.2 * Math.sin(2 * a + f2) + 0.12 * Math.sin(3 * a + f3) + 0.05 * Math.sin(5 * a + f5));
+    out.push([cx + Math.sin(a) * r, cz + Math.cos(a) * r]);
+  }
+  return out;
+}
+
+/** Chaikin num polígono fechado (o último ponto liga no primeiro). */
+export function chaikinClosed(pts, iteracoes = 2) {
+  let p = pts;
+  for (let it = 0; it < iteracoes; it++) {
+    const out = [];
+    for (let k = 0; k < p.length; k++) {
+      const [ax, az] = p[k],
+        [bx, bz] = p[(k + 1) % p.length];
+      out.push(
+        [0.75 * ax + 0.25 * bx, 0.75 * az + 0.25 * bz],
+        [0.25 * ax + 0.75 * bx, 0.25 * az + 0.75 * bz]
+      );
+    }
+    p = out;
+  }
+  return p;
+}
+
+/**
+ * Afasta cada ponto de um polígono fechado `d` metros para fora do centro de massa (para fora, com `d` positivo). Serve
+ * para contornos quase convexos, como o do lago: a orla e o calçadão em volta.
+ */
+export function offsetFromCenter(pts, d) {
+  let cx = 0,
+    cz = 0;
+  for (const [x, z] of pts) {
+    cx += x;
+    cz += z;
+  }
+  cx /= pts.length;
+  cz /= pts.length;
+  return pts.map(([x, z]) => {
+    const r = Math.hypot(x - cx, z - cz) || 1;
+    return [x + ((x - cx) / r) * d, z + ((z - cz) / r) * d];
+  });
+}
+
+/** Ponto dentro do polígono (par-ímpar). */
+export function insidePolygon(x, z, poly) {
+  let dentro = false;
+  for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+    const [xa, za] = poly[a],
+      [xb, zb] = poly[b];
+    if (za > z !== zb > z && x < ((xb - xa) * (z - za)) / (zb - za) + xa) dentro = !dentro;
+  }
+  return dentro;
+}
+
+/** Distância do ponto à linha (aberta) ou ao polígono (`fechado`). */
+export function distanceToLine(x, z, pts, fechado = false) {
+  let m = Infinity;
+  const n = fechado ? pts.length : pts.length - 1;
+  for (let k = 0; k < n; k++) {
+    const [ax, az] = pts[k],
+      [bx, bz] = pts[(k + 1) % pts.length];
+    const dx = bx - ax,
+      dz = bz - az;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    m = Math.min(m, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+  }
+  return m;
 }
