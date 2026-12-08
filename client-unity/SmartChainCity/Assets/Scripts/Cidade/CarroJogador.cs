@@ -6,17 +6,19 @@
 //    cobrança aceita, ninguém dirige (ADR-0002: quem decide é o servidor).
 // 3. O embarque (com o avatar carregado e o posto do motorista no modelo, Cabine.cs): o avatar anda até a porta do
 //    motorista, abre a porta, senta (o quadril no banco, as mãos no volante e os pés nos pedais, Motorista.cs) e fecha
-//    a porta. Na moto e no trator antigo, sem porta: sobe pelo lado esquerdo e monta.
+//    a porta. Na moto, sem porta: sobe pelo lado esquerdo e monta.
 // 4. Dirigindo (arcade): W acelera, S freia e dá ré, A e D viram (modelo de bicicleta: a virada cresce com a
-//    velocidade). A velocidade máxima é a do modelo (Hatch 50 km/h, Sedã 70, Superesportivo 90, moto 80, caminhão 60,
-//    trator 30); os pesados aceleram devagar e a câmera fica mais longe. O veículo só anda na rua: a frente fora dela
-//    o para. Para atrás de outro veículo. A moto inclina nas curvas.
+//    velocidade). A velocidade máxima é a do modelo (Hatch 50 km/h, Sedã 70, Superesportivo 90, moto 80, caminhão 60);
+//    o caminhão acelera devagar e a câmera fica mais longe. O veículo só anda na rua: a frente fora dela
+//    o para. Para atrás de outro veículo. A moto inclina nas curvas. Os tratores não andam na cidade (só nos sítios).
 // 5. E de novo (parado ou quase): abre a porta, desce pelo lado esquerdo e fecha; o veículo fica estacionado ali.
+// 6. As luzes (Luzes.cs): o farol acende sozinho à noite e na chuva, e L liga ou desliga na mão; as lanternas acendem
+//    fortes no freio e a luz de ré, dando ré. O farol do jogador ilumina a rua.
 //
 // PREMISSAS (DRIVE do carro-jogo.js para os carros): aceleração de 4 m/s², freio de 8 m/s², ré até 4 m/s, arrasto de
 // 1,5 m/s², esterço de até 0,5 rad (35% dele a 20 m/s) com entre-eixos de 2,6 m, parada a 3,5 m de outro veículo;
 // embarque a 2,5 m da lataria. Moto: 5 m/s², entre-eixos de 1,4 m, ré de 1 m/s (empurrando com os pés). Caminhão:
-// 2 m/s², freio de 5 m/s², entre-eixos de 3,8 m, câmera a 10 m. Trator: 1,5 m/s², entre-eixos de 2,5 m.
+// 2 m/s², freio de 5 m/s², entre-eixos de 3,8 m, câmera a 10 m.
 // O avatar anda até a porta a 1,5 m/s; a porta leva 0,6 s; sentar e levantar, 0,9 s.
 using System;
 using System.Collections;
@@ -36,8 +38,8 @@ namespace SmartChainCity.Cidade
         public Sessao sessao;
         [Tooltip("Os modelos de verdade (Frota.cs) por modelo da conta; sem eles, o carro procedural.")]
         public GameObject modeloHatch, modeloSedan, modeloSuper;
-        [Tooltip("A moto, o caminhão e o trator (os modelos \"moto\", \"caminhao\" e \"trator\" da conta).")]
-        public GameObject modeloMoto, modeloCaminhao, modeloTrator;
+        [Tooltip("A moto e o caminhão (os modelos \"moto\" e \"caminhao\" da conta).")]
+        public GameObject modeloMoto, modeloCaminhao;
 
         const float Arrasto = 1.5f, Estercar = 0.5f, Folga = 3.5f, Alcance = 2.5f, ConfirmarS = 4, Andar = 1.5f, Sentar = 0.9f;
 
@@ -57,7 +59,6 @@ namespace SmartChainCity.Cidade
             "super" => new Conducao(90, 5, 9, 4, 2.6f, 7),
             "moto" => new Conducao(80, 5, 8, 1, 1.4f, 5),
             "caminhao" => new Conducao(60, 2, 5, 3, 3.8f, 10),
-            "trator" => new Conducao(30, 1.5f, 6, 3, 2.5f, 8),
             _ => new Conducao(50, 4, 8, 4, 2.6f, 7),
         };
 
@@ -80,6 +81,8 @@ namespace SmartChainCity.Cidade
 
         GameObject carro;
         Cabine cabine;
+        Luzes luzes;
+        bool? farolNaMao; // o farol ligado ou desligado com L (null: automático, à noite e na chuva)
         Motorista motorista;
         Conducao conducao = Do("hatch");
         float x, z, rumo, velocidade, meio = 2.2f, inclinacao;
@@ -128,7 +131,6 @@ namespace SmartChainCity.Cidade
             "super" => modeloSuper,
             "moto" => modeloMoto,
             "caminhao" => modeloCaminhao,
-            "trator" => modeloTrator,
             _ => modeloHatch,
         };
 
@@ -157,6 +159,7 @@ namespace SmartChainCity.Cidade
             }
             else carro = CarroMalha.Criar($"Meu carro ({v.rotulo})", CarroMalha.CorDoModelo(v.modelo), transform);
             cabine = carro.GetComponent<Cabine>();
+            luzes = carro.GetComponent<Luzes>();
             var caixa = carro.GetComponent<BoxCollider>();
             meio = caixa ? caixa.size.z * 0.5f : 2.2f;
             var (p, h) = Vias.Along(faixa.pts, Mathf.Clamp(s, meio, Mathf.Max(meio, faixa.comprimento - meio)));
@@ -284,6 +287,7 @@ namespace SmartChainCity.Cidade
             Dirigindo = true;
             StreetViewCidade.AlvoExtra = carro.transform;
             StreetViewCidade.DistanciaExtra = conducao.camera;
+            if (luzes) luzes.IluminarRua(true);
         }
 
         /// <summary>Sai do veículo: abre a porta, levanta e desce pelo lado esquerdo; `ja` tira na hora (saindo do street view).</summary>
@@ -329,6 +333,11 @@ namespace SmartChainCity.Cidade
             Dirigindo = false;
             var j = streetView.jogador;
             if (motorista) { motorista.enabled = false; Destroy(motorista); motorista = null; }
+            if (luzes)
+            {
+                luzes.IluminarRua(false);
+                luzes.farol = luzes.freio = luzes.re = false;
+            }
             if (cabine) cabine.Abrir(false);
             Vector3 onde;
             var olhar = j.transform.rotation;
@@ -364,6 +373,8 @@ namespace SmartChainCity.Cidade
             if (Dirigindo)
             {
                 Dirigir(kb, Mathf.Min(Time.deltaTime, 0.05f));
+                if (kb != null && kb.lKey.wasPressedThisFrame) farolNaMao = !(farolNaMao ?? Luzes.HoraDoFarol());
+                if (luzes) luzes.farol = farolNaMao ?? Luzes.HoraDoFarol();
                 // O avatar (e com ele o trânsito e a cidade em volta) vai junto com o veículo.
                 if (carro && streetView.jogador.Preso) streetView.jogador.transform.position = carro.transform.position;
                 if (kb != null && kb.eKey.wasPressedThisFrame && Mathf.Abs(velocidade) < 1.5f) Sair();
@@ -418,6 +429,12 @@ namespace SmartChainCity.Cidade
             if (!NaRua(nx + Mathf.Sin(rumo) * ponta, nz + Mathf.Cos(rumo) * ponta) || !NaRua(nx, nz)) velocidade = 0;
             else { x = nx; z = nz; }
             CarroMalha.Por(carro.transform, x, z, rumo);
+            if (luzes)
+            {
+                // As lanternas fortes freando ou parado sem acelerar (o pé no freio); a ré, andando para trás.
+                luzes.freio = (tras && velocidade > 0.05f) || bloqueado || (!frente && Mathf.Abs(velocidade) < 0.3f);
+                luzes.re = velocidade < -0.05f || (tras && velocidade <= 0.05f);
+            }
             if (Atual?.modelo == "moto")
             {
                 // A moto deita para o lado da curva (até 25°), mais quanto mais rápido.
@@ -455,7 +472,7 @@ namespace SmartChainCity.Cidade
             string texto = null;
             var moto = Atual?.modelo == "moto";
             if (Embarcando) texto = Dirigindo ? null : moto ? "Subindo na moto..." : "Abrindo a porta...";
-            else if (Dirigindo) texto = $"{Mathf.Abs(velocidade) * 3.6f:0} km/h · W acelera · S freia/ré · A D viram · E desce (parado)";
+            else if (Dirigindo) texto = $"{Mathf.Abs(velocidade) * 3.6f:0} km/h · W acelera · S freia/ré · A D viram · L farol · E desce (parado)";
             else if (Ocupado) texto = "Pagando o combustível...";
             else if (PertoDoCarro()) texto = Time.time <= confirmarAte ? "E de novo para pagar 2 THALER de combustível e dirigir" : moto ? "E Pilotar" : "E Dirigir";
             if (texto == null) return;

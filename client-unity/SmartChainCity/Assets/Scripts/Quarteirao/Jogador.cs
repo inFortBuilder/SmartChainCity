@@ -50,7 +50,8 @@ namespace SmartChainCity.Quarteirao
             {
                 if (preso == value) return;
                 preso = value;
-                cc.enabled = !value;
+                if (!cc) cc = GetComponent<CharacterController>();
+                if (cc) cc.enabled = !value;
                 vy = 0;
                 destino = null;
                 if (!value && corpo)

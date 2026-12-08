@@ -11,7 +11,7 @@
 //
 // PREMISSAS: comprimentos reais aproximados (sedã 4,6 m, esportivo 4,5 m, cavalo mecânico 6 m,
 // caminhão de lixo 8,5 m, moto 2,15 m, trator antigo 3,8 m); os pesos dão uma rua de cidade pequena do Kansas: muitos
-// carros e picapes, alguns caminhões e motos, um trator de vez em quando.
+// carros e picapes, alguns caminhões e motos. Os tratores têm peso 0: ficam fora do trânsito da cidade, só nos sítios.
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -78,9 +78,9 @@ namespace SmartChainCity.EditorTools
             I("Moto da polícia", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_7_.prefab", TipoVeiculo.Moto, 2.3f, 0.3f, 8, 11),
             I("Moto 8", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_8_.prefab", TipoVeiculo.Moto, 2.2f, 0.3f, 8, 11),
             I("Chopper", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_9_.prefab", TipoVeiculo.Moto, 2.2f, 0.3f, 7, 10).A(new Vector3(0, -0.06f, -0.12f), new Vector3(0, 0.05f, -0.1f)),
-            I("Trator", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Cab_Green.prefab", TipoVeiculo.Agricola, 4.42f, 0.25f, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
-            I("Trator grande", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Large_Green.prefab", TipoVeiculo.Agricola, 5.9f, 0.15f, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
-            I("Trator antigo", "OldTractor/Prefab/Old Tractor.prefab", TipoVeiculo.Agricola, 3.8f, 0.15f, 3.5f, 5),
+            I("Trator", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Cab_Green.prefab", TipoVeiculo.Agricola, 4.42f, 0, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
+            I("Trator grande", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Large_Green.prefab", TipoVeiculo.Agricola, 5.9f, 0, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
+            I("Trator antigo", "OldTractor/Prefab/Old Tractor.prefab", TipoVeiculo.Agricola, 3.8f, 0, 3.5f, 5),
         };
 
         // As máquinas paradas nos sítios de lavoura (RegiaoCidade.cs), no tamanho do pacote (já real).
@@ -165,7 +165,11 @@ namespace SmartChainCity.EditorTools
             var col = raiz.AddComponent<BoxCollider>();
             col.center = b.center;
             col.size = b.size;
-            if (posto) Equipar(it, raiz, b);
+            if (posto)
+            {
+                Equipar(it, raiz, b);
+                Iluminar(it, raiz, b);
+            }
 
             var caminho = $"{Gerados}/{Arquivo(it.nome)}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(raiz, caminho);
@@ -265,6 +269,202 @@ namespace SmartChainCity.EditorTools
             }
             else cab.saida = new Vector3(b.min.x - 0.55f, 0, cab.assento.z);
             if (it.tipo == TipoVeiculo.Moto) cab.saida = new Vector3(-0.75f, 0, cab.assento.z);
+        }
+
+        // As lâmpadas pelo nome da peça ou do material: RMCar26_MainLight, FrontLightLeft1, S_Headlights, BrakeLights...
+        static readonly Regex Farol = new Regex(@"(?i)main_?light|front_?light|head_?light");
+        static readonly Regex Lanterna = new Regex(@"(?i)brake_?light|back_?light|rear_?light|tail_?light");
+        static readonly Regex LuzRe = new Regex(@"(?i)revers");
+
+        /// <summary>
+        /// As luzes (Luzes.cs): um brilho em cada farol, lanterna e luz de ré, na superfície da lataria. As lâmpadas vêm
+        /// do modelo quando ele as tem (peças ou materiais com o nome); senão, da caixa do veículo, na altura de um carro
+        /// de verdade. Sem luz de ré no modelo, ela fica ao lado de cada lanterna (para dentro). A moto tem um farol e uma
+        /// lanterna, no meio, e não tem ré.
+        /// </summary>
+        static void Iluminar(Item it, GameObject raiz, Bounds b)
+        {
+            var luzes = raiz.AddComponent<Luzes>();
+            // Colisores provisórios nas malhas, para achar a lataria com raios.
+            var provisorios = new List<MeshCollider>();
+            foreach (var mf in raiz.GetComponentsInChildren<MeshFilter>(true))
+                if (mf.sharedMesh && !LodBaixo.IsMatch(mf.name)) provisorios.Add(mf.gameObject.AddComponent<MeshCollider>());
+
+            List<Bounds> farol = new List<Bounds>(), lanterna = new List<Bounds>(), re = new List<Bounds>();
+            foreach (var r in raiz.GetComponentsInChildren<Renderer>(true))
+            {
+                if (LodBaixo.IsMatch(r.name)) continue;
+                if (Farol.IsMatch(r.name)) farol.Add(r.bounds);
+                else if (Lanterna.IsMatch(r.name)) lanterna.Add(r.bounds);
+                else if (LuzRe.IsMatch(r.name)) re.Add(r.bounds);
+                else if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh)
+                {
+                    // As lâmpadas que são um material da malha (o clássico, o esportivo): a caixa daquele pedaço.
+                    var mats = r.sharedMaterials;
+                    for (var i = 0; i < mats.Length && i < mf.sharedMesh.subMeshCount; i++)
+                    {
+                        if (!mats[i]) continue;
+                        var n = mats[i].name;
+                        var lista = Farol.IsMatch(n) || n.StartsWith("S_Headlights") || n.StartsWith("FrontLights") ? farol
+                            : Lanterna.IsMatch(n) || n.StartsWith("S_RearLights") ? lanterna : LuzRe.IsMatch(n) ? re : null;
+                        var caixa = lista != null ? CaixaDoPedaco(mf.sharedMesh, i, r.transform) : null;
+                        if (caixa.HasValue) lista.Add(caixa.Value);
+                    }
+                }
+            }
+
+            var moto = it.tipo == TipoVeiculo.Moto;
+            var pesado = it.tipo == TipoVeiculo.Caminhao || it.tipo == TipoVeiculo.Agricola;
+            var meiaLarg = b.size.x * 0.5f - (pesado ? 0.3f : 0.25f);
+            var pFarol = Lampadas(farol, b, moto) ?? (moto
+                ? new List<Vector3> { new Vector3(0, 0.95f, 0) }
+                : Par(meiaLarg, pesado ? 1.0f : 0.68f));
+            var pLanterna = Lampadas(lanterna, b, moto) ?? (moto
+                ? new List<Vector3> { new Vector3(0, 0.8f, 0) }
+                : Par(meiaLarg, pesado ? 0.75f : 0.85f));
+            var pRe = moto ? new List<Vector3>() : Lampadas(re, b, false) ?? pLanterna.ConvertAll(p => new Vector3(p.x - Mathf.Sign(p.x) * 0.16f, p.y - 0.05f, 0));
+
+            float tF = moto ? 0.2f : pesado ? 0.34f : 0.3f, tL = moto ? 0.14f : pesado ? 0.24f : 0.2f, tR = 0.13f;
+            luzes.farois = Brilhos(raiz, "Farol", pFarol, +1, tF, MatBrilho("_Farol", new Color(4f, 3.8f, 3.3f)), b, provisorios);
+            luzes.lanternaForte = MatBrilho("_LanternaForte", new Color(4f, 0.12f, 0.06f));
+            luzes.lanternaFraca = MatBrilho("_LanternaFraca", new Color(1.3f, 0.04f, 0.02f));
+            luzes.lanternas = Brilhos(raiz, "Lanterna", pLanterna, -1, tL, luzes.lanternaFraca, b, provisorios);
+            luzes.res = Brilhos(raiz, "Ré", pRe, -1, tR, MatBrilho("_Re", new Color(3f, 3f, 3f)), b, provisorios);
+            foreach (var c in provisorios) Object.DestroyImmediate(c);
+        }
+
+        static List<Vector3> Par(float x, float y) => new List<Vector3> { new Vector3(-x, y, 0), new Vector3(x, y, 0) };
+
+        /// <summary>
+        /// As lâmpadas (x, y) a partir das caixas achadas: uma peça que pega os dois lados vira duas lâmpadas perto das
+        /// pontas; as do mesmo lado viram uma (a média). Null se não achou nada.
+        /// </summary>
+        static List<Vector3> Lampadas(List<Bounds> caixas, Bounds b, bool meio)
+        {
+            if (caixas.Count == 0) return null;
+            var pontos = new List<Vector3>();
+            foreach (var c in caixas)
+            {
+                if (!meio && c.size.x > b.size.x * 0.45f)
+                {
+                    pontos.Add(new Vector3(c.min.x + c.size.x * 0.12f, c.center.y, 0));
+                    pontos.Add(new Vector3(c.max.x - c.size.x * 0.12f, c.center.y, 0));
+                }
+                else pontos.Add(new Vector3(meio ? 0 : c.center.x, c.center.y, 0));
+            }
+            if (meio)
+            {
+                var y = 0f;
+                foreach (var p in pontos) y += p.y;
+                return new List<Vector3> { new Vector3(0, y / pontos.Count, 0) };
+            }
+            // As peças do meio (uma luz de ré central, a terceira luz de freio) não entram na média dos lados.
+            var laterais = pontos.FindAll(p => Mathf.Abs(p.x - b.center.x) > b.size.x * 0.15f);
+            if (laterais.Count > 0) pontos = laterais;
+            Vector3 esq = Vector3.zero, dir = Vector3.zero;
+            int ne = 0, nd = 0;
+            foreach (var p in pontos)
+                if (p.x < b.center.x) { esq += p; ne++; }
+                else { dir += p; nd++; }
+            var r = new List<Vector3>();
+            if (ne > 0) r.Add(esq / ne);
+            if (nd > 0) r.Add(dir / nd);
+            return r;
+        }
+
+        /// <summary>A caixa de um pedaço (submalha) da malha, no espaço do veículo.</summary>
+        static Bounds? CaixaDoPedaco(Mesh malha, int pedaco, Transform t)
+        {
+            var v = malha.vertices;
+            Bounds? r = null;
+            foreach (var i in malha.GetIndices(pedaco))
+            {
+                var p = t.TransformPoint(v[i]);
+                if (r.HasValue) { var u = r.Value; u.Encapsulate(p); r = u; }
+                else r = new Bounds(p, Vector3.zero);
+            }
+            return r;
+        }
+
+        /// <summary>
+        /// Um brilho (um disco emissivo, apagado) em cada lâmpada, na lataria: um raio vindo de fora (da frente, lado
+        /// +1, ou de trás, −1) acha a superfície naquele (x, y).
+        /// </summary>
+        static Renderer[] Brilhos(GameObject raiz, string nome, List<Vector3> pontos, int lado, float tamanho, Material mat, Bounds b, List<MeshCollider> malhas)
+        {
+            var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            var lista = new List<Renderer>();
+            for (var i = 0; i < pontos.Count; i++)
+            {
+                var p = pontos[i];
+                var de = new Vector3(p.x, p.y, lado > 0 ? b.max.z + 1 : b.min.z - 1);
+                var raio = new Ray(de, new Vector3(0, 0, -lado));
+                var z = lado > 0 ? b.max.z : b.min.z;
+                var melhor = float.MaxValue;
+                foreach (var c in malhas)
+                    if (c.Raycast(raio, out var hit, 3f) && hit.distance < melhor) { melhor = hit.distance; z = hit.point.z; }
+                var go = new GameObject($"{nome} {i + 1}");
+                go.transform.SetParent(raiz.transform, false);
+                go.transform.localPosition = new Vector3(p.x, p.y, z + lado * 0.02f);
+                // O quad do Unity aparece de −z: o da frente vira para +z.
+                go.transform.localRotation = lado > 0 ? Quaternion.Euler(0, 180, 0) : Quaternion.identity;
+                go.transform.localScale = Vector3.one * tamanho;
+                go.AddComponent<MeshFilter>().sharedMesh = quad;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                mr.enabled = false;
+                lista.Add(mr);
+            }
+            return lista.ToArray();
+        }
+
+        /// <summary>O material do brilho: URP/Unlit aditivo com a mancha redonda (_Brilho), na cor dada (acima de 1 satura).</summary>
+        static Material MatBrilho(string nome, Color cor)
+        {
+            var caminho = $"{Gerados}/Materiais/{nome}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            var novo = !m;
+            if (novo) m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = nome };
+            m.SetTexture("_BaseMap", Mancha());
+            m.SetColor("_BaseColor", cor);
+            m.SetFloat("_Surface", 1);
+            m.SetFloat("_Blend", 2);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.One);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+            m.SetFloat("_ZWrite", 0);
+            m.SetFloat("_Cull", 0);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            m.renderQueue = (int)RenderQueue.Transparent + 10;
+            if (novo) AssetDatabase.CreateAsset(m, caminho);
+            else EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>A mancha redonda dos brilhos (64 px, branca, com a borda suave).</summary>
+        static Texture2D Mancha()
+        {
+            var caminho = $"{Gerados}/Materiais/_Brilho.asset";
+            var t = AssetDatabase.LoadAssetAtPath<Texture2D>(caminho);
+            if (t) return t;
+            const int N = 64;
+            t = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "Brilho", wrapMode = TextureWrapMode.Clamp };
+            for (var y = 0; y < N; y++)
+                for (var x = 0; x < N; x++)
+                {
+                    var d = new Vector2(x + 0.5f - N / 2f, y + 0.5f - N / 2f).magnitude / (N / 2f);
+                    var a = Mathf.Clamp01(1 - d);
+                    a = a * a * (3 - 2 * a); // núcleo forte, borda que some
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(a * 1.6f)));
+                }
+            t.Apply();
+            AssetDatabase.CreateAsset(t, caminho);
+            return t;
         }
 
         /// <summary>A caixa das malhas de uma parte (sem os LODs baixos), no espaço do veículo (a raiz está na origem).</summary>

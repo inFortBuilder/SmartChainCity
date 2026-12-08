@@ -11,7 +11,7 @@
 //   continua com um carro por vez, na ordem de chegada).
 // - Nascem numa faixa de rua de 5 m ou mais, entre 30 e 85 m do avatar e a 15 m dos outros, e somem a 110 m.
 //
-// - A frota de verdade (Frota.cs): carros, picapes, caminhões, motos e tratores da Asset Store, sorteados pelo peso,
+// - A frota de verdade (Frota.cs): carros, picapes, caminhões e motos da Asset Store (os tratores só nos sítios), pelo peso,
 //   cada um com o seu comprimento e a sua velocidade. Sem os modelos no projeto, os carros procedurais (CarroMalha).
 //
 // PREMISSAS (as do carros.js): até 10 veículos, 7 a 10 m/s (o carro procedural); o carro procedural tem 4,4 m;
@@ -52,6 +52,8 @@ namespace SmartChainCity.Cidade
             public float parado;
             public bool esperando; // parado no vermelho ou no PARE (para os testes)
             public bool motorista; // já tem (ou não terá) o motorista sentado
+            public Luzes luzes;
+            public float vAntes;
         }
 
         readonly List<Carro> carros = new List<Carro>();
@@ -124,6 +126,15 @@ namespace SmartChainCity.Cidade
                         if (cab) Bonecos.Sentar(cab, rand.Next());
                     }
             foreach (var c in carros) Passo(c, dt, avatar);
+            // As luzes: o farol à noite e na chuva; as lanternas fortes freando (mais de 1 m/s²) ou parado.
+            var farol = Luzes.HoraDoFarol();
+            foreach (var c in carros)
+            {
+                if (!c.luzes) continue;
+                c.luzes.farol = farol;
+                c.luzes.freio = c.v < 0.3f || (c.vAntes - c.v) > 1f * dt;
+                c.vAntes = c.v;
+            }
         }
 
         // Dirigindo, o avatar vai sentado no carro: o centro é sempre ele.
@@ -169,6 +180,7 @@ namespace SmartChainCity.Cidade
                     c.v0 = m.vMin + (float)rand.NextDouble() * (m.vMax - m.vMin);
                     c.comp = m.comprimento;
                     c.go = Frota.Criar(m, "Trânsito", transform);
+                    c.luzes = c.go.GetComponent<Luzes>();
                 }
                 else
                 {
