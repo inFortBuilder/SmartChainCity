@@ -11,7 +11,7 @@ import { getAvatarType, isAvatarType, makeAvatar } from './avatar.js';
 import { carMesh } from './carro-jogo.js';
 
 /** Modelos de carro que o realtime aceita (o modo `drive`). */
-const VEHICLES = new Set(['hatch', 'sedan', 'super']);
+const VEHICLES = new Set(['hatch', 'sedan', 'super', 'moto', 'caminhao']);
 import { REALTIME_URLS, districtKey, realtimeFor } from './realtime-shard.js';
 
 

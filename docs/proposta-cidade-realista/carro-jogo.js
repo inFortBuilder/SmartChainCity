@@ -18,8 +18,8 @@ import { reach, rightOf, roadHeading } from './carros.js';
 
 export const DRIVE = { accel: 4, brake: 8, drag: 1.5, reverse: 4, steer: 0.5, wheelbase: 2.6, gap: 3.5, reach: 3, confirmMs: 4000, lane: 1.8, camDist: 7 };
 /** Velocidade máxima (m/s) pelo modelo: o atributo `speed` do game-core em km/h. */
-export const MAX_SPEED = { hatch: 50 / 3.6, sedan: 70 / 3.6, super: 90 / 3.6 };
-const PAINT = { hatch: 0xc0392b, sedan: 0x1f3a93, super: 0xf1c40f };
+export const MAX_SPEED = { hatch: 50 / 3.6, sedan: 70 / 3.6, super: 90 / 3.6, moto: 80 / 3.6, caminhao: 60 / 3.6 };
+const PAINT = { hatch: 0xc0392b, sedan: 0x1f3a93, super: 0xf1c40f, moto: 0x2c3e50, caminhao: 0xe67e22 };
 
 const ERRORS = {
   insufficient_thaler: 'THALER insuficiente para o combustível.',
