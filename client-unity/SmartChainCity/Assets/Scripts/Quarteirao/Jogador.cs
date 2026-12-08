@@ -36,6 +36,32 @@ namespace SmartChainCity.Quarteirao
         public bool AvatarPronto => anim != null;
         public float Velocidade { get; private set; }
         public string Clipe => atual;
+        /// <summary>O modelo do avatar (o filho "Avatar"), ou null até ele carregar.</summary>
+        public Transform Corpo => corpo;
+
+        /// <summary>
+        /// Preso a outra coisa (entrando, dirigindo ou saindo de um veículo, CarroJogador.cs): não anda nem cai; quem
+        /// prende move o avatar e escolhe a animação (Tocar). Ao soltar, o corpo volta para o lugar dele.
+        /// </summary>
+        public bool Preso
+        {
+            get => preso;
+            set
+            {
+                if (preso == value) return;
+                preso = value;
+                if (!cc) cc = GetComponent<CharacterController>();
+                if (cc) cc.enabled = !value;
+                vy = 0;
+                destino = null;
+                if (!value && corpo)
+                {
+                    corpo.localPosition = Vector3.zero;
+                    corpo.localRotation = Quaternion.identity;
+                }
+            }
+        }
+        bool preso;
 
         void Awake()
         {
@@ -80,17 +106,21 @@ namespace SmartChainCity.Quarteirao
             Tocar("Idle_Loop");
         }
 
-        void Tocar(string nome)
+        /// <summary>Toca um clipe do avatar (o glTFast dá aos clipes o nome da animação do glTF); `vez` toca uma vez só e para no fim.</summary>
+        public void Tocar(string nome, bool vez = false, float misturar = 0.2f)
         {
             if (anim == null || atual == nome) return;
-            // O glTFast dá aos clipes o nome da animação do glTF.
-            if (anim[nome] == null) return;
-            anim.CrossFade(nome, 0.2f);
+            var s = anim[nome];
+            if (s == null) return;
+            s.wrapMode = vez ? WrapMode.ClampForever : WrapMode.Loop;
+            if (vez) s.time = 0;
+            anim.CrossFade(nome, misturar);
             atual = nome;
         }
 
         void Update()
         {
+            if (preso) return;
             var kb = TecladoOcupado != null && TecladoOcupado() ? null : Keyboard.current;
             var entrada = Vector2.zero;
             if (kb != null)

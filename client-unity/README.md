@@ -334,10 +334,64 @@ O trânsito, o carro do jogador e os sítios usam modelos reais, todos grátis n
 
 **No trânsito** (`Transito.cs` e `Frota.cs`), o modelo é sorteado pelo peso:
 - carros e picapes são a maioria;
-- há alguns caminhões e motos, e um trator de vez em quando;
-- cada veículo tem o seu comprimento, usado na distância do IDM e na linha de parada, e a sua velocidade (o trator vai a 4–6 m/s).
+- há alguns caminhões e motos;
+- os tratores não andam na cidade: ficam só nos sítios (abaixo);
+- cada veículo tem o seu comprimento, usado na distância do IDM e na linha de parada, e a sua velocidade.
 
-**No carro do jogador:** o Hatch é o sedã, o Sedã é o sedã esportivo e o Superesportivo é o esportivo.
+**No carro do jogador:** o Hatch é o sedã, o Sedã é o sedã esportivo e o Superesportivo é o esportivo. O cliente também aceita os modelos `moto` (a moto naked) e `caminhao` (o cavalo mecânico) da conta. O trator não é veículo do jogador na cidade.
+
+### Motoristas e o avatar dirigindo
+
+**O posto do motorista** (`Cabine.cs`): o `MontarFrota.cs` grava em cada prefab da frota:
+- onde fica o quadril, o volante (ou o guidão) e os pés;
+- a porta do motorista, do lado esquerdo, e a dobradiça dela (a do esportivo é tesoura e sobe);
+- o ponto no chão de onde se entra.
+
+O volante vem do nome no modelo (`SteeringWheel` e parecidos). Nos modelos que não têm, ele sai da caixa do veículo, com acertos por modelo vistos na vitrine. Na moto, o banco, o guidão e as pedaleiras seguem a altura de uma moto de verdade.
+
+**Os motoristas do trânsito** (`Motorista.cs`): cada veículo leva uma cópia do avatar CC0, sentada (Sitting_Idle_Loop) e com uma cor de roupa. Depois da animação de cada quadro:
+- o quadril vai para o banco;
+- as mãos vão para o volante, com IK de dois ossos;
+- os pés vão para os pedais ou as pedaleiras;
+- na moto, o tronco inclina para a frente.
+
+**O jogador** (`CarroJogador.cs`): depois de pagar o combustível, o próprio avatar:
+1. anda até a porta;
+2. abre a porta (Interact);
+3. senta (Sitting_Enter) e fecha a porta;
+4. dirige.
+
+Na moto, que não tem porta, o avatar sobe pelo lado esquerdo. Para sair (E, parado), ele abre a porta, levanta (Sitting_Exit), desce na rua e a porta fecha.
+
+Cada tipo anda de um jeito:
+
+| Tipo | Velocidade máxima | Aceleração | Entre-eixos | Câmera |
+|---|---|---|---|---|
+| Carro | 50–90 km/h | 4–5 m/s² | 2,6 m | 7 m |
+| Moto | 80 km/h | 5 m/s² | 1,4 m | 5 m |
+| Caminhão | 60 km/h | 2 m/s² | 3,8 m | 10 m |
+
+A moto também deita nas curvas, até 25°.
+
+### Faróis, lanternas e luz de ré
+
+**As lâmpadas** (`MontarFrota.cs`): em cada prefab da frota, um brilho (um disco aditivo) fica na superfície da lataria, em cada lâmpada:
+- os faróis, brancos, na frente;
+- as lanternas, vermelhas, atrás;
+- as luzes de ré, brancas, ao lado das lanternas (a moto não tem).
+
+A posição vem do nome da peça ou do material no modelo (`HeadLight`, `BrakeLight`, `Reverse` e parecidos). Quando o modelo não tem, ela sai da caixa do veículo, na altura comum de cada tipo.
+
+**Quando acendem** (`Luzes.cs`):
+
+| Luz | Acende |
+|---|---|
+| Farol | de noite (18 h às 6 h) ou na chuva forte (mais de 30%) |
+| Lanterna fraca | junto com o farol |
+| Lanterna forte (freio) | freando ou parado, mesmo de dia |
+| Ré | andando para trás |
+
+No carro do jogador, o farol também ilumina a rua com dois spots, de 40 m de alcance. A tecla L acende e apaga o farol à mão. Os carros do trânsito só brilham, sem spots, para o build Web não passar do limite de luzes do URP.
 
 **Nos sítios** (`RegiaoCidade.cs`): 70% dos sítios de lavoura têm uma máquina parada perto da porteira, assentada na altura do Terrain. As máquinas são:
 - o trator com arado;
@@ -354,6 +408,7 @@ O trânsito, o carro do jogador e os sítios usam modelos reais, todos grátis n
 - **PARE:** 46 entradas, todas depois de parar.
 - **Carro do jogador:** o Superesportivo estacionou como o esportivo.
 - **Sítios:** o trator ficou assentado no chão do sítio.
+- **Luzes,** às 21 h: o farol do sedã do jogador iluminou a rua; os carros do trânsito acenderam os faróis; parado, a lanterna de freio acendeu; de ré, a luz de ré acendeu.
 - **Console:** sem erros.
 
 **Próximas etapas:**
