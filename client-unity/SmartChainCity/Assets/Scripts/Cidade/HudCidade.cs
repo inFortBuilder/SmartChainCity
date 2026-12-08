@@ -916,8 +916,8 @@ namespace SmartChainCity.Cidade
             var r = Painel(new Rect(10, 10, w - 20, 62));
             Logo(new Rect(r.x + 8, r.y + 3, 108, 56));
             if (GUI.Button(new Rect(r.x + 126, r.y + 16, 130, 30), "← Voltar ao mapa", botao)) streetView.Sair();
-            // A ajuda acaba antes do seletor do tempo do dia (TempoDoDia, 178 px à esquerda do Celular).
-            GUI.Label(new Rect(r.x + 272, r.y + 13, r.width - 590, 36),
+            // A ajuda acaba antes dos seletores do tempo (CeuCidade) e do dia (TempoDoDia), à esquerda do Celular.
+            GUI.Label(new Rect(r.x + 272, r.y + 13, r.width - 748, 36),
                 "W A S D ou setas para andar · Shift corre · Espaço pula · clique na rua ou na calçada para ir até lá · arraste para olhar · roda aproxima · Esc volta ao mapa", mudo);
         }
     }
