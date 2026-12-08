@@ -14,6 +14,7 @@
 // carros e picapes, alguns caminhões e motos, um trator de vez em quando.
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using SmartChainCity.Cidade;
 using UnityEditor;
 using UnityEngine;
@@ -32,6 +33,25 @@ namespace SmartChainCity.EditorTools
             public string nome, origem;
             public TipoVeiculo tipo;
             public float comprimento, peso, vMin, vMax, giro;
+            public string porta; // regex das partes da porta do motorista (null: sem porta)
+            public bool tesoura; // a porta sobe (esportivo)
+            public Vector3 dAssento, dVolante; // acertos do posto do motorista (m, no espaço do veículo)
+            public float? inclinar; // o tronco (graus; negativo reclina)
+
+            public Item P(string regex, bool sobe = false)
+            {
+                porta = regex;
+                tesoura = sobe;
+                return this;
+            }
+
+            public Item A(Vector3 assento, Vector3 volante, float? tronco = null)
+            {
+                dAssento = assento;
+                dVolante = volante;
+                inclinar = tronco;
+                return this;
+            }
         }
 
         static Item I(string nome, string origem, TipoVeiculo tipo, float comprimento, float peso, float vMin, float vMax, float giro = 0) =>
@@ -39,27 +59,27 @@ namespace SmartChainCity.EditorTools
 
         static readonly Item[] Catalogo =
         {
-            I("Sedã", "RealisticMobileCars - Pro3DModels/RMCar26/Prefabs/RMCar26.prefab", TipoVeiculo.Carro, 4.6f, 2f, 7, 10),
-            I("Sedã esportivo", "RealisticMobileCars - Pro3DModels/RMCar26/Prefabs/RMCar26_C.prefab", TipoVeiculo.Carro, 4.6f, 1f, 7, 10),
-            I("Clássico 1950", "1950s Classic Car #6 Variant/URP/Prefabs/1950sClassicCar#6.prefab", TipoVeiculo.Carro, 4.84f, 0.8f, 6, 9),
-            I("Esportivo", "Sport Car - 3D model/Prefabs/SportCar.prefab", TipoVeiculo.Carro, 4.5f, 0.6f, 9, 12),
-            I("Picape", "Pickup/Prefabs/PickUp_Mate.prefab", TipoVeiculo.Carro, 5.4f, 1f, 7, 10),
-            I("Picape metálica", "Pickup/Prefabs/PickUp_Metallic.prefab", TipoVeiculo.Carro, 5.4f, 1f, 7, 10),
-            I("Picape de serviço", "Pickup/Prefabs/PickUp_Mate_Dirt_Red.prefab", TipoVeiculo.Carro, 5.4f, 0.6f, 6, 9),
-            I("Cavalo mecânico", "Single_detailed_truck/Prefabs/Truck.prefab", TipoVeiculo.Caminhao, 6f, 0.7f, 6, 8),
-            I("Caminhão de lixo", "Garbage_Truck/Prefab/Garbage_truck_no_damage.prefab", TipoVeiculo.Caminhao, 8.5f, 0.4f, 5, 7),
-            I("Caminhão ZIL-130", "ZIL130_MilitaryTruck/Prefabs/ZIL130_NoCover.prefab", TipoVeiculo.Caminhao, 6.6f, 0.4f, 6, 8),
+            I("Sedã", "RealisticMobileCars - Pro3DModels/RMCar26/Prefabs/RMCar26.prefab", TipoVeiculo.Carro, 4.6f, 2f, 7, 10).P("^RMCar26_DoorFrontLeft$"),
+            I("Sedã esportivo", "RealisticMobileCars - Pro3DModels/RMCar26/Prefabs/RMCar26_C.prefab", TipoVeiculo.Carro, 4.6f, 1f, 7, 10).P("^RMCar26_DoorFrontLeft$"),
+            I("Clássico 1950", "1950s Classic Car #6 Variant/URP/Prefabs/1950sClassicCar#6.prefab", TipoVeiculo.Carro, 4.84f, 0.8f, 6, 9).P(@"^S_LeftDoor(_LOD\d)?$"),
+            I("Esportivo", "Sport Car - 3D model/Prefabs/SportCar.prefab", TipoVeiculo.Carro, 4.5f, 0.6f, 9, 12).P("^Left_Door(_Window)?$", true).A(new Vector3(0, -0.11f, 0.25f), new Vector3(0, -0.05f, 0.1f), -40),
+            I("Picape", "Pickup/Prefabs/PickUp_Mate.prefab", TipoVeiculo.Carro, 5.4f, 1f, 7, 10).P("^LeftFrontDoor$"),
+            I("Picape metálica", "Pickup/Prefabs/PickUp_Metallic.prefab", TipoVeiculo.Carro, 5.4f, 1f, 7, 10).P("^LeftFrontDoor$"),
+            I("Picape de serviço", "Pickup/Prefabs/PickUp_Mate_Dirt_Red.prefab", TipoVeiculo.Carro, 5.4f, 0.6f, 6, 9).P("^LeftFrontDoor$"),
+            I("Cavalo mecânico", "Single_detailed_truck/Prefabs/Truck.prefab", TipoVeiculo.Caminhao, 6f, 0.7f, 6, 8).A(new Vector3(0, 0.2f, 1f), new Vector3(0, 0.2f, 1f)),
+            I("Caminhão de lixo", "Garbage_Truck/Prefab/Garbage_truck_no_damage.prefab", TipoVeiculo.Caminhao, 8.5f, 0.4f, 5, 7).P("^garbage_truck_door_0[12]$"),
+            I("Caminhão ZIL-130", "ZIL130_MilitaryTruck/Prefabs/ZIL130_NoCover.prefab", TipoVeiculo.Caminhao, 6.6f, 0.4f, 6, 8).P("^Zil_Door_F[LR]$"),
             I("Moto naked", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_1_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
             I("Moto 2", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_2_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
             I("Moto 3", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_3_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
             I("Moto 4", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_4_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
             I("Moto 5", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_5_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
             I("Moto 6", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_6_.prefab", TipoVeiculo.Moto, 2.15f, 0.3f, 8, 11),
-            I("Chopper", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_7_.prefab", TipoVeiculo.Moto, 2.3f, 0.3f, 7, 10),
+            I("Moto da polícia", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_7_.prefab", TipoVeiculo.Moto, 2.3f, 0.3f, 8, 11),
             I("Moto 8", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_8_.prefab", TipoVeiculo.Moto, 2.2f, 0.3f, 8, 11),
-            I("Moto da polícia", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_9_.prefab", TipoVeiculo.Moto, 2.2f, 0.3f, 8, 11),
-            I("Trator", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Cab_Green.prefab", TipoVeiculo.Agricola, 4.42f, 0.25f, 4, 6),
-            I("Trator grande", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Large_Green.prefab", TipoVeiculo.Agricola, 5.9f, 0.15f, 4, 6),
+            I("Chopper", "MotorcyclePack_/MotorcyclePack_SRP_Build_/Prefab/SuperMotors_9_.prefab", TipoVeiculo.Moto, 2.2f, 0.3f, 7, 10).A(new Vector3(0, -0.06f, -0.12f), new Vector3(0, 0.05f, -0.1f)),
+            I("Trator", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Cab_Green.prefab", TipoVeiculo.Agricola, 4.42f, 0.25f, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
+            I("Trator grande", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Large_Green.prefab", TipoVeiculo.Agricola, 5.9f, 0.15f, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
             I("Trator antigo", "OldTractor/Prefab/Old Tractor.prefab", TipoVeiculo.Agricola, 3.8f, 0.15f, 3.5f, 5),
         };
 
@@ -111,7 +131,7 @@ namespace SmartChainCity.EditorTools
             {
                 var origem = AssetDatabase.LoadAssetAtPath<GameObject>($"{Pasta}/{it.origem}");
                 if (!origem) { Debug.LogWarning($"[Frota] sem {it.origem}"); continue; }
-                var prefab = Preparar(it, origem, convertidos);
+                var prefab = Preparar(it, origem, convertidos, true);
                 lista.Add(new ModeloVeiculo { nome = it.nome, prefab = prefab, tipo = it.tipo, comprimento = it.comprimento, peso = it.peso, vMin = it.vMin, vMax = it.vMax });
             }
             AssetDatabase.SaveAssets();
@@ -119,7 +139,7 @@ namespace SmartChainCity.EditorTools
             return lista.ToArray();
         }
 
-        static GameObject Preparar(Item it, GameObject origem, Dictionary<Material, Material> convertidos)
+        static GameObject Preparar(Item it, GameObject origem, Dictionary<Material, Material> convertidos, bool posto = false)
         {
             var raiz = new GameObject(it.nome);
             var modelo = (GameObject)PrefabUtility.InstantiatePrefab(origem);
@@ -145,11 +165,119 @@ namespace SmartChainCity.EditorTools
             var col = raiz.AddComponent<BoxCollider>();
             col.center = b.center;
             col.size = b.size;
+            if (posto) Equipar(it, raiz, b);
 
             var caminho = $"{Gerados}/{Arquivo(it.nome)}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(raiz, caminho);
             Object.DestroyImmediate(raiz);
             return prefab;
+        }
+
+        // O volante pelo nome (SteeringWheel, S_SteeringWheel, garbage_truck_sterring_wheel...), sem os LODs baixos.
+        static readonly Regex Volante = new Regex(@"(?i)ste+r+ing_?wheel");
+        static readonly Regex LodBaixo = new Regex(@"(?i)lod[1-9]|low\d");
+
+        /// <summary>
+        /// O posto do motorista (Cabine.cs): o volante pelo nome no modelo (ou pela caixa, nos que não têm), o quadril
+        /// 40 cm abaixo e 50 cm atrás dele, os pés nos pedais; na moto, o banco, o guidão e as pedaleiras pela caixa.
+        /// A porta do motorista é a do lado esquerdo (−x), com a dobradiça na borda da frente.
+        /// </summary>
+        static void Equipar(Item it, GameObject raiz, Bounds b)
+        {
+            var cab = raiz.AddComponent<Cabine>();
+            cab.tipo = it.tipo;
+            var partes = raiz.GetComponentsInChildren<Transform>(true);
+            Bounds? vol = null;
+            foreach (var t in partes)
+                if (Volante.IsMatch(t.name) && !LodBaixo.IsMatch(t.name) && (vol = CaixaDe(t)).HasValue) break;
+
+            if (it.tipo == TipoVeiculo.Moto)
+            {
+                // Pela altura de uma moto de verdade (o quadril a 78 cm, o guidão a 95 cm, as pedaleiras a 42 cm): a
+                // caixa das motos inclui espelhos, para-brisa e giroflex.
+                cab.assento = new Vector3(0, 0.78f, b.center.z - b.size.z * 0.16f);
+                cab.volante = new Vector3(0, 0.95f, b.center.z + b.size.z * 0.17f);
+                cab.larguraVolante = 0.32f;
+                cab.pes = new Vector3(0, 0.42f, b.center.z - b.size.z * 0.1f);
+                cab.larguraPes = 0.17f;
+                cab.inclinar = 30;
+            }
+            else
+            {
+                if (vol.HasValue)
+                {
+                    var v = vol.Value;
+                    // Com a coluna junto (o trator antigo), o volante é a ponta de cima, atrás.
+                    cab.volante = v.size.z > 0.6f ? new Vector3(v.center.x, v.max.y - 0.12f, v.min.z + 0.12f) : v.center;
+                    cab.larguraVolante = Mathf.Clamp(Mathf.Min(v.size.x, 0.45f) * 0.42f, 0.13f, 0.22f);
+                }
+                else
+                {
+                    var frente = it.tipo == TipoVeiculo.Caminhao ? 0.2f : 0.03f;
+                    cab.volante = new Vector3(b.center.x - b.size.x * 0.21f, b.min.y + b.size.y * 0.62f, b.center.z + b.size.z * frente);
+                }
+                cab.assento = cab.volante + new Vector3(0, -0.4f, -0.5f);
+                cab.pes = cab.assento + new Vector3(0, -0.38f, 0.72f);
+                cab.larguraPes = 0.12f;
+            }
+            // Os acertos do modelo (vistos na vitrine): o quadril, o volante e o tronco.
+            cab.assento += it.dAssento;
+            cab.pes += it.dAssento;
+            cab.volante += it.dVolante;
+            if (it.inclinar.HasValue) cab.inclinar = it.inclinar.Value;
+
+            // A porta: as partes pelo nome, do lado esquerdo, sem repetir as que já vão junto com uma parte-mãe.
+            var porta = new List<Transform>();
+            Bounds? caixaPorta = null;
+            if (!string.IsNullOrEmpty(it.porta))
+            {
+                var re = new Regex(it.porta);
+                foreach (var t in partes)
+                {
+                    if (!re.IsMatch(t.name)) continue;
+                    var c = CaixaDe(t);
+                    if (c.HasValue && c.Value.center.x > b.center.x) continue;
+                    porta.Add(t);
+                    if (!c.HasValue) continue; // um LOD baixo: gira junto, mas não conta na caixa
+                    if (caixaPorta.HasValue) { var u = caixaPorta.Value; u.Encapsulate(c.Value); caixaPorta = u; }
+                    else caixaPorta = c;
+                }
+                porta.RemoveAll(t => porta.Exists(o => o != t && t.IsChildOf(o)));
+            }
+            cab.porta = porta.ToArray();
+            if (caixaPorta.HasValue)
+            {
+                var p = caixaPorta.Value;
+                if (it.tesoura)
+                {
+                    // Tesoura: gira em torno do eixo x, na frente e embaixo da porta, e sobe.
+                    cab.dobradica = new Vector3(p.center.x, p.min.y + p.size.y * 0.35f, p.max.z);
+                    cab.eixoPorta = Vector3.right;
+                    cab.anguloPorta = 70;
+                }
+                else
+                {
+                    cab.dobradica = new Vector3(p.center.x, p.center.y, p.max.z - 0.05f);
+                    cab.eixoPorta = Vector3.up;
+                    cab.anguloPorta = 65;
+                }
+                cab.saida = new Vector3(b.min.x - 0.45f, 0, p.center.z - 0.15f);
+            }
+            else cab.saida = new Vector3(b.min.x - 0.55f, 0, cab.assento.z);
+            if (it.tipo == TipoVeiculo.Moto) cab.saida = new Vector3(-0.75f, 0, cab.assento.z);
+        }
+
+        /// <summary>A caixa das malhas de uma parte (sem os LODs baixos), no espaço do veículo (a raiz está na origem).</summary>
+        static Bounds? CaixaDe(Transform t)
+        {
+            Bounds? r = null;
+            foreach (var m in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (LodBaixo.IsMatch(m.name)) continue;
+                if (r.HasValue) { var u = r.Value; u.Encapsulate(m.bounds); r = u; }
+                else r = m.bounds;
+            }
+            return r;
         }
 
         /// <summary>Tira tudo que não é malha (scripts, luzes, animadores, colisores, física, som).</summary>

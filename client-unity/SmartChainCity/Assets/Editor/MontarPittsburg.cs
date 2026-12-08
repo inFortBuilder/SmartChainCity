@@ -219,6 +219,9 @@ namespace SmartChainCity.EditorTools
             carroJogador.modeloHatch = MontarFrota.Prefab(transito.frota, "Sedã");
             carroJogador.modeloSedan = MontarFrota.Prefab(transito.frota, "Sedã esportivo");
             carroJogador.modeloSuper = MontarFrota.Prefab(transito.frota, "Esportivo");
+            carroJogador.modeloMoto = MontarFrota.Prefab(transito.frota, "Moto naked");
+            carroJogador.modeloCaminhao = MontarFrota.Prefab(transito.frota, "Cavalo mecânico");
+            carroJogador.modeloTrator = MontarFrota.Prefab(transito.frota, "Trator");
             // O Parque Ecológico do Centro Administrativo (parque.json e parque.bin do tools/scc-builder).
             var parque = new GameObject("Parque").AddComponent<ParqueCidade>();
             parque.cidade = cidade;

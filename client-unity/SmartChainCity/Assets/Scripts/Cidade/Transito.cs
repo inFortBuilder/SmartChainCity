@@ -51,6 +51,7 @@ namespace SmartChainCity.Cidade
             public int pareCumprido = -1; // nó do PARE em que já parou
             public float parado;
             public bool esperando; // parado no vermelho ou no PARE (para os testes)
+            public bool motorista; // já tem (ou não terá) o motorista sentado
         }
 
         readonly List<Carro> carros = new List<Carro>();
@@ -112,14 +113,21 @@ namespace SmartChainCity.Cidade
                 proximoNascer = Time.time + 0.4f;
                 Nascer(avatar);
             }
+            // Os motoristas (o avatar CC0 sentado no posto do veículo), assim que o boneco carrega.
+            Bonecos.Carregar(this);
+            if (Bonecos.Pronto)
+                foreach (var c in carros)
+                    if (!c.motorista && c.go)
+                    {
+                        c.motorista = true;
+                        var cab = c.go.GetComponent<Cabine>();
+                        if (cab) Bonecos.Sentar(cab, rand.Next());
+                    }
             foreach (var c in carros) Passo(c, dt, avatar);
         }
 
-        Vector3 Centro()
-        {
-            if (carroJogador && carroJogador.Dirigindo) return carroJogador.transform.position;
-            return streetView.jogador.transform.position;
-        }
+        // Dirigindo, o avatar vai sentado no carro: o centro é sempre ele.
+        Vector3 Centro() => streetView.jogador.transform.position;
 
         void Limpar()
         {
@@ -318,11 +326,11 @@ namespace SmartChainCity.Cidade
 
         IEnumerable<Vector2> Obstaculos(Vector2 avatar)
         {
-            if (carroJogador && carroJogador.Dirigindo) yield return CidadePittsburg.ParaWeb(carroJogador.transform.position);
+            if (carroJogador && carroJogador.Dirigindo && carroJogador.Carro) yield return CidadePittsburg.ParaWeb(carroJogador.Carro.position);
             else
             {
                 yield return avatar;
-                if (carroJogador && carroJogador.Estacionado) yield return CidadePittsburg.ParaWeb(carroJogador.transform.position);
+                if (carroJogador && carroJogador.Estacionado) yield return CidadePittsburg.ParaWeb(carroJogador.Carro.position);
             }
         }
 
