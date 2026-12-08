@@ -110,11 +110,9 @@ namespace SmartChainCity.Cidade
         /// <summary>Acende as lentes pela fase do ciclo: o eixo 0 abre primeiro, o eixo 1 na outra metade.</summary>
         void Semaforo()
         {
-            var t = Time.time % Ciclo;
             for (var eixo = 0; eixo < 2; eixo++)
             {
-                var te = (t + eixo * Ciclo / 2) % Ciclo;
-                var acesa = te < Verde ? 2 : te < Verde + AmareloS ? 1 : 0;
+                var acesa = (int)LuzDoEixo(eixo);
                 for (var k = 0; k < 3; k++)
                 {
                     var m = matLentes[eixo * 3 + k];
@@ -124,6 +122,84 @@ namespace SmartChainCity.Cidade
                     m.SetColor("_EmissionColor", on ? CorLente[k] * 1.3f : Color.black);
                 }
             }
+        }
+
+        // ------------------------------------------------------------ a regra do cruzamento (para o trânsito)
+
+        public enum Controle { Livre, Pare, Semaforo }
+        public enum Luz { Vermelho = 0, Amarelo = 1, Verde = 2 }
+
+        /// <summary>O que vale num cruzamento: PARE ou semáforo, o eixo de cada chegada e a linha de parada.</summary>
+        public sealed class Regra
+        {
+            public Controle tipo;
+            /// <summary>Trecho que chega → eixo do semáforo (0 ou 1).</summary>
+            public readonly Dictionary<int, int> eixo = new Dictionary<int, int>();
+            /// <summary>Trecho que chega → distância (m) do nó até a linha de parada.</summary>
+            public readonly Dictionary<int, float> linha = new Dictionary<int, float>();
+        }
+
+        static readonly Regra Nenhuma = new Regra { tipo = Controle.Livre };
+        readonly Dictionary<int, Regra> regras = new Dictionary<int, Regra>();
+
+        /// <summary>A luz do eixo agora: o eixo 0 abre primeiro, o eixo 1 na outra metade do ciclo.</summary>
+        public static Luz LuzDoEixo(int eixo)
+        {
+            var te = (Time.time % Ciclo + eixo * Ciclo / 2) % Ciclo;
+            return te < Verde ? Luz.Verde : te < Verde + AmareloS ? Luz.Amarelo : Luz.Vermelho;
+        }
+
+        /// <summary>
+        /// A regra do cruzamento no nó, a mesma que a montagem desenha (vale para o grafo todo, montado ou não): os
+        /// trechos de 12 m ou mais que chegam, com 3 ou mais chegadas; semáforo se uma delas for avenida, PARE se não.
+        /// </summary>
+        public Regra RegraDo(int no)
+        {
+            if (!grafo || !grafo.Pronto) return Nenhuma;
+            if (regras.TryGetValue(no, out var r)) return r;
+            var chegadas = Chegadas(no, out var maior);
+            r = Nenhuma;
+            if (chegadas.Count >= 3)
+            {
+                r = new Regra { tipo = maior >= Avenida ? Controle.Semaforo : Controle.Pare };
+                // O eixo 0 é o da chegada mais norte-sul. Pela direção (não pela ordem dos trechos), as duas metades
+                // de um cruzamento com avenida de pista dupla (dois nós colados) ficam na mesma fase.
+                var d0 = chegadas[0].d;
+                foreach (var ch in chegadas) if (Mathf.Abs(ch.d.y) > Mathf.Abs(d0.y)) d0 = ch.d;
+                foreach (var (t, d, _) in chegadas)
+                {
+                    r.eixo[t] = Mathf.Abs(Vector2.Dot(d, d0)) > 0.7f ? 0 : 1;
+                    r.linha[t] = LinhaDeParada(Outra(no, t));
+                }
+            }
+            regras[no] = r;
+            return r;
+        }
+
+        /// <summary>Do nó até a linha de parada: metade da rua cruzada, a faixa de pedestre e 1,2 m.</summary>
+        static float LinhaDeParada(float outra) => outra / 2 + Calcada.FaixaFundo + 1.2f;
+
+        /// <summary>As chegadas do cruzamento: trecho, direção (do nó para fora) e largura.</summary>
+        List<(int t, Vector2 d, float w)> Chegadas(int no, out float maior)
+        {
+            maior = 0f;
+            var chegadas = new List<(int t, Vector2 d, float w)>();
+            if (grafo.GrauDo(no) < 3) return chegadas;
+            var c = grafo.No(no);
+            foreach (var t in grafo.TrechosDo(no))
+            {
+                if (grafo.Comprimento(t) < 12f) continue;
+                var pts = grafo.Pontos(t);
+                if (grafo.PontaA(t) != no) pts.Reverse();
+                var d = Vector2.zero;
+                foreach (var q in pts)
+                    if ((q - c).magnitude >= 4f) { d = (q - c).normalized; break; }
+                if (d == Vector2.zero) continue;
+                var w = (float)grafo.Largura(t);
+                chegadas.Add((t, d, w));
+                maior = Mathf.Max(maior, w);
+            }
+            return chegadas;
         }
 
         // ------------------------------------------------------------ montagem
@@ -235,32 +311,16 @@ namespace SmartChainCity.Cidade
 
         void Cruzamento(int no, float y, float topo, Construtor b, Construtor met, Construtor cx, Construtor verm, Construtor vs, Construtor[] lentes)
         {
-            if (grafo.GrauDo(no) < 3) return;
+            var regra = RegraDo(no);
+            if (regra.tipo == Controle.Livre) return;
             var c = grafo.No(no);
-            var chegadas = new List<(int t, Vector2 d, float w)>();
-            var maior = 0f;
-            foreach (var t in grafo.TrechosDo(no))
-            {
-                if (grafo.Comprimento(t) < 12f) continue;
-                var pts = grafo.Pontos(t);
-                if (grafo.PontaA(t) != no) pts.Reverse();
-                var d = Vector2.zero;
-                foreach (var q in pts)
-                    if ((q - c).magnitude >= 4f) { d = (q - c).normalized; break; }
-                if (d == Vector2.zero) continue;
-                var w = (float)grafo.Largura(t);
-                chegadas.Add((t, d, w));
-                maior = Mathf.Max(maior, w);
-            }
-            if (chegadas.Count < 3) return;
-            var semaforo = maior >= Avenida;
+            var chegadas = Chegadas(no, out _);
+            var semaforo = regra.tipo == Controle.Semaforo;
             if (semaforo) Semaforos++;
             else Pares++;
-            var d0 = chegadas[0].d;
             foreach (var (t, d, w) in chegadas)
             {
-                var outra = Outra(no, t);
-                var sLinha = outra / 2 + Calcada.FaixaFundo + 1.2f;
+                var sLinha = regra.linha[t];
                 var dir = new Vector2(d.y, -d.x); // a direita de quem chega (andando em -d)
                 // A linha de parada, do meio até a guia do lado de quem chega.
                 var meio = c + d * (sLinha + 0.22f);
@@ -274,7 +334,7 @@ namespace SmartChainCity.Cidade
                     PlacaPare(pe, face, met, verm, vs, b);
                     continue;
                 }
-                var eixo = Mathf.Abs(Vector2.Dot(d, d0)) > 0.7f ? 0 : 1;
+                var eixo = regra.eixo[t];
                 var sobre = Ud(-dir); // do poste para cima da rua
                 // Do poste até o meio da metade de quem chega (w / 4 do meio da rua).
                 var braco = Vector2.Dot(calc.Value - (c + d * (sLinha + 0.8f)), dir) - w / 4;

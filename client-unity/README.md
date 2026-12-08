@@ -89,7 +89,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - **Cruzamento com avenida (14 m ou mais):** semáforo de braço em cada chegada, com um grupo focal sobre a faixa e outro no poste. Os dois eixos se alternam num ciclo de 60 s: 26 s de verde e 4 s de amarelo para cada um.
   - **Placa de velocidade:** SPEED LIMIT 25 nas ruas e 35 nas avenidas, 25 m depois de cada cruzamento.
   - Os postes, as placas e os semáforos são modelados no código, nas medidas do MUTCD, com o texto num TextMesh. O pé do poste fica 60 cm depois da guia de verdade (o índice das ruas), não da largura do grafo.
-  - Os carros do trânsito ainda não param no semáforo nem no PARE.
+  - Os carros do trânsito obedecem (ver "Trânsito e o carro do jogador").
 - **Céu e tempo** (`CeuCidade.cs` e `Ceu.shader`): no street view, o céu é procedural, com o degradê da hora (o poente alaranjado), o sol com o halo, as nuvens passando com o vento, a lua e o céu estrelado com a Via Láctea. Na barra, à esquerda do tempo do dia, o tempo: automático (muda a cada 3 a 8 horas de jogo: 50% sol, 30% nublado e 20% chuva), ensolarado, nublado ou chuvoso. As trocas são suaves.
   - **Nublado:** o céu fica cinza, o sol perde força e as sombras ficam fracas. **Chuvoso:** céu fechado e escuro, névoa de 300 m a 4 km e chuva de até 2.500 gotas por segundo em volta da câmera (`Chuva.shader`).
   - **Lua:** começa na fase real de hoje e anda uma fase a cada dia de jogo (o mês tem 29,53 dias). A parte iluminada segue a fase (crescente pela direita) e a luz da lua vai de 20% (nova) a 100% (cheia). O seletor do tempo mostra a fase e quanto dela está iluminada.
@@ -285,8 +285,9 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
   As faixas são montadas sob demanda e guardadas.
 - **Trânsito** (`Transito.cs`, o `carros.js`):
   - até 10 carros, de 7 a 10 m/s, com cor sorteada (`CarroMalha.cs`), só no street view;
-  - nascem numa rua de 5 m ou mais, entre 30 e 85 m do avatar, e somem a 110 m;
+  - nascem numa rua de 5 m ou mais, entre 30 e 85 m do avatar (antes da linha de parada), e somem a 110 m;
   - um carro por vez no cruzamento;
+  - **obedecem a sinalização** (`Sinalizacao.RegraDo`, a mesma regra que desenha as placas e os semáforos): param com a frente na linha de parada no vermelho; no amarelo, param se ainda dá para frear a 3 m/s², senão passam; no PARE, param de vez, esperam 1 s e só então entram, um por vez. Na avenida de pista dupla (dois nós colados), o semáforo da segunda metade já vale antes da primeira, e as duas metades ficam na mesma fase (o eixo vem da direção da rua, não da ordem dos trechos);
   - o avatar e o carro do jogador na faixa são obstáculos.
 - **Carro do jogador** (`CarroJogador.cs`, o `carro-jogo.js`):
   - **Chamar:** no app Carro do celular, a lista dos carros da conta (`GET /v1/vehicles`) e o "Chamar meu carro". O carro estaciona na faixa da direita da rua mais perto.
@@ -301,7 +302,11 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
 - **Direção (iniciada direto):** o carro estacionou na faixa, andou 17 m até 22 km/h (com o trânsito à frente) e parou na guia ao virar. A saída pôs o avatar na calçada, a 3,4 m do carro.
 - **Console:** ficou sem erros.
 
-O ônibus, os semáforos e os pedestres do trânsito da web ficam para a etapa seguinte.
+**Sinalização no trânsito, testado no Editor** em 2026-12-08, observando as entradas nos cruzamentos:
+- **Semáforo** (-1.700; 4.273), em 120 s: 37 carros entraram no verde, 1 no amarelo e 2 no vermelho. Os 2 já tinham passado a linha no verde e esperavam o cruzamento à frente esvaziar. Chegou a haver 9 carros parados ao mesmo tempo.
+- **PARE** (8; 5.133), em 90 s: 33 entradas, todas depois de parar.
+
+O ônibus e os pedestres do trânsito da web ficam para a etapa seguinte.
 
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
