@@ -278,6 +278,8 @@ namespace SmartChainCity.EditorTools
             sinal.streetView = sv;
             sinal.grafo = grafo;
             sinal.ciclo = ciclo;
+            // Os carros do trânsito param no vermelho e no PARE.
+            transito.sinalizacao = sinal;
             sinal.branco = Lit("SinalBranco", Hex(0xf4f4f0), 0.3f);
             sinal.amarelo = Lit("SinalAmarelo", Hex(0xf2b705), 0.3f);
             sinal.metal = Metal("SinalMetal", Hex(0x9aa0a6));

@@ -6,6 +6,9 @@
 // - Um carro por vez no cruzamento: quem chega primeiro entra; os outros esperam 1 m antes do fim da faixa.
 // - Distância pelo IDM: o carro da frente na mesma faixa (ou na curva para ela), o avatar na faixa e o carro do jogador
 //   (estacionado ou dirigindo) entram como obstáculos.
+// - Obedecem a sinalização (Sinalizacao.cs): param na linha de parada no vermelho; no amarelo, param se ainda dá
+//   para frear (a 3 m/s²), senão passam; no PARE, param de vez na linha, esperam 1 s e só então entram (o cruzamento
+//   continua com um carro por vez, na ordem de chegada).
 // - Nascem numa faixa de rua de 5 m ou mais, entre 30 e 85 m do avatar e a 15 m dos outros, e somem a 110 m.
 //
 // PREMISSAS (as do carros.js): até 10 carros, 7 a 10 m/s; o carro tem 4,4 m; obstáculo a até 1,6 m do eixo da faixa.
@@ -19,6 +22,8 @@ namespace SmartChainCity.Cidade
         public StreetViewCidade streetView;
         public GrafoRuas grafo;
         public CarroJogador carroJogador;
+        [Tooltip("A sinalização (semáforos e PARE) que os carros obedecem.")]
+        public Sinalizacao sinalizacao;
         [Tooltip("Material de base dos carros (URP/Lit, um asset: vai no build).")]
         public Material baseCarro;
 
@@ -36,6 +41,9 @@ namespace SmartChainCity.Cidade
             public int noReservado = -1;
             public Vector2 pos;
             public float rumo;
+            public int pareCumprido = -1; // nó do PARE em que já parou
+            public float parado;
+            public bool esperando; // parado no vermelho ou no PARE (para os testes)
         }
 
         readonly List<Carro> carros = new List<Carro>();
@@ -46,6 +54,17 @@ namespace SmartChainCity.Cidade
         /// <summary>Quantos carros estão na cena (para os testes e o HUD).</summary>
         public int Quantos => carros.Count;
 
+        /// <summary>Quantos carros estão parados agora por um semáforo ou um PARE.</summary>
+        public int Esperando
+        {
+            get
+            {
+                var n = 0;
+                foreach (var c in carros) if (c.esperando) n++;
+                return n;
+            }
+        }
+
         /// <summary>Os carros do trânsito (posição na web e rumo), para o carro do jogador frear atrás deles.</summary>
         public IEnumerable<(Vector2 pos, float rumo)> Posicoes()
         {
@@ -55,6 +74,7 @@ namespace SmartChainCity.Cidade
         void Awake()
         {
             if (baseCarro) CarroMalha.Base = baseCarro;
+            if (!sinalizacao) sinalizacao = FindAnyObjectByType<Sinalizacao>();
             // As rotatórias dos finais de rua: a volta é pelo anel (a lista se enche quando a cidade termina de carregar).
             var cidade = FindAnyObjectByType<CidadePittsburg>();
             if (cidade) Vias.Aneis = cidade.RotatoriasWeb;
@@ -110,7 +130,9 @@ namespace SmartChainCity.Cidade
                 if (grafo.Largura(t) < MinLargura) continue;
                 var f = Vias.FaixaDe(grafo, t, rand.Next(2) == 0);
                 if (f == null || f.comprimento < 8) continue;
-                var s = (float)rand.NextDouble() * (f.comprimento - 6) + 3;
+                // Antes da linha de parada: não nasce dentro do cruzamento (passaria sem parar).
+                if (f.comprimento < 22) continue;
+                var s = (float)rand.NextDouble() * (f.comprimento - 19) + 3;
                 var (p, h) = Vias.Along(f.pts, s);
                 var d = Vector2.Distance(p, avatar);
                 if (d < Perto || d > Nasce) continue;
@@ -159,6 +181,14 @@ namespace SmartChainCity.Cidade
                 var dFim = c.faixa.comprimento - 1 - c.s;
                 if (dFim < gap) { gap = Mathf.Max(0.05f, dFim); dvLider = c.v; }
             }
+            // A sinalização: a linha de parada vira um obstáculo parado (2,5 m depois dela, a folga do IDM).
+            c.esperando = false;
+            if (!naCurva && Sinal(c, dt, out var dLinha))
+            {
+                var g = Mathf.Max(0.05f, dLinha + Vias.S0);
+                if (g < gap) { gap = g; dvLider = c.v; }
+                c.esperando = c.v < 0.3f;
+            }
             var a = Vias.Idm(c.v, c.v0, gap, dvLider);
             c.v = Mathf.Max(0, c.v + a * dt);
             if (gap < 0.5f) c.v = 0;
@@ -193,6 +223,64 @@ namespace SmartChainCity.Cidade
             c.pos = p;
             c.rumo = h;
             CarroMalha.Por(c.go.transform, p.x, p.y, h);
+        }
+
+        /// <summary>
+        /// O carro tem de parar na linha de parada do cruzamento à frente? Devolve a distância da frente do carro até a
+        /// linha (negativa se já passou).
+        /// </summary>
+        bool Sinal(Carro c, float dt, out float dLinha)
+        {
+            dLinha = 0;
+            if (!sinalizacao) return false;
+            if (SinalDaFaixa(c, dt, out dLinha)) return true;
+            // A faixa seguinte é curta demais para parar nela (a outra pista de uma avenida de pista dupla): o semáforo
+            // do fim dela já vale aqui, na linha desta faixa (ou 1 m antes do fim, se aqui não há linha).
+            var px = c.proxima;
+            if (px == null) return false;
+            var r2 = sinalizacao.RegraDo(px.para);
+            if (r2.tipo != Sinalizacao.Controle.Semaforo || !r2.linha.TryGetValue(px.trecho, out var l2) || px.comprimento > l2 + Comprimento + 2) return false;
+            var luz2 = Sinalizacao.LuzDoEixo(r2.eixo[px.trecho]);
+            if (luz2 == Sinalizacao.Luz.Verde) return false;
+            var r1 = sinalizacao.RegraDo(c.faixa.para);
+            var l1 = r1.linha.TryGetValue(c.faixa.trecho, out var lin1) ? lin1 : 1f;
+            dLinha = c.faixa.comprimento - l1 - Comprimento / 2 - c.s;
+            if (dLinha < -1f || dLinha > 40f) return false;
+            return luz2 == Sinalizacao.Luz.Vermelho || dLinha > c.v * c.v / (2 * 3f);
+        }
+
+        /// <summary>A regra do cruzamento no fim da faixa atual.</summary>
+        bool SinalDaFaixa(Carro c, float dt, out float dLinha)
+        {
+            dLinha = 0;
+            var no = c.faixa.para;
+            var regra = sinalizacao.RegraDo(no);
+            if (regra.tipo == Sinalizacao.Controle.Livre || !regra.linha.TryGetValue(c.faixa.trecho, out var linha)) return false;
+            dLinha = c.faixa.comprimento - linha - Comprimento / 2 - c.s;
+            if (dLinha > 40f) return false;
+            if (regra.tipo == Sinalizacao.Controle.Semaforo)
+            {
+                var luz = Sinalizacao.LuzDoEixo(regra.eixo[c.faixa.trecho]);
+                if (luz == Sinalizacao.Luz.Verde) return false;
+                // Já em cima da linha: segue (não trava no meio da faixa de pedestre).
+                if (dLinha < -1f) return false;
+                // Amarelo: só para se der para frear com calma.
+                return luz == Sinalizacao.Luz.Vermelho || dLinha > c.v * c.v / (2 * 3f);
+            }
+            // PARE: parar de vez na linha e esperar 1 s; depois, segue (o cruzamento ocupado ainda segura).
+            if (c.pareCumprido == no || dLinha < -2f) return false;
+            if (dLinha < 1.5f && c.v < 0.3f)
+            {
+                c.parado += dt;
+                if (c.parado >= 1f)
+                {
+                    c.pareCumprido = no;
+                    c.parado = 0;
+                    return false;
+                }
+            }
+            else c.parado = 0;
+            return true;
         }
 
         /// <summary>O cruzamento no fim da faixa está com outro carro (que não vem da mesma faixa, logo à frente)?</summary>
