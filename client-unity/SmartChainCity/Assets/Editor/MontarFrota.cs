@@ -37,6 +37,17 @@ namespace SmartChainCity.EditorTools
             public bool tesoura; // a porta sobe (esportivo)
             public Vector3 dAssento, dVolante; // acertos do posto do motorista (m, no espaço do veículo)
             public float? inclinar; // o tronco (graus; negativo reclina)
+            public bool espelhar; // espelha em x (o ônibus indiano, com as portas na esquerda)
+            public string pneus; // regex das malhas dos pneus pesadas demais (viram pneus simples)
+            public string folhas; // regex das partes das folhas das portas de passageiros (ônibus)
+
+            public Item O(bool espelho = false, string pneu = null, string folha = null)
+            {
+                espelhar = espelho;
+                pneus = pneu;
+                folhas = folha;
+                return this;
+            }
 
             public Item P(string regex, bool sobe = false)
             {
@@ -81,7 +92,16 @@ namespace SmartChainCity.EditorTools
             I("Trator", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Cab_Green.prefab", TipoVeiculo.Agricola, 4.42f, 0, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
             I("Trator grande", "FarmMachinery/Lite/Art/Prefabs/TRC/FMS_Mach_Tractor_Large_Green.prefab", TipoVeiculo.Agricola, 5.9f, 0, 4, 6).P("^Door_L(_Low1|_Glass)?$").A(new Vector3(0, 0, -0.3f), Vector3.zero),
             I("Trator antigo", "OldTractor/Prefab/Old Tractor.prefab", TipoVeiculo.Agricola, 3.8f, 0, 3.5f, 5),
+            // Os ônibus das linhas (LinhasOnibus.cs): peso 0, ficam fora do sorteio do trânsito.
+            I("Ônibus urbano", Onibus + "/OnibusDTC/OnibusDTC.fbx", TipoVeiculo.Onibus, 12f, 0, 7, 9)
+                .O(true, @"^Plane\.04[56]$", @"^Plane\.0(0[689]|1[0-35-9]|2[01]|29|3\d|4[0-2])$"),
+            I("Ônibus VDL", Onibus + "/OnibusVDL/OnibusVDL.fbx", TipoVeiculo.Onibus, 11.6f, 0, 7, 9).O(),
         };
+
+        // Os ônibus da CGTrader (Royalty Free, fora do git).
+        const string Onibus = "Assets/_ThirdParty/CGTrader/Veiculos";
+
+        static string Origem(Item it) => it.origem.StartsWith("Assets/") ? it.origem : $"{Pasta}/{it.origem}";
 
         // As máquinas paradas nos sítios de lavoura (RegiaoCidade.cs), no tamanho do pacote (já real).
         static readonly Item[] Maquinas =
@@ -129,7 +149,7 @@ namespace SmartChainCity.EditorTools
             var convertidos = new Dictionary<Material, Material>();
             foreach (var it in Catalogo)
             {
-                var origem = AssetDatabase.LoadAssetAtPath<GameObject>($"{Pasta}/{it.origem}");
+                var origem = AssetDatabase.LoadAssetAtPath<GameObject>(Origem(it));
                 if (!origem) { Debug.LogWarning($"[Frota] sem {it.origem}"); continue; }
                 var prefab = Preparar(it, origem, convertidos, true);
                 lista.Add(new ModeloVeiculo { nome = it.nome, prefab = prefab, tipo = it.tipo, comprimento = it.comprimento, peso = it.peso, vMin = it.vMin, vMax = it.vMax });
@@ -148,6 +168,7 @@ namespace SmartChainCity.EditorTools
             modelo.transform.SetParent(raiz.transform, false);
             modelo.transform.localPosition = Vector3.zero;
             modelo.transform.localRotation = Quaternion.Euler(0, it.giro, 0) * modelo.transform.localRotation;
+            if (it.espelhar) modelo.transform.localScale = Vector3.Scale(modelo.transform.localScale, new Vector3(-1, 1, 1));
 
             // Tamanho real (pelo comprimento, ao longo de z) e a caixa com a base no chão e o centro em (0, 0).
             var b = Caixa(raiz);
@@ -159,16 +180,20 @@ namespace SmartChainCity.EditorTools
             foreach (var r in raiz.GetComponentsInChildren<Renderer>(true))
             {
                 var mats = r.sharedMaterials;
-                for (var i = 0; i < mats.Length; i++) mats[i] = mats[i] ? Urp(mats[i], convertidos) : Vidro();
+                for (var i = 0; i < mats.Length; i++)
+                    // O ônibus: as janelas translúcidas (dá para ver o motorista e os passageiros).
+                    mats[i] = !mats[i] ? Vidro() : it.tipo == TipoVeiculo.Onibus && JanelaOnibus.IsMatch(mats[i].name) ? Vidro(0.5f) : Urp(mats[i], convertidos);
                 r.sharedMaterials = mats;
             }
             var col = raiz.AddComponent<BoxCollider>();
             col.center = b.center;
             col.size = b.size;
+            if (!string.IsNullOrEmpty(it.pneus)) Pneus(it, raiz);
             if (posto)
             {
                 Equipar(it, raiz, b);
                 Iluminar(it, raiz, b);
+                if (it.tipo == TipoVeiculo.Onibus) Portas(it, raiz, b);
             }
 
             var caminho = $"{Gerados}/{Arquivo(it.nome)}.prefab";
@@ -208,7 +233,13 @@ namespace SmartChainCity.EditorTools
             }
             else
             {
-                if (vol.HasValue)
+                if (it.tipo == TipoVeiculo.Onibus)
+                {
+                    // O ônibus: o motorista na frente, à esquerda, sentado alto (o volante a 1,45 m do chão), quase deitado.
+                    cab.volante = new Vector3(b.min.x + 0.62f, 1.45f, b.max.z - 1.05f);
+                    cab.larguraVolante = 0.2f;
+                }
+                else if (vol.HasValue)
                 {
                     var v = vol.Value;
                     // Com a coluna junto (o trator antigo), o volante é a ponta de cima, atrás.
@@ -314,7 +345,7 @@ namespace SmartChainCity.EditorTools
             }
 
             var moto = it.tipo == TipoVeiculo.Moto;
-            var pesado = it.tipo == TipoVeiculo.Caminhao || it.tipo == TipoVeiculo.Agricola;
+            var pesado = it.tipo == TipoVeiculo.Caminhao || it.tipo == TipoVeiculo.Agricola || it.tipo == TipoVeiculo.Onibus;
             var meiaLarg = b.size.x * 0.5f - (pesado ? 0.3f : 0.25f);
             var pFarol = Lampadas(farol, b, moto) ?? (moto
                 ? new List<Vector3> { new Vector3(0, 0.95f, 0) }
@@ -331,6 +362,155 @@ namespace SmartChainCity.EditorTools
             luzes.lanternas = Brilhos(raiz, "Lanterna", pLanterna, -1, tL, luzes.lanternaFraca, b, provisorios);
             luzes.res = Brilhos(raiz, "Ré", pRe, -1, tR, MatBrilho("_Re", new Color(3f, 3f, 3f)), b, provisorios);
             foreach (var c in provisorios) Object.DestroyImmediate(c);
+        }
+
+        /// <summary>
+        /// Os pneus pesados demais do modelo (centenas de milhares de triângulos) viram pneus simples: as malhas pelo nome
+        /// saem e, no lugar de cada roda (os vértices agrupados por lado e por eixo), entra um cilindro de 24 lados.
+        /// </summary>
+        static void Pneus(Item it, GameObject raiz)
+        {
+            var re = new Regex(it.pneus);
+            var pontos = new List<Vector3>();
+            foreach (var mf in raiz.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!re.IsMatch(mf.name) || !mf.sharedMesh) continue;
+                var v = mf.sharedMesh.vertices;
+                for (var i = 0; i < v.Length; i += 7) pontos.Add(raiz.transform.InverseTransformPoint(mf.transform.TransformPoint(v[i])));
+                Object.DestroyImmediate(mf.gameObject);
+            }
+            if (pontos.Count == 0) return;
+            // As rodas: por lado (x) e, em cada lado, os grupos ao longo de z separados por mais de 40 cm.
+            var rodas = new List<Bounds>();
+            foreach (var lado in new[] { -1, 1 })
+            {
+                var l = pontos.FindAll(p => Mathf.Sign(p.x) == lado);
+                l.Sort((a, c) => a.z.CompareTo(c.z));
+                Bounds? atual = null;
+                foreach (var p in l)
+                {
+                    if (atual.HasValue && p.z - atual.Value.max.z > 0.4f) { rodas.Add(atual.Value); atual = null; }
+                    if (atual.HasValue) { var u = atual.Value; u.Encapsulate(p); atual = u; }
+                    else atual = new Bounds(p, Vector3.zero);
+                }
+                if (atual.HasValue) rodas.Add(atual.Value);
+            }
+            var malha = Cilindro(24);
+            var borracha = AssetDatabase.LoadAssetAtPath<Material>($"{Gerados}/Materiais/_Borracha.mat");
+            if (!borracha)
+            {
+                borracha = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Borracha" };
+                borracha.SetColor("_BaseColor", new Color(0.05f, 0.05f, 0.05f));
+                borracha.SetFloat("_Smoothness", 0.15f);
+                AssetDatabase.CreateAsset(borracha, $"{Gerados}/Materiais/_Borracha.mat");
+            }
+            for (var i = 0; i < rodas.Count; i++)
+            {
+                var r = rodas[i];
+                if (r.size.y < 0.3f) continue;
+                var go = new GameObject($"Pneu {i + 1}");
+                go.transform.SetParent(raiz.transform, false);
+                go.transform.localPosition = r.center;
+                go.transform.localScale = new Vector3(r.size.x, r.size.y, r.size.z);
+                go.AddComponent<MeshFilter>().sharedMesh = malha;
+                go.AddComponent<MeshRenderer>().sharedMaterial = borracha;
+            }
+            Debug.Log($"[Frota] {it.nome}: {rodas.Count} pneus simples no lugar dos do modelo");
+        }
+
+        /// <summary>Um cilindro de diâmetro 1 e largura 1 deitado no eixo x (um asset em _Gerados).</summary>
+        static Mesh Cilindro(int lados)
+        {
+            var caminho = $"{Gerados}/Materiais/_Pneu.asset";
+            var m = AssetDatabase.LoadAssetAtPath<Mesh>(caminho);
+            if (m) return m;
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<int>();
+            for (var i = 0; i <= lados; i++)
+            {
+                var a = i * Mathf.PI * 2 / lados;
+                var d = new Vector3(0, Mathf.Sin(a), Mathf.Cos(a));
+                v.Add(new Vector3(-0.5f, 0, 0) + d * 0.5f); n.Add(d);
+                v.Add(new Vector3(0.5f, 0, 0) + d * 0.5f); n.Add(d);
+            }
+            for (var i = 0; i < lados; i++)
+            {
+                var k = i * 2;
+                t.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 });
+            }
+            // As tampas (o lado de fora da roda).
+            foreach (var s in new[] { -1, 1 })
+            {
+                var c = v.Count;
+                v.Add(new Vector3(0.5f * s, 0, 0)); n.Add(new Vector3(s, 0, 0));
+                for (var i = 0; i <= lados; i++)
+                {
+                    var a = i * Mathf.PI * 2 / lados;
+                    v.Add(new Vector3(0.5f * s, Mathf.Sin(a) * 0.5f, Mathf.Cos(a) * 0.5f)); n.Add(new Vector3(s, 0, 0));
+                }
+                for (var i = 0; i < lados; i++)
+                    if (s > 0) t.AddRange(new[] { c, c + 1 + i, c + 2 + i });
+                    else t.AddRange(new[] { c, c + 2 + i, c + 1 + i });
+            }
+            m = new Mesh { name = "Pneu" };
+            m.SetVertices(v);
+            m.SetNormals(n);
+            m.SetTriangles(t, 0);
+            m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, caminho);
+            return m;
+        }
+
+        /// <summary>
+        /// As portas de passageiros (PortasOnibus.cs), do lado direito (+x): as partes das folhas pelo nome, agrupadas
+        /// por folha (o centro ao longo de z, a 15 cm), cada folha num pivô no centro dela. As entradas: na calçada, em
+        /// frente à porta da frente (a folha mais à frente) e à do meio; sem as folhas, pela caixa do ônibus.
+        /// </summary>
+        static void Portas(Item it, GameObject raiz, Bounds b)
+        {
+            var portas = raiz.AddComponent<PortasOnibus>();
+            var folhas = new List<(float z, List<Transform> partes, Bounds caixa)>();
+            if (!string.IsNullOrEmpty(it.folhas))
+            {
+                var re = new Regex(it.folhas);
+                foreach (var t in raiz.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!re.IsMatch(t.name)) continue;
+                    var c = CaixaDe(t);
+                    if (!c.HasValue || c.Value.center.x < b.center.x) continue;
+                    var i = folhas.FindIndex(f => Mathf.Abs(f.z - c.Value.center.z) < 0.15f);
+                    if (i < 0) folhas.Add((c.Value.center.z, new List<Transform> { t }, c.Value));
+                    else
+                    {
+                        var f = folhas[i];
+                        f.partes.Add(t);
+                        f.caixa.Encapsulate(c.Value);
+                        folhas[i] = f;
+                    }
+                }
+            }
+            var pivos = new List<Transform>();
+            foreach (var f in folhas)
+            {
+                var p = new GameObject($"Folha {pivos.Count + 1}").transform;
+                p.SetParent(raiz.transform, false);
+                p.localPosition = f.caixa.center;
+                foreach (var t in f.partes) t.SetParent(p, true);
+                pivos.Add(p);
+            }
+            portas.folhas = pivos.ToArray();
+            float frente = b.max.z - 1.1f, meio = b.center.z - 0.6f;
+            if (folhas.Count >= 2)
+            {
+                folhas.Sort((a, c) => c.z.CompareTo(a.z));
+                frente = (folhas[0].z + folhas[Mathf.Min(1, folhas.Count - 1)].z) * 0.5f;
+                // A porta do meio: a folha mais à frente entre as que ficam a mais de 3 m da porta da frente.
+                var m = folhas.FindAll(f => f.z < frente - 3);
+                if (m.Count > 0) meio = (m[0].z + m[Mathf.Min(m.Count - 1, 1)].z) * 0.5f;
+            }
+            portas.entradas = new[] { new Vector3(b.max.x + 0.6f, 0, frente), new Vector3(b.max.x + 0.6f, 0, meio) };
+            Debug.Log($"[Frota] {it.nome}: {pivos.Count} folhas de porta; entradas z {frente:0.00} e {meio:0.00}");
         }
 
         static List<Vector3> Par(float x, float y) => new List<Vector3> { new Vector3(-x, y, 0), new Vector3(x, y, 0) };
@@ -617,13 +797,15 @@ namespace SmartChainCity.EditorTools
         }
 
         /// <summary>O vidro escuro para as janelas sem material no pacote (que ficariam magenta no URP).</summary>
-        static Material Vidro()
+        static readonly Regex JanelaOnibus = new Regex(@"(?i)window|glass|vidro");
+
+        static Material Vidro(float alfa = 0.75f)
         {
-            var caminho = $"{Gerados}/Materiais/_Vidro.mat";
+            var caminho = alfa < 0.75f ? $"{Gerados}/Materiais/_VidroClaro.mat" : $"{Gerados}/Materiais/_Vidro.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(caminho);
             if (m) return m;
             m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Vidro" };
-            m.SetColor("_BaseColor", new Color(0.06f, 0.08f, 0.1f, 0.75f));
+            m.SetColor("_BaseColor", new Color(0.06f, 0.08f, 0.1f, alfa));
             m.SetFloat("_Smoothness", 0.95f);
             m.SetFloat("_Surface", 1);
             m.SetOverrideTag("RenderType", "Transparent");

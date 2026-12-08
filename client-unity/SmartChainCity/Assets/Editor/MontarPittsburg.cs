@@ -221,6 +221,20 @@ namespace SmartChainCity.EditorTools
             carroJogador.modeloSuper = MontarFrota.Prefab(transito.frota, "Esportivo");
             carroJogador.modeloMoto = MontarFrota.Prefab(transito.frota, "Moto naked");
             carroJogador.modeloCaminhao = MontarFrota.Prefab(transito.frota, "Cavalo mecânico");
+            // As linhas de ônibus (os ônibus da CGTrader, fora do git; sem eles, o procedural), os pontos com publicidade
+            // e a viagem do jogador (passagem e bônus do transporte público no game-core).
+            var linhas = new GameObject("LinhasOnibus").AddComponent<LinhasOnibus>();
+            linhas.grafo = grafo;
+            linhas.transito = transito;
+            linhas.streetView = sv;
+            linhas.baseMat = transito.baseCarro;
+            linhas.onibus = System.Array.FindAll(transito.frota, m => m.tipo == TipoVeiculo.Onibus);
+            linhas.anuncios = MontarOnibus.GerarAnuncios();
+            linhas.pontoPrefab = MontarOnibus.GerarPonto(linhas.anuncios);
+            var viagem = linhas.gameObject.AddComponent<ViagemOnibus>();
+            viagem.linhas = linhas;
+            viagem.streetView = sv;
+            viagem.carroJogador = carroJogador;
             // O Parque Ecológico do Centro Administrativo (parque.json e parque.bin do tools/scc-builder).
             var parque = new GameObject("Parque").AddComponent<ParqueCidade>();
             parque.cidade = cidade;
