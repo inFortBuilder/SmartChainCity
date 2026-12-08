@@ -17,7 +17,9 @@
 //
 // A área rural (rural.json, tools/scc-builder/bin/city-rural.js): cada sítio vira um platô na altura das colinas no
 // meio dele, com lavoura ou pasto; as estradas de terra (fitas de 6 m) seguem as colinas, sem a ondulação miúda nem a
-// serra; perto da câmera, a cerca de cada sítio (mourões a cada 3 m, duas réguas), a porteira e a placa "VENDE-SE".
+// serra; perto da câmera, a cerca de cada sítio (mourões a cada 3 m, duas réguas), a porteira e a placa "VENDE-SE";
+// em 70% dos sítios de lavoura, uma máquina agrícola parada perto da porteira (trator com arado, graneleiro,
+// plantadeira...; os modelos grátis da Asset Store preparados pelo MontarFrota.cs, fora do git; sem eles, nenhuma).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -45,6 +47,8 @@ namespace SmartChainCity.Cidade
         public Material materialBase;
         [Tooltip("O texto das placas (shader SmartChainCity/TextoMundo).")]
         public Material materialTexto;
+        [Tooltip("As máquinas agrícolas paradas nos sítios de lavoura (MontarFrota.cs). Vazio: nenhuma.")]
+        public GameObject[] maquinas;
 
         public bool Pronto { get; private set; }
 
@@ -494,6 +498,7 @@ namespace SmartChainCity.Cidade
         // As cercas e as placas dos sítios perto da câmera.
         readonly List<Matrix4x4> instCerca = new List<Matrix4x4>(), instPlaca = new List<Matrix4x4>();
         readonly Dictionary<int, GameObject> placas = new Dictionary<int, GameObject>();
+        readonly Dictionary<int, GameObject> maquinasNoSitio = new Dictionary<int, GameObject>();
         Material matCerca, matPlaca;
         Mesh cubo;
         Font fonte;
@@ -559,6 +564,43 @@ namespace SmartChainCity.Cidade
             placas[k] = go;
         }
 
+        /// <summary>
+        /// A máquina agrícola parada no sítio (só nos de lavoura, 70% deles, sorteio fixo pelo lote): 14 m para dentro da
+        /// porteira e 7 m para o lado, de frente para o fundo do sítio, um pouco torta.
+        /// </summary>
+        void Maquina(int k, Sitio0 s)
+        {
+            if (maquinasNoSitio.ContainsKey(k) || maquinas == null || maquinas.Length == 0 || !s.lavoura) return;
+            var h = (uint)s.lote * 2654435761u;
+            GameObject go = null;
+            var modelo = maquinas[(int)((h >> 12) % (uint)maquinas.Length)];
+            if ((h >> 8) % 100 < 70 && modelo)
+            {
+                var u = (s.c[1] - s.c[0]).normalized;
+                var dentro = ((s.c[2] + s.c[3]) / 2 - (s.c[0] + s.c[1]) / 2).normalized;
+                var pos = s.portao + dentro * 14f - u * 7f;
+                var frente = new Vector3(-dentro.x, 0, dentro.y);
+                var giro = (int)((h >> 4) % 50) - 25;
+                go = Instantiate(modelo, transform, false);
+                go.name = $"Máquina do sítio ({modelo.name})";
+                go.transform.SetPositionAndRotation(new Vector3(-pos.x, Chao(pos.x, pos.y), pos.y), Quaternion.Euler(0, giro, 0) * Quaternion.LookRotation(frente));
+            }
+            maquinasNoSitio[k] = go; // null também: o sorteio não sai de novo
+        }
+
+        /// <summary>A altura do chão desenhado (o Terrain que cobre o ponto da web); sem ele, a do relevo calculado.</summary>
+        float Chao(float x, float z)
+        {
+            var p = new Vector3(-x, 0, z);
+            foreach (var t in Terrain.activeTerrains)
+            {
+                var o = t.transform.position;
+                var tam = t.terrainData.size;
+                if (p.x >= o.x && p.x <= o.x + tam.x && p.z >= o.z && p.z <= o.z + tam.z) return o.y + t.SampleHeight(p);
+            }
+            return BaseY + Altura(x, z);
+        }
+
         /// <summary>As cercas e as placas dos sítios a até 250 m da câmera (as placas longe somem).</summary>
         void Cercas(Vector3 cam)
         {
@@ -577,6 +619,7 @@ namespace SmartChainCity.Cidade
                             if (Vector2.Distance(s.portao, new Vector2(wx, cam.z)) > 450 || !perto.Add(k)) continue;
                             Cerca(s);
                             Placa(k, s);
+                            Maquina(k, s);
                         }
             var longe = new List<int>();
             foreach (var kv in placas) if (!perto.Contains(kv.Key)) longe.Add(kv.Key);
@@ -584,6 +627,13 @@ namespace SmartChainCity.Cidade
             {
                 Destroy(placas[k]);
                 placas.Remove(k);
+            }
+            longe.Clear();
+            foreach (var kv in maquinasNoSitio) if (!perto.Contains(kv.Key)) longe.Add(kv.Key);
+            foreach (var k in longe)
+            {
+                if (maquinasNoSitio[k]) Destroy(maquinasNoSitio[k]);
+                maquinasNoSitio.Remove(k);
             }
         }
 

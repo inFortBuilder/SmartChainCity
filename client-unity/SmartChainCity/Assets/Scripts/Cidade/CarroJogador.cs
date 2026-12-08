@@ -27,6 +27,8 @@ namespace SmartChainCity.Cidade
         public GrafoRuas grafo;
         public Transito transito;
         public Sessao sessao;
+        [Tooltip("Os modelos de verdade do carro (Frota.cs) por modelo da conta; sem eles, o carro procedural.")]
+        public GameObject modeloHatch, modeloSedan, modeloSuper;
 
         const float Accel = 4, Freio = 8, Arrasto = 1.5f, Re = 4, Estercar = 0.5f, EntreEixos = 2.6f, Folga = 3.5f, Alcance = 3, ConfirmarS = 4, CamDist = 7;
 
@@ -102,7 +104,13 @@ namespace SmartChainCity.Cidade
             }
             var (p, h) = Vias.Along(faixa.pts, Mathf.Clamp(s, 2, faixa.comprimento - 2));
             if (carro) Destroy(carro);
-            carro = CarroMalha.Criar($"Meu carro ({v.rotulo})", CarroMalha.CorDoModelo(v.modelo), transform);
+            var modelo = v.modelo switch { "sedan" => modeloSedan, "super" => modeloSuper, _ => modeloHatch };
+            if (modelo)
+            {
+                carro = Instantiate(modelo, transform, false);
+                carro.name = $"Meu carro ({v.rotulo})";
+            }
+            else carro = CarroMalha.Criar($"Meu carro ({v.rotulo})", CarroMalha.CorDoModelo(v.modelo), transform);
             Atual = v;
             x = p.x; z = p.y; rumo = h; velocidade = 0; max = MaxDo(v.modelo);
             CarroMalha.Por(carro.transform, x, z, rumo);

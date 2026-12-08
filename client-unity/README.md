@@ -308,6 +308,54 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
 
 O ônibus e os pedestres do trânsito da web ficam para a etapa seguinte.
 
+### Frota de verdade (modelos grátis da Asset Store)
+
+O trânsito, o carro do jogador e os sítios usam modelos reais, todos grátis na Unity Asset Store. A licença é a Standard Unity Asset Store EULA: o modelo não pode ser redistribuído, então fica fora do git, em `SmartChainCity/Assets/_ThirdParty/Veiculos/`. Sem essa pasta (num clone novo ou no CI), o jogo continua com os carros procedurais (`CarroMalha.cs`) e os sítios ficam sem máquinas.
+
+| Tipo | Pacote (autor) |
+|---|---|
+| Carros | Realistic Mobile Car #26 Demo (Surdov Vadym), 1950s Classic Car #6 Variant (TheKnightsKing), Sport Car – 3D model (Andrej Mikuš) |
+| Picapes | Pickup model (Perfect Games): três pinturas |
+| Caminhões | Single Detailed Truck (VIS Games), Garbage Truck HQ (KrazyFX), ZIL 130 Military truck (JN 3D) |
+| Motos | Motorcycle Pack: Naked, Chopper, Police Bikes – Free (gameVgames): nove motos |
+| Tratores e máquinas | Farm Machinery Lite – Animated Tractors (VvedaStudio), Old Antique Farm Tractor (Gade Embossed) |
+
+**Para instalar,** adicione os pacotes à conta Unity ("Add to My Assets"), baixe-os no Package Manager (*My Assets*) e importe-os. Depois, mova as pastas de cada pacote para `Assets/_ThirdParty/Veiculos/` e rode **SmartChainCity → Montar Pittsburg**.
+
+**Também baixados, mas fora da frota:**
+- **HEAVY POLICE CAR** (3DRedBox): é um blindado futurista de 6 rodas, sem a forma de um carro real.
+- **Honda SUPER CUB C125**: não foi aceito. A licença da Honda proíbe colisões e qualquer interação com viaturas de polícia, o que o trânsito do jogo não garante.
+
+**O que o `MontarFrota.cs` (Editor) faz com cada modelo:** gera um prefab em `_ThirdParty/Veiculos/_Gerados` com:
+- a frente para +z, o comprimento real, a base no chão e o centro em (0, 0);
+- só as malhas e os LODs, sem scripts, luzes e colisores, mais um BoxCollider na caixa do veículo;
+- os materiais do Built-in convertidos para URP/Lit com as mesmas texturas, limitadas a 1024 px;
+- vidro escuro nas janelas que vinham sem material.
+
+**No trânsito** (`Transito.cs` e `Frota.cs`), o modelo é sorteado pelo peso:
+- carros e picapes são a maioria;
+- há alguns caminhões e motos, e um trator de vez em quando;
+- cada veículo tem o seu comprimento, usado na distância do IDM e na linha de parada, e a sua velocidade (o trator vai a 4–6 m/s).
+
+**No carro do jogador:** o Hatch é o sedã, o Sedã é o sedã esportivo e o Superesportivo é o esportivo.
+
+**Nos sítios** (`RegiaoCidade.cs`): 70% dos sítios de lavoura têm uma máquina parada perto da porteira, assentada na altura do Terrain. As máquinas são:
+- o trator com arado;
+- o trator com graneleiro;
+- os tratores grandes;
+- a plantadeira, a grade de discos e o pulverizador;
+- a carreta basculante;
+- o trator antigo.
+
+**Testado no Editor** em 2026-12-08:
+- **Frota:** 22 modelos.
+- **Variedade:** em 60 s de rua, passaram 14 modelos diferentes, até 9 veículos ao mesmo tempo, sem sobreposição.
+- **Semáforo,** em 120 s: 22 carros entraram no verde, 3 no amarelo e nenhum no vermelho.
+- **PARE:** 46 entradas, todas depois de parar.
+- **Carro do jogador:** o Superesportivo estacionou como o esportivo.
+- **Sítios:** o trator ficou assentado no chão do sítio.
+- **Console:** sem erros.
+
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - o turno de trabalho, os carros, a fazenda e a moradia;
@@ -428,6 +476,7 @@ Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móve
 | O que é | Onde | No git? |
 |---|---|---|
 | **Comprado** (CGTrader e outras lojas), licença Royalty Free | `SmartChainCity/Assets/_ThirdParty/CGTrader/<Categoria>/<NomeDoModelo>/` | **Não** (licença sem redistribuição, ADR-0017) |
+| **Grátis da Unity Asset Store** (Standard Unity Asset Store EULA) | `SmartChainCity/Assets/_ThirdParty/<Categoria>/` (os veículos: `_ThirdParty/Veiculos/`) | **Não** (a licença não permite redistribuir) |
 | **CC0** (Kenney, Quaternius, Poly Haven, ambientCG) | `SmartChainCity/Assets/Art/CC0/<Fonte>/` | Sim |
 | **Próprio ou encomendado** com cessão de direitos (o SCC Kit, o que pode ser vendido e virar NFT) | `SmartChainCity/Assets/Art/SCCKit/<Categoria>/` | Sim |
 | **Original pesado** baixado da loja (zip, `.max`, `.blend`, `.c4d`) | `.local/assets-brutos/<loja>/` na raiz do repositório, fora do Unity | Não |

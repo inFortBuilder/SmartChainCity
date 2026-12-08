@@ -11,7 +11,11 @@
 //   continua com um carro por vez, na ordem de chegada).
 // - Nascem numa faixa de rua de 5 m ou mais, entre 30 e 85 m do avatar e a 15 m dos outros, e somem a 110 m.
 //
-// PREMISSAS (as do carros.js): até 10 carros, 7 a 10 m/s; o carro tem 4,4 m; obstáculo a até 1,6 m do eixo da faixa.
+// - A frota de verdade (Frota.cs): carros, picapes, caminhões, motos e tratores da Asset Store, sorteados pelo peso,
+//   cada um com o seu comprimento e a sua velocidade. Sem os modelos no projeto, os carros procedurais (CarroMalha).
+//
+// PREMISSAS (as do carros.js): até 10 veículos, 7 a 10 m/s (o carro procedural); o carro procedural tem 4,4 m;
+// obstáculo a até 1,6 m do eixo da faixa.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -26,6 +30,8 @@ namespace SmartChainCity.Cidade
         public Sinalizacao sinalizacao;
         [Tooltip("Material de base dos carros (URP/Lit, um asset: vai no build).")]
         public Material baseCarro;
+        [Tooltip("Os veículos de verdade (MontarFrota.cs). Vazio: os carros procedurais.")]
+        public ModeloVeiculo[] frota;
 
         public int maximo = 10;
         const float Perto = 30, Nasce = 85, Some = 110, Comprimento = 4.4f, Lateral = 1.6f, MinLargura = 5;
@@ -33,6 +39,7 @@ namespace SmartChainCity.Cidade
         sealed class Carro
         {
             public GameObject go;
+            public float comp = Comprimento; // comprimento do veículo (m)
             public Vias.Faixa faixa;
             public List<Vector2> curva; // no cruzamento: a curva até `proxima`
             public float curvaComp;
@@ -50,6 +57,7 @@ namespace SmartChainCity.Cidade
         readonly Dictionary<int, Carro> cruzamentos = new Dictionary<int, Carro>(); // nó → carro que está passando
         readonly System.Random rand = new System.Random();
         float proximoNascer;
+        List<ModeloVeiculo> modelos;
 
         /// <summary>Quantos carros estão na cena (para os testes e o HUD).</summary>
         public int Quantos => carros.Count;
@@ -69,6 +77,12 @@ namespace SmartChainCity.Cidade
         public IEnumerable<(Vector2 pos, float rumo)> Posicoes()
         {
             foreach (var c in carros) yield return (c.pos, c.rumo);
+        }
+
+        /// <summary>Os veículos do trânsito com o comprimento (para os testes).</summary>
+        public IEnumerable<(Vector2 pos, float rumo, float comp, string nome)> Veiculos()
+        {
+            foreach (var c in carros) yield return (c.pos, c.rumo, c.comp, c.go ? c.go.name : "");
         }
 
         void Awake()
@@ -139,10 +153,21 @@ namespace SmartChainCity.Cidade
                 var longe = true;
                 foreach (var o in carros) if (Vector2.Distance(o.pos, p) < 15) { longe = false; break; }
                 if (!longe) continue;
-                var cor = CarroMalha.Cores[rand.Next(CarroMalha.Cores.Length)];
-                var c = new Carro { faixa = f, s = s, v0 = 7 + (float)rand.NextDouble() * 3, pos = p, rumo = h };
+                modelos ??= Frota.Validos(frota);
+                var m = Frota.Sortear(modelos, rand);
+                var c = new Carro { faixa = f, s = s, pos = p, rumo = h };
+                if (m != null)
+                {
+                    c.v0 = m.vMin + (float)rand.NextDouble() * (m.vMax - m.vMin);
+                    c.comp = m.comprimento;
+                    c.go = Frota.Criar(m, "Trânsito", transform);
+                }
+                else
+                {
+                    c.v0 = 7 + (float)rand.NextDouble() * 3;
+                    c.go = CarroMalha.Criar("Carro do trânsito", CarroMalha.Cores[rand.Next(CarroMalha.Cores.Length)], transform);
+                }
                 c.v = c.v0 * 0.7f;
-                c.go = CarroMalha.Criar("Carro do trânsito", cor, transform);
                 CarroMalha.Por(c.go.transform, p.x, p.y, h);
                 carros.Add(c);
                 return;
@@ -166,14 +191,14 @@ namespace SmartChainCity.Cidade
                 else if (!naCurva && o.curva == null && c.proxima != null && o.faixa == c.proxima) d = restante + o.s;
                 else if (!naCurva && o.curva != null && o.faixa == c.faixa) d = restante + o.s; // já passando pelo cruzamento
                 else continue;
-                d -= Comprimento;
+                d -= (c.comp + o.comp) * 0.5f;
                 if (d < gap) { gap = d; dvLider = c.v - o.v; }
             }
             // Obstáculos parados: o avatar e o carro do jogador, se estiverem na faixa à frente (até 14 m).
             foreach (var ob in Obstaculos(avatar))
             {
                 var (ok, d) = AFrente(c, ob, 14f);
-                if (ok && d - Comprimento * 0.5f < gap) { gap = d - Comprimento * 0.5f; dvLider = c.v; }
+                if (ok && d - c.comp * 0.5f < gap) { gap = d - c.comp * 0.5f; dvLider = c.v; }
             }
             // Cruzamento ocupado por outro carro: espera 1 m antes do fim da faixa.
             if (!naCurva && Ocupado(c, c.faixa.para))
@@ -239,12 +264,12 @@ namespace SmartChainCity.Cidade
             var px = c.proxima;
             if (px == null) return false;
             var r2 = sinalizacao.RegraDo(px.para);
-            if (r2.tipo != Sinalizacao.Controle.Semaforo || !r2.linha.TryGetValue(px.trecho, out var l2) || px.comprimento > l2 + Comprimento + 2) return false;
+            if (r2.tipo != Sinalizacao.Controle.Semaforo || !r2.linha.TryGetValue(px.trecho, out var l2) || px.comprimento > l2 + c.comp + 2) return false;
             var luz2 = Sinalizacao.LuzDoEixo(r2.eixo[px.trecho]);
             if (luz2 == Sinalizacao.Luz.Verde) return false;
             var r1 = sinalizacao.RegraDo(c.faixa.para);
             var l1 = r1.linha.TryGetValue(c.faixa.trecho, out var lin1) ? lin1 : 1f;
-            dLinha = c.faixa.comprimento - l1 - Comprimento / 2 - c.s;
+            dLinha = c.faixa.comprimento - l1 - c.comp / 2 - c.s;
             if (dLinha < -1f || dLinha > 40f) return false;
             return luz2 == Sinalizacao.Luz.Vermelho || dLinha > c.v * c.v / (2 * 3f);
         }
@@ -256,7 +281,7 @@ namespace SmartChainCity.Cidade
             var no = c.faixa.para;
             var regra = sinalizacao.RegraDo(no);
             if (regra.tipo == Sinalizacao.Controle.Livre || !regra.linha.TryGetValue(c.faixa.trecho, out var linha)) return false;
-            dLinha = c.faixa.comprimento - linha - Comprimento / 2 - c.s;
+            dLinha = c.faixa.comprimento - linha - c.comp / 2 - c.s;
             if (dLinha > 40f) return false;
             if (regra.tipo == Sinalizacao.Controle.Semaforo)
             {
