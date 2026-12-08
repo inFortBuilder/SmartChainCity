@@ -431,6 +431,8 @@ namespace SmartChainCity.Cidade
             return 1 - S(4, 28, d);
         }
 
+        Transform paiEstradas;
+
         /// <summary>As estradas de terra: fitas de 6 m (uma malha por estrada), 12 cm acima do chão.</summary>
         void Estradas()
         {
@@ -441,7 +443,7 @@ namespace SmartChainCity.Cidade
                 mat = new Material(materialBase) { name = "Estrada de terra" };
                 mat.SetColor("_BaseColor", new Color(0.55f, 0.44f, 0.32f));
             }
-            var pai = new GameObject("Estradas de terra").transform;
+            var pai = paiEstradas = new GameObject("Estradas de terra").transform;
             pai.SetParent(transform, false);
             foreach (var e in estradas)
             {
@@ -905,6 +907,9 @@ namespace SmartChainCity.Cidade
             var cam = Camera.main;
             if (!cam) return;
             var p = cam.transform.position;
+            // De longe, o LOD do terreno sobe uns metros acima da estrada (12 cm): a fita sobe junto com a câmera.
+            // No chão não muda nada; com o mapa a 2 km, sobe 3,5 m.
+            if (paiEstradas) paiEstradas.localPosition = new Vector3(0, Mathf.Clamp((p.y - BaseY - 50) * 0.0018f, 0, 4), 0);
             // Só com a câmera baixa (no street view ou o mapa bem perto do chão).
             if (p.y - BaseY > 400) return;
             if (float.IsNaN(ultimoCentro.x) || Vector2.Distance(new Vector2(p.x, p.z), new Vector2(ultimoCentro.x, ultimoCentro.z)) > 25f)
