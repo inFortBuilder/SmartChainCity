@@ -5,7 +5,7 @@
 // - Cruzamento com avenida: semáforo de braço (mast arm) em cada chegada, com um grupo focal sobre a faixa e outro no
 //   poste; os dois eixos do cruzamento se alternam em verde, amarelo e vermelho.
 // - Ao longo das ruas: a placa de velocidade (SPEED LIMIT, R2-1) logo depois de cada cruzamento.
-// Tudo sai do grafo das ruas (GrafoRuas.cs), num raio em volta do avatar, refeito a cada 30 m andados. As placas e os
+// Tudo sai do grafo das ruas (GrafoRuas.cs), num raio em volta do avatar, refeito a cada 40 m andados. As placas e os
 // semáforos são modelados aqui, nas medidas do MUTCD; o texto das placas é um TextMesh.
 //
 // PREMISSAS: linhas de 12 cm (a dupla com 10 cm entre elas); tracejado de 3 m a cada 12 m; linha de parada de 45 cm,
@@ -38,7 +38,8 @@ namespace SmartChainCity.Cidade
 
         [Tooltip("Raio em volta do avatar (m).")]
         public float raio = 160f;
-        public float refazA = 30f;
+        [Tooltip("Refaz a cada tantos metros andados (fora do passo de 30 m da calçada, para não somar no mesmo quadro).")]
+        public float refazA = 40f;
 
         public const float Avenida = 14f, Ciclo = 60f, Verde = 26f, AmareloS = 4f;
 

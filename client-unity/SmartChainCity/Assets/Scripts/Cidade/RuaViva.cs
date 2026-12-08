@@ -126,6 +126,11 @@ namespace SmartChainCity.Cidade
                 return;
             }
             AcenderLuzes();
+            if (etapas != null)
+            {
+                if (!etapas.MoveNext()) etapas = null;
+                return;
+            }
             if (tarefa != null)
             {
                 if (!tarefa.IsCompleted) return;
@@ -140,6 +145,11 @@ namespace SmartChainCity.Cidade
             var ruas = cidade.Ruas;
             var y = CidadePittsburg.AlturaRuas;
             var c = cidade;
+            if (emEtapas)
+            {
+                etapas = Etapas(p);
+                return;
+            }
             tarefa = CidadePittsburg.Rodar(() =>
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -149,6 +159,64 @@ namespace SmartChainCity.Cidade
                 var (postes, arvores) = Calcada.PorMobiliario(g);
                 return new Resultado { grade = g, malha = m, faixas = f, postes = postes, arvores = arvores, ms = (float)sw.Elapsed.TotalMilliseconds };
             });
+        }
+
+        /// <summary>
+        /// No build Web não há thread de fundo: a montagem roda na thread do jogo, uma parte por quadro (a grade, a
+        /// malha, as faixas e o mobiliário), em vez de travar um quadro inteiro com tudo.
+        /// </summary>
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.NonSerialized] public bool emEtapas = true;
+#else
+        [System.NonSerialized] public bool emEtapas = false;
+#endif
+        System.Collections.IEnumerator etapas;
+
+        System.Collections.IEnumerator Etapas(Vector2 p)
+        {
+            var ruas = cidade.Ruas;
+            var y = CidadePittsburg.AlturaRuas;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var maior = 0.0;
+            var qual = "";
+            var quadros = 0;
+            double Marca(string etapa)
+            {
+                var ms = sw.Elapsed.TotalMilliseconds;
+                if (ms > maior)
+                {
+                    maior = ms;
+                    qual = etapa;
+                }
+                quadros++;
+                sw.Restart();
+                return ms;
+            }
+            var total = 0.0;
+            // A grade é a parte mais pesada: vai em blocos de 45 linhas (de 360), um bloco por quadro.
+            Calcada.Grade g = null;
+            foreach (var passo in Calcada.MontarGradeEmPassos(ruas.EhRua, p.x, p.y, cidade.Bloqueado, 45))
+            {
+                total += Marca("grade");
+                g = passo;
+                yield return null;
+                sw.Restart();
+            }
+            var m = Calcada.MontarMalha(g, y + Calcada.MeioFio, y, ruas.EhRua, cidade.Bloqueado);
+            total += Marca("malha");
+            yield return null;
+            sw.Restart();
+            var f = Calcada.AcharFaixas(g);
+            total += Marca("faixas");
+            yield return null;
+            sw.Restart();
+            var (postes, arvores) = Calcada.PorMobiliario(g);
+            total += Marca("mobiliário");
+            yield return null;
+            sw.Restart();
+            Aplicar(new Resultado { grade = g, malha = m, faixas = f, postes = postes, arvores = arvores, ms = (float)total });
+            Marca("aplicar");
+            Debug.Log($"[Rua] em etapas: {quadros} quadros; o mais pesado levou {maior:0} ms ({qual})");
         }
 
         void AcenderLuzes()

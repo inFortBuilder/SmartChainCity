@@ -43,6 +43,18 @@ namespace SmartChainCity.Cidade
 
         public static Grade MontarGrade(Func<float, float, bool> isRoad, float cx, float cz, Func<float, float, bool> blocked)
         {
+            Grade g = null;
+            foreach (var passo in MontarGradeEmPassos(isRoad, cx, cz, blocked, 0)) g = passo ?? g;
+            return g;
+        }
+
+        /// <summary>
+        /// A mesma grade, devolvida aos pedaços para quem não tem thread de fundo (o build Web): devolve null depois de
+        /// cada bloco de linhas (0 = sem pausas) e a grade pronta no fim.
+        /// </summary>
+        public static IEnumerable<Grade> MontarGradeEmPassos(Func<float, float, bool> isRoad, float cx, float cz, Func<float, float, bool> blocked, int linhas)
+        {
+            bool Pausa(int r) => linhas > 0 && r % linhas == linhas - 1;
             var n = (int)Math.Ceiling(Raio * 2 / Celula);
             // Alinhada a múltiplos da célula no mundo: refazer em outro centro dá as mesmas células (e o mesmo sorteio).
             var x0 = (float)Math.Floor((cx - n * Celula / 2) / Celula) * Celula;
@@ -51,45 +63,54 @@ namespace SmartChainCity.Cidade
             var dist = new float[n * n];
             for (var i = 0; i < dist.Length; i++) dist[i] = float.PositiveInfinity;
             for (var r = 0; r < n; r++)
-            for (var c = 0; c < n; c++)
+            {
+                for (var c = 0; c < n; c++)
                 if (isRoad(x0 + (c + 0.5f) * Celula, z0 + (r + 0.5f) * Celula))
                 {
                     kind[r * n + c] = 1;
                     dist[r * n + c] = 0;
                 }
+                if (Pausa(r)) yield return null;
+            }
             var sx = new float[n * n];
             var sz = new float[n * n];
             for (var i = 0; i < sx.Length; i++) sx[i] = sz[i] = float.NaN;
             int[] dcs = { 1, -1, 0, 0 }, drs = { 0, 0, 1, -1 };
             for (var r = 0; r < n; r++)
-            for (var c = 0; c < n; c++)
             {
-                var k = r * n + c;
-                if (kind[k] == 1) continue;
-                for (var q = 0; q < 4; q++)
+                if (Pausa(r)) yield return null;
+                for (var c = 0; c < n; c++)
                 {
-                    int dc = dcs[q], dr = drs[q], cc = c + dc, rr = r + dr;
-                    if (cc < 0 || rr < 0 || cc >= n || rr >= n || kind[rr * n + cc] != 1) continue;
-                    // Bissecção do centro desta célula (fora) até o da vizinha (rua).
-                    float lo = 0, hi = 1;
-                    for (var i = 0; i < 6; i++)
+                    var k = r * n + c;
+                    if (kind[k] == 1) continue;
+                    for (var q = 0; q < 4; q++)
                     {
-                        var m = (lo + hi) / 2;
-                        if (isRoad(x0 + (c + 0.5f + dc * m) * Celula, z0 + (r + 0.5f + dr * m) * Celula)) hi = m;
-                        else lo = m;
-                    }
-                    var t = (lo + hi) / 2;
-                    if (t < dist[k])
-                    {
-                        dist[k] = t;
-                        sx[k] = c + dc * t;
-                        sz[k] = r + dr * t;
+                        int dc = dcs[q], dr = drs[q], cc = c + dc, rr = r + dr;
+                        if (cc < 0 || rr < 0 || cc >= n || rr >= n || kind[rr * n + cc] != 1) continue;
+                        // Bissecção do centro desta célula (fora) até o da vizinha (rua).
+                        float lo = 0, hi = 1;
+                        for (var i = 0; i < 6; i++)
+                        {
+                            var m = (lo + hi) / 2;
+                            if (isRoad(x0 + (c + 0.5f + dc * m) * Celula, z0 + (r + 0.5f + dr * m) * Celula)) hi = m;
+                            else lo = m;
+                        }
+                        var t = (lo + hi) / 2;
+                        if (t < dist[k])
+                        {
+                            dist[k] = t;
+                            sx[k] = c + dc * t;
+                            sz[k] = r + dr * t;
+                        }
                     }
                 }
             }
+            // Só a faixa da calçada (3 m) e a beira dela usam a distância: depois de 5 m a vizinha não espalha mais.
+            // Dentro do corte o resultado é o mesmo; fora, a célula fica com infinito e não vira calçada nem árvore.
+            const float corte = Largura / Celula + 4;
             void Relax(int k, int j)
             {
-                if (float.IsNaN(sx[j]) || kind[k] == 1) return;
+                if (float.IsNaN(sx[j]) || kind[k] == 1 || dist[j] > corte) return;
                 var d = (float)Math.Sqrt(Sq(k % n - sx[j]) + Sq(k / n - sz[j]));
                 if (d < dist[k])
                 {
@@ -112,6 +133,7 @@ namespace SmartChainCity.Cidade
                     }
                 }
                 for (var c = n - 2; c >= 0; c--) Relax(r * n + c, r * n + c + 1);
+                if (Pausa(r)) yield return null;
             }
             for (var r = n - 1; r >= 0; r--)
             {
@@ -127,24 +149,28 @@ namespace SmartChainCity.Cidade
                     }
                 }
                 for (var c = 1; c < n; c++) Relax(r * n + c, r * n + c - 1);
+                if (Pausa(n - 1 - r)) yield return null;
             }
             var maxCells = Largura / Celula;
             var blk = new byte[n * n];
             var calcada = 0;
             for (var r = 0; r < n; r++)
-            for (var c = 0; c < n; c++)
             {
-                var k = r * n + c;
-                if (kind[k] != 0 || dist[k] > maxCells) continue;
-                if (blocked != null && blocked(x0 + (c + 0.5f) * Celula, z0 + (r + 0.5f) * Celula))
+                if (Pausa(r)) yield return null;
+                for (var c = 0; c < n; c++)
                 {
-                    blk[k] = 1;
-                    continue;
+                    var k = r * n + c;
+                    if (kind[k] != 0 || dist[k] > maxCells) continue;
+                    if (blocked != null && blocked(x0 + (c + 0.5f) * Celula, z0 + (r + 0.5f) * Celula))
+                    {
+                        blk[k] = 1;
+                        continue;
+                    }
+                    kind[k] = 2;
+                    calcada++;
                 }
-                kind[k] = 2;
-                calcada++;
             }
-            return new Grade { n = n, x0 = x0, z0 = z0, cell = Celula, cx = cx, cz = cz, kind = kind, dist = dist, blk = blk, maxCells = maxCells, calcada = calcada };
+            yield return new Grade { n = n, x0 = x0, z0 = z0, cell = Celula, cx = cx, cz = cz, kind = kind, dist = dist, blk = blk, maxCells = maxCells, calcada = calcada };
         }
 
         static float Sq(float v) => v * v;

@@ -82,7 +82,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - O `Calcada.cs` é o porte para C# das funções puras da web, com os mesmos números: `buildSidewalkGrid` e `sidewalkMesh` do `streetview.js`, `findCrosswalks` do `faixas.js`, e `placeFurniture` e `cellHash` do `mobiliario.js`. Elas rodam nas coordenadas do Three.js; o desenho troca o sinal do x e inverte a ordem dos triângulos.
   - **"É rua?"** vem do `RuasIndice.cs`: os triângulos da camada `roads` numa grade de 8 m, mais o anel das rotatórias. A camada `roads` já tem as curvas e as esquinas arredondadas do `city-streets-lots.js`. A ilha das rotatórias e a base do Centro Administrativo não viram calçada.
   - A calçada tem colisor: o avatar sobe o meio-fio. À noite, a luminária do poste acende.
-- **Sinalização** (`Sinalizacao.cs`), no padrão americano (MUTCD), como na Pittsburg real. Sai do grafo das ruas, num raio de 160 m em volta do avatar, refeita a cada 30 m:
+- **Sinalização** (`Sinalizacao.cs`), no padrão americano (MUTCD), como na Pittsburg real. Sai do grafo das ruas, num raio de 160 m em volta do avatar, refeita a cada 40 m:
   - **Pintura:** a linha dupla amarela no meio das ruas de mão dupla, o tracejado branco entre as faixas das avenidas (3 m a cada 12 m) e a linha de parada antes da faixa de pedestre, na metade da rua de quem chega.
   - **Cruzamento de ruas comuns:** PARE (STOP de 75 cm, com a plaqueta ALL-WAY) em todas as chegadas.
   - **Cruzamento com avenida (14 m ou mais):** semáforo de braço em cada chegada, com um grupo focal sobre a faixa e outro no poste. Os dois eixos se alternam num ciclo de 60 s: 26 s de verde e 4 s de amarelo para cada um.
