@@ -65,8 +65,8 @@ namespace SmartChainCity.Servicos
             public bool Ok => status >= 200 && status < 300 && erro == null;
         }
 
-        /// <summary>Chama `base + caminho` com JSON (corpo opcional) e o token (opcional).</summary>
-        public static IEnumerator Chamar(string baseUrl, string caminho, string metodo, object corpo, string token, Action<Resposta> pronto)
+        /// <summary>Chama `base + caminho` com JSON (corpo opcional), o token (opcional) e a Idempotency-Key (opcional).</summary>
+        public static IEnumerator Chamar(string baseUrl, string caminho, string metodo, object corpo, string token, Action<Resposta> pronto, string chave = null)
         {
             LerParametros();
             using (var req = new UnityWebRequest(baseUrl.TrimEnd('/') + caminho, metodo))
@@ -79,6 +79,7 @@ namespace SmartChainCity.Servicos
                 }
                 req.SetRequestHeader("Accept", "application/json");
                 if (!string.IsNullOrEmpty(token)) req.SetRequestHeader("Authorization", "Bearer " + token);
+                if (!string.IsNullOrEmpty(chave)) req.SetRequestHeader("Idempotency-Key", chave);
                 req.timeout = 15;
                 yield return req.SendWebRequest();
                 var r = new Resposta { status = req.responseCode };

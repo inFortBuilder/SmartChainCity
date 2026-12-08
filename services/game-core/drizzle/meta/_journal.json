@@ -183,6 +183,13 @@
       "when": 1795956387569,
       "tag": "0025_loja_temporada",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796764851312,
+      "tag": "0026_onibus",
+      "breakpoints": true
     }
   ]
 }

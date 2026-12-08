@@ -8,6 +8,7 @@ import { sitterSplit } from '../domain/sitter.js';
 import type { Championship, ChampionshipPayer, ChampionshipResult, Member } from '../domain/championship.js';
 import type { VehiclePayer } from '../domain/vehicle.js';
 import type { Race, RacePayer } from '../domain/race.js';
+import type { BusPayer, BusTrip } from '../domain/bus.js';
 import type { GamePassPayer } from '../domain/events.js';
 import type { FarmPayer } from '../domain/farm.js';
 import type { Payer, Shift } from '../domain/shift.js';
@@ -21,7 +22,7 @@ import type { Payer, Shift } from '../domain/shift.js';
 /** Escrow do campeonato no ledger: o id de sistema só aceita letras, números e _ (AAAA-MM → championship_AAAA_MM). */
 const escrowOf = (month: string) => `championship_${month.replace('-', '_')}`;
 
-export class EconomyPayer implements Payer, MealPayer, HospitalPayer, ChampionshipPayer, VehiclePayer, RacePayer, GamePassPayer, FarmPayer {
+export class EconomyPayer implements Payer, MealPayer, HospitalPayer, ChampionshipPayer, VehiclePayer, RacePayer, GamePassPayer, FarmPayer, BusPayer {
   constructor(
     private readonly baseUrl: string,
     private readonly token: string,
@@ -276,6 +277,47 @@ export class EconomyPayer implements Payer, MealPayer, HospitalPayer, Championsh
     if (error === null) return;
     if (error === 'insufficient_funds') throw new AppError('pool_empty', 'O pool P2E está sem saldo para o prêmio.', 503);
     throw new AppError('ledger_unavailable', 'O ledger recusou o prêmio.', 502);
+  }
+
+  /** Passagem do ônibus na rua: do jogador para a queima `transit`. */
+  async chargeBusFare(trip: BusTrip, requestId?: string) {
+    const error = await this.post(
+      `bus-fare:${trip.id}`,
+      {
+        kind: 'bus_fare',
+        ref_type: 'bus_trip',
+        ref_id: trip.id,
+        legs: [
+          { owner_type: 'player', owner_id: trip.accountId, currency: 'THALER', amount: `-${trip.fareCents}` },
+          { owner_type: 'burn', owner_id: 'transit', currency: 'THALER', amount: `${trip.fareCents}` },
+        ],
+      },
+      requestId,
+    );
+    if (error === null) return;
+    if (error === 'insufficient_funds') throw new AppError('insufficient_thaler', 'THALER insuficiente para a passagem.', 409);
+    throw new AppError('ledger_unavailable', 'O ledger recusou a passagem.', 502);
+  }
+
+  /** Bônus do transporte público: do pool P2E para o jogador, como o prêmio da corrida (emissão). */
+  async payBusBonus(trip: BusTrip, requestId?: string) {
+    if (trip.bonusCents <= 0n) return;
+    const error = await this.post(
+      `bus-bonus:${trip.id}`,
+      {
+        kind: 'bus_bonus',
+        ref_type: 'bus_trip',
+        ref_id: trip.id,
+        legs: [
+          { owner_type: 'pool', owner_id: 'p2e', currency: 'THALER', amount: `-${trip.bonusCents}` },
+          { owner_type: 'player', owner_id: trip.accountId, currency: 'THALER', amount: `${trip.bonusCents}` },
+        ],
+      },
+      requestId,
+    );
+    if (error === null) return;
+    if (error === 'insufficient_funds') throw new AppError('pool_empty', 'O pool P2E está sem saldo para o bônus.', 503);
+    throw new AppError('ledger_unavailable', 'O ledger recusou o bônus.', 502);
   }
 
   /** Recompra da agência: da conta de sistema da agência para o jogador. */

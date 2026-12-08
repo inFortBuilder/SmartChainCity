@@ -13,6 +13,8 @@
 //
 // - A frota de verdade (Frota.cs): carros, picapes, caminhões e motos da Asset Store (os tratores só nos sítios), pelo peso,
 //   cada um com o seu comprimento e a sua velocidade. Sem os modelos no projeto, os carros procedurais (CarroMalha).
+// - Os ônibus das linhas (LinhasOnibus.cs) andam aqui também, mas pela rota da linha (e não pelo sorteio no cruzamento),
+//   param 8 s em cada ponto com as portas abertas e não somem longe do avatar: só ficam invisíveis a mais de 300 m.
 //
 // PREMISSAS (as do carros.js): até 10 veículos, 7 a 10 m/s (o carro procedural); o carro procedural tem 4,4 m;
 // obstáculo a até 1,6 m do eixo da faixa.
@@ -34,7 +36,7 @@ namespace SmartChainCity.Cidade
         public ModeloVeiculo[] frota;
 
         public int maximo = 10;
-        const float Perto = 30, Nasce = 85, Some = 110, Comprimento = 4.4f, Lateral = 1.6f, MinLargura = 5;
+        const float Perto = 30, Nasce = 85, Some = 110, Comprimento = 4.4f, Lateral = 1.6f, MinLargura = 5, VerOnibus = 300;
 
         sealed class Carro
         {
@@ -54,6 +56,7 @@ namespace SmartChainCity.Cidade
             public bool motorista; // já tem (ou não terá) o motorista sentado
             public Luzes luzes;
             public float vAntes;
+            public LinhasOnibus.Onibus bus; // um ônibus de linha
         }
 
         readonly List<Carro> carros = new List<Carro>();
@@ -108,9 +111,21 @@ namespace SmartChainCity.Cidade
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
             var avatar = CidadePittsburg.ParaWeb(Centro());
             // Some quem ficou longe; nasce quem falta (um a cada 0,4 s).
+            var soltos = 0;
             for (var i = carros.Count - 1; i >= 0; i--)
-                if (Vector2.Distance(carros[i].pos, avatar) > Some) Remover(i);
-            if (carros.Count < maximo && Time.time >= proximoNascer)
+            {
+                var c = carros[i];
+                if (c.bus != null)
+                {
+                    // O ônibus de linha continua rodando; longe, só não aparece.
+                    var ver = Vector2.Distance(c.pos, avatar) < VerOnibus;
+                    if (c.go.activeSelf != ver) c.go.SetActive(ver);
+                    continue;
+                }
+                if (Vector2.Distance(c.pos, avatar) > Some) Remover(i);
+                else soltos++;
+            }
+            if (soltos < maximo && Time.time >= proximoNascer)
             {
                 proximoNascer = Time.time + 0.4f;
                 Nascer(avatar);
@@ -119,7 +134,7 @@ namespace SmartChainCity.Cidade
             Bonecos.Carregar(this);
             if (Bonecos.Pronto)
                 foreach (var c in carros)
-                    if (!c.motorista && c.go)
+                    if (!c.motorista && c.go && c.go.activeInHierarchy)
                     {
                         c.motorista = true;
                         var cab = c.go.GetComponent<Cabine>();
@@ -150,8 +165,21 @@ namespace SmartChainCity.Cidade
         {
             var c = carros[i];
             if (c.noReservado >= 0 && cruzamentos.TryGetValue(c.noReservado, out var r) && r == c) cruzamentos.Remove(c.noReservado);
+            if (c.bus != null) c.bus.vivo = false;
             Destroy(c.go);
             carros.RemoveAt(i);
+        }
+
+        /// <summary>Põe um ônibus de linha (LinhasOnibus.cs) na faixa `o.indice` da rota, a `s` m do começo dela.</summary>
+        public void AdicionarOnibus(LinhasOnibus.Onibus o, float comp, float v0, float s)
+        {
+            var f = o.linha.rota[o.indice];
+            var (p, h) = Vias.Along(f.pts, s);
+            var c = new Carro { faixa = f, s = s, pos = p, rumo = h, comp = comp, v0 = v0, v = 0, bus = o, go = o.go };
+            c.luzes = o.go.GetComponent<Luzes>();
+            o.pos = p;
+            CarroMalha.Por(o.go.transform, p.x, p.y, h);
+            carros.Add(c);
         }
 
         void Nascer(Vector2 avatar)
@@ -234,6 +262,11 @@ namespace SmartChainCity.Cidade
                 if (g < gap) { gap = g; dvLider = c.v; }
                 c.esperando = c.v < 0.3f;
             }
+            if (c.bus != null && !naCurva && PontoDoOnibus(c, dt, out var dPonto))
+            {
+                var g = Mathf.Max(0.05f, dPonto + Vias.S0);
+                if (g < gap) { gap = g; dvLider = c.v; }
+            }
             var a = Vias.Idm(c.v, c.v0, gap, dvLider);
             c.v = Mathf.Max(0, c.v + a * dt);
             if (gap < 0.5f) c.v = 0;
@@ -242,7 +275,7 @@ namespace SmartChainCity.Cidade
             if (!naCurva && c.s >= c.faixa.comprimento)
             {
                 // Fim da faixa: escolhe a próxima (se ainda não) e entra na curva, reservando o cruzamento.
-                c.proxima ??= Vias.Proxima(grafo, c.faixa, rand)?.faixa;
+                c.proxima ??= ProximaFaixa(c);
                 if (c.proxima == null) { c.s = c.faixa.comprimento; c.v = 0; }
                 else
                 {
@@ -254,12 +287,13 @@ namespace SmartChainCity.Cidade
                 }
             }
             else if (!naCurva && c.proxima == null && c.faixa.comprimento - c.s < 30)
-                c.proxima = Vias.Proxima(grafo, c.faixa, rand)?.faixa; // escolhe a saída com antecedência
+                c.proxima = ProximaFaixa(c); // escolhe a saída com antecedência
             if (c.curva != null && c.s >= c.curvaComp)
             {
                 c.s -= c.curvaComp;
                 c.faixa = c.proxima;
                 c.proxima = null;
+                if (c.bus != null) c.bus.indice = (c.bus.indice + 1) % c.bus.linha.rota.Count;
                 c.curva = null;
                 if (c.noReservado >= 0 && cruzamentos.TryGetValue(c.noReservado, out var r) && r == c) cruzamentos.Remove(c.noReservado);
                 c.noReservado = -1;
@@ -267,7 +301,48 @@ namespace SmartChainCity.Cidade
             var (p, h) = c.curva != null ? Vias.Along(c.curva, c.s) : Vias.Along(c.faixa.pts, c.s);
             c.pos = p;
             c.rumo = h;
+            if (c.bus != null) c.bus.pos = p;
             CarroMalha.Por(c.go.transform, p.x, p.y, h);
+        }
+
+        /// <summary>A faixa seguinte: a da rota (o ônibus de linha) ou a sorteada no cruzamento.</summary>
+        Vias.Faixa ProximaFaixa(Carro c)
+        {
+            if (c.bus == null) return Vias.Proxima(grafo, c.faixa, rand)?.faixa;
+            var rota = c.bus.linha.rota;
+            return rota[(c.bus.indice + 1) % rota.Count];
+        }
+
+        /// <summary>
+        /// O ônibus tem de parar num ponto desta faixa? Devolve a distância até o lugar de parar (o meio do ônibus no
+        /// ponto). Parado ali, abre as portas, espera 8 s (ou enquanto a viagem do jogador segurar), fecha e segue.
+        /// </summary>
+        bool PontoDoOnibus(Carro c, float dt, out float d)
+        {
+            d = 0;
+            var o = c.bus;
+            foreach (var p in o.linha.paradas)
+            {
+                if (p.rota != o.indice || p.ponto.indice == o.ultimo) continue;
+                d = p.s - c.s;
+                if (d < -3f) { o.ultimo = p.ponto.indice; continue; } // passou (nasceu depois do ponto)
+                if (d > 60f) return false;
+                if (Mathf.Abs(d) < 1.5f && c.v < 0.3f)
+                {
+                    if (o.parado != p.ponto.indice) { o.parado = p.ponto.indice; o.espera = 0; }
+                    o.espera += dt;
+                    var fechar = o.espera >= LinhasOnibus.Parada && !o.segurar;
+                    if (o.portas) o.portas.Abrir(!fechar);
+                    if (fechar && (!o.portas || o.portas.Fechada))
+                    {
+                        o.ultimo = p.ponto.indice;
+                        o.parado = -1;
+                        return false;
+                    }
+                }
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace SmartChainCity.Cidade
 {
-    public enum TipoVeiculo { Carro, Caminhao, Moto, Agricola }
+    public enum TipoVeiculo { Carro, Caminhao, Moto, Agricola, Onibus }
 
     [Serializable]
     public class ModeloVeiculo

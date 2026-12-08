@@ -355,6 +355,29 @@ export const seasonItem = game.table(
 );
 
 /** GamePass (E3.10): o nível da conta em cada temporada. */
+// Viagens de ônibus no street view: passagem na saída, bônus na chegada (até 5 por dia na conta).
+export const busTrip = game.table(
+  'bus_trip',
+  {
+    id: uuid('id').primaryKey(),
+    avatarId: uuid('avatar_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    day: text('day').notNull(),
+    line: text('line').notNull(),
+    fromStop: integer('from_stop').notNull(),
+    toStop: integer('to_stop').notNull(),
+    fareCents: numeric('fare_cents', { precision: 38, scale: 0 }).notNull(),
+    bonusCents: numeric('bonus_cents', { precision: 38, scale: 0 }).notNull(),
+    status: text('status').notNull(),
+    boardedAt: timestamptz('boarded_at').notNull(),
+    arrivedAt: timestamptz('arrived_at'),
+  },
+  (t) => [
+    index('bus_trip_account_day_idx').on(t.accountId, t.day),
+    check('bus_trip_status_check', sql`${t.status} in ('riding', 'arrived', 'done')`),
+  ],
+);
+
 export const gamePass = game.table(
   'game_pass',
   {

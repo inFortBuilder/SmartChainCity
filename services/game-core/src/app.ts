@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { AppError, bearerToken, observe, requireServiceToken, serverOptions, verifyAccessToken } from '@scc/shared';
 import cors from '@fastify/cors';
@@ -162,6 +162,7 @@ import {
   repairCents,
   settleRace,
 } from './domain/race.js';
+import { BUS_BONUS_CENTS, BUS_BONUS_PER_DAY, BUS_FARE_CENTS, BUS_MIN_RIDE_MS, type BusPayer, type BusTripStore, busDay, checkArrival, checkBoard, newTrip, settleTrip, tripDto } from './domain/bus.js';
 import { ACTIVITIES, COOLDOWN_MS, OWNER_SHARE_BPS, type VenueDirectory, applyLeisure, checkActivity, leisureDto } from './domain/leisure.js';
 import {
   CURE_CHANCE,
@@ -384,7 +385,7 @@ export async function buildApp(
   /** Campeonato de futebol de botão (E3.3). Sem ele, as rotas do campeonato respondem 503. */
   championships: { store: ChampionshipStore; payer: ChampionshipPayer } | null = null,
   /** Veículos (E3.5): agência e IPVA. Sem ele, as rotas de veículos respondem 503. */
-  vehicles: { store: VehicleStore; payer: VehiclePayer & RacePayer; races?: RaceStore } | null = null,
+  vehicles: { store: VehicleStore; payer: VehiclePayer & RacePayer; races?: RaceStore; bus?: { trips: BusTripStore; payer: BusPayer } } | null = null,
   /** GamePass (E3.10). Sem ele, os eventos funcionam e o GamePass responde 503. */
   passes: { store: GamePassStore; payer: GamePassPayer } | null = null,
   /** Fazenda (E3.4). Sem ela, as rotas da fazenda respondem 503. */
@@ -411,7 +412,7 @@ export async function buildApp(
     : null;
   const p2eRate = new AccountRateLimit(config.RISK_RATE_PER_MINUTE, metrics);
   /** Antes de emitir P2E: velocidade e, com o store, aparelho e rede. */
-  const guardP2E = async (request: FastifyRequest, accountId: string, action: 'work' | 'claim' | 'race') => {
+  const guardP2E = async (request: FastifyRequest, accountId: string, action: 'work' | 'claim' | 'race' | 'bus') => {
     p2eRate.take(accountId, now().getTime());
     await risk?.assert({ accountId, deviceHeader: request.headers['x-device-id'], ip: request.ip, action }, now());
   };
@@ -688,6 +689,8 @@ export async function buildApp(
     },
     // Combustível de uma saída de carro na rua (POST /v1/avatars/:id/drive), o mesmo do deslocamento.
     drive_fuel: COMMUTES.carro.costCents.toString(),
+    // Viagem de ônibus com bônus (POST /v1/avatars/:id/bus/trips e /v1/bus/trips/:id/arrive).
+    bus_trip: { fare_cents: BUS_FARE_CENTS.toString(), bonus_cents: BUS_BONUS_CENTS.toString(), bonus_per_day: BUS_BONUS_PER_DAY, min_ride_s: BUS_MIN_RIDE_MS / 1000 },
   }));
 
   // Embarca no ônibus na rua (fase 3 do mundo aberto): paga a passagem pelo ledger; a viagem é da cena.
@@ -1262,6 +1265,58 @@ export async function buildApp(
     );
     const at = now();
     return reply.status(201).send({ fuel_cents: cents.toString(), vehicle: vehicleDto(car, at), avatar: avatarDto(avatar, at) });
+  });
+
+  // ---------------------------------------------------------------- ônibus na rua
+
+  const busOn = () => {
+    const b = vehiclesOn().bus;
+    if (!b) throw new AppError('bus_disabled', 'As viagens de ônibus estão desligadas.', 503);
+    return b;
+  };
+  /** O id da viagem pela Idempotency-Key: o mesmo pedido repetido é a mesma viagem (e a mesma passagem). */
+  const tripId = (avatarId: string, clientKey: string | undefined) => {
+    if (!clientKey) return randomUUID();
+    const h = createHash('sha256').update(`bus-trip:${avatarId}:${clientKey}`).digest('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  };
+
+  // Embarca no ônibus da linha, no ponto `from`, para descer no ponto `to`: paga a passagem (1 THALER).
+  app.post('/v1/avatars/:id/bus/trips', async (request, reply) => {
+    const avatar = decayed(await ownAvatar(request), now());
+    const body = z
+      .object({ line: z.string().regex(/^[A-Za-z0-9-]{1,12}$/), from: z.number().int().min(0).max(9999), to: z.number().int().min(0).max(9999) })
+      .parse(request.body);
+    const b = busOn();
+    const at = now();
+    checkBoard(avatar, at, isResting(avatar, at), body.from, body.to);
+    const id = tripId(avatar.id, idempotencyKey.parse(request.headers['idempotency-key']) ?? undefined);
+    const existing = await b.trips.get(id);
+    if (existing) {
+      if (existing.accountId !== avatar.accountId) throw new AppError('not_found', 'Viagem não encontrada.', 404);
+      return reply.status(201).send({ trip: tripDto(existing), bonus_left_today: BUS_BONUS_PER_DAY - (await b.trips.bonusesToday(avatar.accountId, busDay(at))) });
+    }
+    const trip = newTrip({ id, avatar, line: body.line, fromStop: body.from, toStop: body.to }, at);
+    await b.payer.chargeBusFare(trip, request.id);
+    await b.trips.create(trip);
+    return reply.status(201).send({ trip: tripDto(trip), bonus_left_today: BUS_BONUS_PER_DAY - (await b.trips.bonusesToday(avatar.accountId, busDay(at))) });
+  });
+
+  // Desce no ponto de destino: o bônus do transporte público (1 THALER, até 5 viagens por dia na conta).
+  app.post('/v1/bus/trips/:id/arrive', async (request) => {
+    const accountId = await player(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const b = busOn();
+    let trip = await b.trips.get(id);
+    if (!trip || trip.accountId !== accountId) throw new AppError('not_found', 'Viagem não encontrada.', 404);
+    const at = now();
+    checkArrival(trip, at);
+    if (trip.status === 'riding') {
+      await guardP2E(request, accountId, 'bus');
+      trip = (await b.trips.arrive(trip.id, at, BUS_BONUS_CENTS, BUS_BONUS_PER_DAY)) ?? (await b.trips.get(id))!;
+    }
+    const done = await settleTrip(b, trip, request.id);
+    return { trip: tripDto(done), bonus_left_today: Math.max(0, BUS_BONUS_PER_DAY - (await b.trips.bonusesToday(accountId, busDay(at)))) };
   });
 
   // IPVA do semestre: cobre os próximos 182 dias; atrasado, tira a suspensão.

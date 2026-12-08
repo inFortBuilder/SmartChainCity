@@ -411,6 +411,54 @@ No carro do jogador, o farol também ilumina a rua com dois spots, de 40 m de al
 - **Luzes,** às 21 h: o farol do sedã do jogador iluminou a rua; os carros do trânsito acenderam os faróis; parado, a lanterna de freio acendeu; de ré, a luz de ré acendeu.
 - **Console:** sem erros.
 
+### Ônibus, pontos com publicidade e a viagem do jogador
+
+**Os modelos** (CGTrader, Royalty Free, fora do git em `Assets/_ThirdParty/CGTrader`):
+
+| Modelo | Origem | No jogo |
+|---|---|---|
+| Ônibus urbano (DTC, Índia) | `Veiculos/OnibusDTC/OnibusDTC.fbx` | espelhado (as portas ficam à direita); os pneus de 750 mil triângulos viram cilindros simples; 8 folhas de porta animadas |
+| Ônibus VDL | `Veiculos/OnibusVDL/OnibusVDL.fbx` | 11,6 m, sem folhas separadas (só as entradas) |
+| British Bus Stop | `MobiliarioUrbano/PontoOnibusBritanico/PontoOnibusBritanico.fbx` | o abrigo dos pontos, com as cores refeitas (o FBX vem preto) |
+
+Sem os modelos (num clone novo, no CI), o jogo usa um ônibus e um abrigo procedurais.
+
+**As linhas** (`LinhasOnibus.cs`): duas voltas fechadas pelas faixas do grafo das ruas, saindo do Centro Administrativo:
+
+| Linha | Trajeto | Tamanho | Pontos |
+|---|---|---|---|
+| 1 | Centro · Norte · Leste | 3,9 km | 9 |
+| 2 | Centro · Sul · Oeste | 7,2 km | 16 |
+
+- **Trajeto:** o menor caminho pelo grafo, sem meia-volta, só entre nós que o centro alcança (os rios dividem a cidade).
+- **Pontos:** um a cada ~380 m, no meio da quadra, na calçada da direita. Duas linhas na mesma quadra usam o mesmo ponto.
+- **Ônibus:** 4 por linha, andando no `Transito.cs` pela rota da linha, com o motorista sentado. Param 8 s em cada ponto, com as portas abertas. Não somem longe do avatar: a mais de 300 m, só ficam invisíveis.
+
+**Os pontos** (`PontoOnibus.cs`, `PainelPublicidade.cs`, `MontarOnibus.cs`):
+- a placa mostra o nome do ponto e as linhas;
+- a caixa de luz tem um painel de cada lado, que troca de anúncio a cada 12 s e brilha mais à noite.
+
+Os anúncios são PNGs no git (`Assets/Art/Publicidade`), desenhados pelo `MontarOnibus.cs`:
+- "Anuncie aqui";
+- "Vá de ônibus";
+- EWgo.
+
+**A viagem** (`ViagemOnibus.cs`):
+1. No ponto, o HUD mostra a linha, o destino e quanto falta para o ônibus. Tab troca o destino.
+2. Com o ônibus parado no ponto, B embarca: o avatar anda até a porta da frente e entra, e a câmera vai para trás do ônibus.
+3. No destino, o avatar desce pela porta do meio. Durante a viagem, B desce no próximo ponto.
+
+| Jogador | Passagem | Na chegada |
+|---|---|---|
+| Logado, com avatar | 1 THALER (`POST /v1/avatars/:id/bus/trips`) | +1 THALER de bônus do pool P2E, até 5 viagens por dia (`POST /v1/bus/trips/:id/arrive`) |
+| Sem login | de graça | sem bônus |
+
+**Testado no Editor** em 2026-12-08, sem login:
+- **Linhas:** as duas fecharam a volta.
+- **Ônibus:** pararam nos pontos e abriram as portas. O motorista aparece pelo para-brisa.
+- **Viagem:** embarque no Ponto 01, viagem até o Ponto 02 e descida, com o aviso no HUD.
+- **Pontos:** os anúncios aparecem nos painéis.
+
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - o turno de trabalho, os carros, a fazenda e a moradia;
