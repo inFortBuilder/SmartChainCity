@@ -16,7 +16,8 @@ import { assertNotInHospital } from './hospital.js';
  *
  * PREMISSAS desta etapa, a calibrar no simulador:
  * - Modelos e preços em THALER: Hatch (comum) 3.000, Sedã esportivo (raro) 8.000, Superesportivo
- *   (épico) 20.000.
+ *   (épico) 20.000; Moto (comum) 2.000, rápida e leve (80 km/h, potência 35); Caminhão (raro) 12.000,
+ *   lento e forte (60 km/h, potência 70). Trator não se vende: fica só nos sítios, fora da cidade.
  * - Os atributos caem em linha reta de 100% (90 dias) a 50% (180 dias). Depois de 180 dias o carro está
  *   gasto: não corre, só vende.
  * - Valor depreciado: preço × (1 − idade / 180 dias). A agência paga 80% dele.
@@ -44,6 +45,8 @@ export const MODELS = {
   hatch: { label: 'Hatch', rarity: 'common', priceCents: 3000_00n, speed: 50, power: 40 },
   sedan: { label: 'Sedã esportivo', rarity: 'rare', priceCents: 8000_00n, speed: 70, power: 60 },
   super: { label: 'Superesportivo', rarity: 'epic', priceCents: 20000_00n, speed: 90, power: 80 },
+  moto: { label: 'Moto', rarity: 'common', priceCents: 2000_00n, speed: 80, power: 35 },
+  caminhao: { label: 'Caminhão', rarity: 'rare', priceCents: 12000_00n, speed: 60, power: 70 },
 } as const;
 export type ModelCode = keyof typeof MODELS;
 export const MODEL_CODES = Object.keys(MODELS) as ModelCode[];

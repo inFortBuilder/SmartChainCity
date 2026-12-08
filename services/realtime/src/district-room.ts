@@ -28,7 +28,7 @@ export const Player = schema(
     /** Tipo de avatar no street view: `man` ou `woman` (manequins da Universal Animation Library). */
     skin: t.string().default('man'),
     /**
-     * O carro do jogador na rua: o modelo (`hatch`, `sedan`, `super`), dirigindo (`drive`) ou estacionado (a pé,
+     * O carro do jogador na rua: o modelo (`hatch`, `sedan`, `super`, `moto`, `caminhao`), dirigindo (`drive`) ou estacionado (a pé,
      * com o carro chamado); vazio sem carro. `carX`, `carZ` e `carRot` dizem onde ele está.
      */
     vehicle: t.string().default(''),
@@ -68,7 +68,7 @@ const MODES = new Set(['map', 'street', 'drive']);
 const MAX_SPEED = 10; // m/s: acima disso não é caminhada
 /** Dirigindo: até 30 m/s (108 km/h, acima dos 90 km/h do superesportivo). */
 const MAX_DRIVE_SPEED = 30;
-const VEHICLES = new Set(['hatch', 'sedan', 'super']);
+const VEHICLES = new Set(['hatch', 'sedan', 'super', 'moto', 'caminhao']);
 /** O carro estacionado fica a até 200 m de quem anda (senão, não vale). */
 const MAX_CAR_DISTANCE = 200;
 const SKINS = new Set(['man', 'woman']);

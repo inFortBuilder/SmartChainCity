@@ -481,7 +481,7 @@ O minimapa redesenha a 15 quadros por segundo.
 ### O carro para os outros jogadores
 
 Dirigindo, o carro vai para quem está no mesmo bairro, pelo `realtime`:
-- **Servidor** (sala `district`): o modo `drive`, além de `map` e `street`. O campo `vehicle` traz o modelo (`hatch`, `sedan` ou `super`; o desconhecido vira `hatch`, e a pé fica vazio). A velocidade vai até 30 m/s dirigindo (10 m/s a pé).
+- **Servidor** (sala `district`): o modo `drive`, além de `map` e `street`. O campo `vehicle` traz o modelo (`hatch`, `sedan`, `super`, `moto` ou `caminhao`; o desconhecido vira `hatch`, e a pé fica vazio). A velocidade vai até 30 m/s dirigindo (10 m/s a pé).
 - **Quem dirige** (`multiplayer.js`): manda a posição, o rumo e a velocidade do carro, com o modelo.
 - **Quem vê:** desenha o mesmo carro do modelo (`carMesh`, de `carro-jogo.js`), com o nome do jogador em cima. O carro desliza na velocidade recebida, salta se estiver longe demais e vira para o rumo. O avatar a pé daquele jogador fica escondido enquanto ele dirige.
 

@@ -226,6 +226,8 @@ describe('API dos veículos', () => {
       ['hatch', '300000'],
       ['sedan', '800000'],
       ['super', '2000000'],
+      ['moto', '200000'],
+      ['caminhao', '1200000'],
     ]);
     expect(cat.rules).toMatchObject({ life_days: 180, ipva_days: 182, rent_days: 3, license_hours: 3 });
   });
