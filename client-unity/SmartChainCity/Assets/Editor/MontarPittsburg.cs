@@ -214,6 +214,11 @@ namespace SmartChainCity.EditorTools
             transito.grafo = grafo;
             transito.carroJogador = carroJogador;
             transito.baseCarro = Lit("CarroBase", Color.white, 0.6f);
+            // A frota de verdade (os modelos grátis da Asset Store, fora do git); sem eles, os carros procedurais.
+            transito.frota = MontarFrota.Gerar();
+            carroJogador.modeloHatch = MontarFrota.Prefab(transito.frota, "Sedã");
+            carroJogador.modeloSedan = MontarFrota.Prefab(transito.frota, "Sedã esportivo");
+            carroJogador.modeloSuper = MontarFrota.Prefab(transito.frota, "Esportivo");
             // O Parque Ecológico do Centro Administrativo (parque.json e parque.bin do tools/scc-builder).
             var parque = new GameObject("Parque").AddComponent<ParqueCidade>();
             parque.cidade = cidade;
@@ -228,6 +233,8 @@ namespace SmartChainCity.EditorTools
             var regiao = new GameObject("RegiaoCidade").AddComponent<RegiaoCidade>();
             regiao.cidade = cidade;
             Debug.Log($"[Montar] região: {MontarRegiao.Configurar(regiao, parque)}");
+            // As máquinas agrícolas paradas nos sítios de lavoura (fora do git; sem elas, nenhuma).
+            regiao.maquinas = MontarFrota.GerarMaquinas();
             // O Centro Administrativo por dentro: a recepção, os elevadores e um órgão da prefeitura por andar.
             var predio = new GameObject("PredioAdministrativo").AddComponent<PredioAdministrativo>();
             predio.cidade = cidade;
