@@ -144,6 +144,22 @@ A gripe e a dor de cabeça saem da semente do próprio turno (`draw(semente, tur
 
 **Passagem de ônibus na rua** (fase 3 do mundo aberto). `POST /v1/avatars/:id/bus-ride` paga a passagem quando o avatar embarca no ônibus do street view. Custa o mesmo que o deslocamento de ônibus do turno (`COMMUTES.onibus`, 3 THALER), que vai para a queima (`burn/transit`, lançamento `bus_fare`), pelo mesmo caminho da refeição (código `onibus`, cobrança em duas fases, `Idempotency-Key`). Não muda nada no avatar; a viagem é da cena. Não embarca internado, dormindo nem de cama. O catálogo da rotina mostra o preço em `bus_fare`.
 
+**Viagem de ônibus com bônus** (o ônibus do street view no Unity). O jogador ganha uma vantagem por usar o transporte público:
+
+| Passo | Rota | O que acontece |
+|---|---|---|
+| Embarca | `POST /v1/avatars/:id/bus/trips` `{line, from, to}` | Paga a passagem de 1 THALER (`burn/transit`, lançamento `bus_fare`). O carro gasta 2 de combustível por saída. |
+| Desce | `POST /v1/bus/trips/:id/arrive` | Ganha 1 THALER de bônus, do pool P2E (lançamento `bus_bonus`). |
+
+Regras:
+- **Limite:** até 5 viagens com bônus por dia na conta. Depois disso, a viagem só paga a passagem.
+- **Tempo:** a viagem precisa de 30 s no ônibus para valer (`trip_too_short`) e expira em 2 h (`trip_expired`).
+- **Repetição:** a `Idempotency-Key` do embarque é a mesma viagem. Repetir a chegada não paga de novo.
+- **Antifraude:** a chegada passa pelo antifraude do P2E (ação `bus`).
+- **Pool P2E vazio:** a viagem fica `arrived` e a chegada pode ser repetida depois.
+
+A viagem fica na tabela `game.bus_trip`. O catálogo da rotina mostra os valores em `bus_trip`. A passagem antiga (`bus-ride`, 3 THALER, sem bônus) continua para o mapa web.
+
 **Dirigir o próprio carro na rua** (fase 4 do mundo aberto). `POST /v1/avatars/:id/drive` com `{vehicle}` confere a habilitação do avatar (`no_license`, `in_driving_school`) e o carro em dia (`vehicle_unavailable`) e cobra o combustível da saída: o mesmo do deslocamento de carro do turno (`COMMUTES.carro`, 2 THALER), para a queima (`burn/fuel`, lançamento `drive_fuel`), pelo caminho do IPVA (`chargeVehicle`, chave `drive-fuel:<carro>:<Idempotency-Key>`). A cobrança é na entrada: o navegador não informa distância. O catálogo da rotina mostra `drive_fuel`.
 
 No mapa de Pittsburg, o painel mostra "🤒 Doente" com cada doença, o tempo até passar e o botão do remédio.
@@ -404,6 +420,8 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/avatars/:id/medicine` | jogador (Bearer) | Compra e toma o remédio `{condition}`. Aceita `Idempotency-Key`. Devolve o remédio, `cured` e o avatar |
 | POST | `/v1/avatars/:id/drive` | jogador (Bearer) | Dirige o próprio carro na rua `{vehicle}`: confere a habilitação e o carro em dia e cobra o combustível da saída (2 THALER, para `burn/fuel`). Aceita `Idempotency-Key`. Devolve `fuel_cents`, o carro e o avatar |
 | POST | `/v1/avatars/:id/bus-ride` | jogador (Bearer) | Paga a passagem do ônibus na rua (3 THALER, para `burn/transit`). Aceita `Idempotency-Key`. Devolve a passagem (`ride`) e o avatar |
+| POST | `/v1/avatars/:id/bus/trips` | jogador (Bearer) | Embarca no ônibus `{line, from, to}`: passagem de 1 THALER. Aceita `Idempotency-Key`. Devolve a viagem (`trip`) e `bonus_left_today` |
+| POST | `/v1/bus/trips/:id/arrive` | jogador (Bearer) | Desce no ponto: bônus de 1 THALER do pool P2E (até 5 por dia na conta, viagem de 30 s a 2 h) |
 | GET | `/v1/catalog/pharmacy` | público | Preço do remédio, chance de cura e a tabela das doenças |
 | GET | `/v1/catalog/vehicles` | público | Modelos da agência (preço, aluguel, velocidade, força) e as regras de vida útil, IPVA, aluguel, recompra e autoescola |
 | POST | `/v1/avatars/:id/license` | jogador (Bearer) | Autoescola: paga e fica 3 h parado. Aceita `Idempotency-Key` |
