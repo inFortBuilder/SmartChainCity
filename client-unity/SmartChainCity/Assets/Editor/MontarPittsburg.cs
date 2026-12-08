@@ -250,8 +250,21 @@ namespace SmartChainCity.EditorTools
             rua.calcada = DoisLados(Lit("Calcada", Hex(0xeeeae2), 0.1f));
             rua.guia = DoisLados(Lit("Guia", Hex(0xc4c5c2), 0.2f));
             rua.listra = Lit("FaixaListra", Hex(0xf4f4f0), 0.3f);
-            rua.metal = Metal("PosteMetal", Hex(0x3b4048));
-            rua.luminaria = Lit("PosteLuminaria", Hex(0xf5f0e0), 0.6f);
+            // Os postes de LED: coluna de aço galvanizado, luminária cinza e o painel de LEDs (que nasce com a emissão
+            // ligada, como a lente do semáforo: o build guarda a variante e o jogo só troca a cor).
+            var postesLed = rua.gameObject.AddComponent<PostesLed>();
+            postesLed.streetView = sv;
+            postesLed.ciclo = ciclo;
+            postesLed.aco = Metal("PosteAco", Hex(0x9ea4aa), 0.7f, 0.55f);
+            postesLed.carcaca = Lit("LuminariaCarcaca", Hex(0x5b6168), 0.5f);
+            var led = Lit("LuminariaLed", Hex(0xc0c4ca), 0.85f);
+            led.EnableKeyword("_EMISSION");
+            led.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            led.SetColor("_EmissionColor", Color.black);
+            EditorUtility.SetDirty(led);
+            postesLed.led = led;
+            postesLed.poca = Salvar(new Material(Shader.Find("SmartChainCity/PocaDeLuz")), "PosteLuzNoChao");
+            rua.postesLed = postesLed;
             rua.tronco = Lit("ArvoreTronco", Hex(0x5b4330), 0f);
             rua.copa = Lit("ArvoreCopa", Hex(0x4f7f38), 0.1f);
             // O plátano SpeedTree, se estiver no projeto (comprado, fora do git); sem ele, ficam as árvores procedurais.
@@ -284,6 +297,14 @@ namespace SmartChainCity.EditorTools
             var tempo = sinal.gameObject.AddComponent<TempoDoDia>();
             tempo.streetView = sv;
             tempo.ciclo = ciclo;
+
+            // O céu do street view (nuvens, sol, lua com a fase e estrelas) e o tempo: sol, nublado ou chuva.
+            var ceu = new GameObject("Ceu").AddComponent<CeuCidade>();
+            ceu.streetView = sv;
+            ceu.ciclo = ciclo;
+            ceu.sol = sol;
+            ceu.ceu = Salvar(new Material(Shader.Find("SmartChainCity/Ceu")), "Ceu");
+            ceu.chuva = Salvar(new Material(Shader.Find("SmartChainCity/Chuva")), "Chuva");
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(cena, Caminho);

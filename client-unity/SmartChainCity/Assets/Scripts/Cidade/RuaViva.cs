@@ -2,8 +2,9 @@
 // faixas de pedestre, os postes e as árvores. Refeita a cada 30 m andados (Calcada.cs, numa thread de fundo), num
 // raio de 90 m. A calçada tem colisor: o avatar sobe o meio-fio de 15 cm e anda nela.
 //
-// PREMISSAS (as da web): calçada #eeeae2, guia #c4c5c2, listras #f4f4f0 5 cm acima do asfalto; poste de metal
-// #3b4048 com 6 m e braço de 1,6 m, luminária #f5f0e0 que acende à noite (#ffd58a); árvore com tronco #5b4330 de
+// Os postes são os de LED do PostesLed.cs, nos pontos que a Calcada.PorMobiliario acha (os mesmos da web).
+//
+// PREMISSAS (as da web): calçada #eeeae2, guia #c4c5c2, listras #f4f4f0 5 cm acima do asfalto; árvore com tronco #5b4330 de
 // 2,4 m e copa #4f7f38 (icosaedro de 1,6 m, facetado), na escala sorteada de 0,85 a 1,2.
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -18,13 +19,13 @@ namespace SmartChainCity.Cidade
         public CidadePittsburg cidade;
         public StreetViewCidade streetView;
         public CicloDia ciclo;
+        [Tooltip("Os postes de LED (montados nos pontos achados aqui).")]
+        public PostesLed postesLed;
 
         [Header("Materiais (criados pelo menu SmartChainCity > Montar cena de Pittsburg)")]
         public Material calcada;
         public Material guia;
         public Material listra;
-        public Material metal;
-        public Material luminaria;
         public Material tronco;
         public Material copa;
 
@@ -65,9 +66,8 @@ namespace SmartChainCity.Cidade
         Task<Resultado> tarefa;
         Vector2 centro = new Vector2(float.NaN, float.NaN);
         GameObject raiz;
-        MeshFilter mfCalcada, mfFaixas, mfPostes, mfLuz, mfTroncos, mfCopas;
+        MeshFilter mfCalcada, mfFaixas, mfTroncos, mfCopas;
         MeshCollider colisor;
-        bool noite;
 
         sealed class Resultado
         {
@@ -84,8 +84,6 @@ namespace SmartChainCity.Cidade
             raiz.transform.SetParent(transform, false);
             mfCalcada = Parte("Calcada", new[] { calcada, guia }, true, out colisor);
             mfFaixas = Parte("Faixas", new[] { listra }, false, out _);
-            mfPostes = Parte("Postes", new[] { metal }, false, out _);
-            mfLuz = Parte("Luminarias", new[] { luminaria }, false, out _);
             mfTroncos = Parte("Troncos", new[] { tronco }, false, out _);
             mfCopas = Parte("Copas", new[] { copa }, false, out _);
             raiz.SetActive(false);
@@ -125,7 +123,6 @@ namespace SmartChainCity.Cidade
                 centro = new Vector2(float.NaN, float.NaN);
                 return;
             }
-            AcenderLuzes();
             if (etapas != null)
             {
                 if (!etapas.MoveNext()) etapas = null;
@@ -219,23 +216,6 @@ namespace SmartChainCity.Cidade
             Debug.Log($"[Rua] em etapas: {quadros} quadros; o mais pesado levou {maior:0} ms ({qual})");
         }
 
-        void AcenderLuzes()
-        {
-            var agora = ciclo && ciclo.Noite;
-            if (agora == noite || !luminaria) return;
-            noite = agora;
-            if (noite)
-            {
-                luminaria.EnableKeyword("_EMISSION");
-                luminaria.SetColor("_EmissionColor", new Color(1f, 0.835f, 0.54f) * 2.2f);
-            }
-            else
-            {
-                luminaria.DisableKeyword("_EMISSION");
-                luminaria.SetColor("_EmissionColor", Color.black);
-            }
-        }
-
         // ------------------------------------------------------------ do Three.js para o Unity
 
         /// <summary>
@@ -310,21 +290,9 @@ namespace SmartChainCity.Cidade
             }
             Trocar(mfFaixas, fx.Malha("Faixas", false));
 
-            // Postes no meio-fio, com o braço para a rua; árvores no lado de dentro.
+            // Postes (LED) no meio-fio, com o braço para a rua; árvores no lado de dentro.
             var topo = y + Calcada.MeioFio;
-            var postes = new Construtor();
-            var luz = new Construtor();
-            var H = Calcada.AlturaPoste;
-            foreach (var p in r.postes)
-            {
-                var pe = CidadePittsburg.ParaUnity(p.x, topo, p.z);
-                var dir = new Vector3(-Mathf.Sin(p.rumo), 0, Mathf.Cos(p.rumo));
-                postes.Cilindro(pe, 0.1f, 0.07f, H, 8);
-                postes.Caixa(pe + Vector3.up * (H - 0.1f) + dir * (Calcada.Braco / 2), dir, new Vector3(0.08f, 0.08f, Calcada.Braco));
-                luz.Caixa(pe + Vector3.up * (H - 0.2f) + dir * Calcada.Braco, dir, new Vector3(0.28f, 0.12f, 0.55f));
-            }
-            Trocar(mfPostes, postes.Malha("Postes", false));
-            Trocar(mfLuz, luz.Malha("Luminarias", false));
+            if (postesLed) postesLed.Montar(r.postes, topo, y);
             var troncos = new Construtor();
             var copas = new Construtor();
             var usadas = 0;
