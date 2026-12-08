@@ -1,6 +1,6 @@
 // A rua em volta do avatar no street view, como no mapa web: a calçada com o meio-fio, a guia e a sarjeta, as
-// faixas de pedestre, os postes e as árvores. Refeita a cada 20 m andados (Calcada.cs, numa thread de fundo), num
-// raio de 40 m. A calçada tem colisor: o avatar sobe o meio-fio de 15 cm e anda nela.
+// faixas de pedestre, os postes e as árvores. Refeita a cada 30 m andados (Calcada.cs, numa thread de fundo), num
+// raio de 90 m. A calçada tem colisor: o avatar sobe o meio-fio de 15 cm e anda nela.
 //
 // PREMISSAS (as da web): calçada #eeeae2, guia #c4c5c2, listras #f4f4f0 5 cm acima do asfalto; poste de metal
 // #3b4048 com 6 m e braço de 1,6 m, luminária #f5f0e0 que acende à noite (#ffd58a); árvore com tronco #5b4330 de

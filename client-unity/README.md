@@ -34,7 +34,7 @@ A primeira cena jogável é um quarteirão de Pittsburg, com 160 m de raio em vo
 - `Jogador.cs`: o avatar CC0 da Universal Animation Library (`StreamingAssets/Avatar`), carregado pelo glTFast com as animações em modo legado. Anda com WASD ou as setas, corre com Shift e pula com Espaço, a 1,5 m/s andando e 4,2 m/s correndo, como no street view web.
 - `CameraTerceira.cs`: câmera atrás e acima do avatar. O botão direito gira e a roda aproxima; a câmera para antes de uma parede.
 - `CarroLoop.cs`: um carro de peças simples, de 4,4 × 1,8 m, que vai e volta pelo trecho mais comprido do grafo, na faixa da direita, a 36 km/h.
-- `CicloDia.cs`: o sol gira com a hora, com 1 h de jogo a cada 10 s. À noite fica a luz da lua; N acelera o tempo.
+- `CicloDia.cs`: o sol gira com a hora, com 1 h de jogo a cada 10 s (em Pittsburg, o `TempoDoDia.cs` troca a velocidade). À noite fica a luz da lua; N acelera o tempo.
 - `Hud.cs`: a hora e os comandos, em uGUI.
 
 **Pacotes adicionados:** glTFast (`com.unity.cloud.gltfast` 6.21.0) e o meshopt (`com.unity.meshopt.decompress` 0.3.0-exp.1, experimental), porque os GLB do projeto usam `EXT_meshopt_compression`.
@@ -78,10 +78,18 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
 - `StreetViewCidade.cs`: como no mapa web, arraste o **boneco** (o quadrado branco no canto de baixo) até a rua onde quer entrar. Solto fora do asfalto, ele vai para a rua mais perto (até 25 pixels da tela convertidos em metros, nunca menos de 40 m: com o mapa longe, um pixel vale vários metros). Um clique no boneco, sem arrastar, liga o modo antigo (clicar numa rua). **Voltar ao mapa** (ou Esc) devolve o mapa.
   - Os controles são os da web: WASD ou as setas, Shift corre, Espaço pula, o clique no chão anda até o ponto, arrastar gira a câmera e a roda aproxima.
   - O avatar é o `Jogador.cs` do Quarteirão (1,5 m/s andando e 4,2 m/s correndo), que agora também anda até um ponto clicado.
-- **A rua em volta do avatar** (`RuaViva.cs`, `Calcada.cs` e `RuasIndice.cs`): a calçada com o meio-fio de 15 cm, a guia de concreto e a sarjeta, as faixas de pedestre, os postes e as árvores. Tudo num raio de 40 m, refeito a cada 20 m numa thread de fundo.
+- **A rua em volta do avatar** (`RuaViva.cs`, `Calcada.cs` e `RuasIndice.cs`): a calçada com o meio-fio de 15 cm, a guia de concreto e a sarjeta, as faixas de pedestre, os postes e as árvores. Tudo num raio de 90 m (a web usa 40 m), refeito a cada 30 m numa thread de fundo. O raio maior dá profundidade: a calçada, as árvores e os postes vão até onde a vista alcança na rua.
   - O `Calcada.cs` é o porte para C# das funções puras da web, com os mesmos números: `buildSidewalkGrid` e `sidewalkMesh` do `streetview.js`, `findCrosswalks` do `faixas.js`, e `placeFurniture` e `cellHash` do `mobiliario.js`. Elas rodam nas coordenadas do Three.js; o desenho troca o sinal do x e inverte a ordem dos triângulos.
   - **"É rua?"** vem do `RuasIndice.cs`: os triângulos da camada `roads` numa grade de 8 m, mais o anel das rotatórias. A camada `roads` já tem as curvas e as esquinas arredondadas do `city-streets-lots.js`. A ilha das rotatórias e a base do Centro Administrativo não viram calçada.
   - A calçada tem colisor: o avatar sobe o meio-fio. À noite, a luminária do poste acende.
+- **Sinalização** (`Sinalizacao.cs`), no padrão americano (MUTCD), como na Pittsburg real. Sai do grafo das ruas, num raio de 160 m em volta do avatar, refeita a cada 30 m:
+  - **Pintura:** a linha dupla amarela no meio das ruas de mão dupla, o tracejado branco entre as faixas das avenidas (3 m a cada 12 m) e a linha de parada antes da faixa de pedestre, na metade da rua de quem chega.
+  - **Cruzamento de ruas comuns:** PARE (STOP de 75 cm, com a plaqueta ALL-WAY) em todas as chegadas.
+  - **Cruzamento com avenida (14 m ou mais):** semáforo de braço em cada chegada, com um grupo focal sobre a faixa e outro no poste. Os dois eixos se alternam num ciclo de 60 s: 26 s de verde e 4 s de amarelo para cada um.
+  - **Placa de velocidade:** SPEED LIMIT 25 nas ruas e 35 nas avenidas, 25 m depois de cada cruzamento.
+  - Os postes, as placas e os semáforos são modelados no código, nas medidas do MUTCD, com o texto num TextMesh. O pé do poste fica 60 cm depois da guia de verdade (o índice das ruas), não da largura do grafo.
+  - Os carros do trânsito ainda não param no semáforo nem no PARE.
+- **Tempo do dia** (`TempoDoDia.cs`): na barra do street view, ao lado do botão Celular, a duração de um dia inteiro no jogo: 24 h em 5 min, em 30 min, em 1 h ou o tempo real (24 h em 24 h, com o sol na hora do aparelho). A escolha fica guardada no aparelho.
 - O pós-processamento é só o da web: ACES com exposição de 0,85 (`PerfilDaWeb.asset`). O bloom da cena base saiu, porque estourava as cores claras.
 - `Art/Shaders/CorDoVertice.shader` desenha as linhas e o preenchimento dos lotes com a cor de cada vértice, sem luz, como o `vertexColors` do Three.js.
 

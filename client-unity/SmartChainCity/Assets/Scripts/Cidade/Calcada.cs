@@ -19,9 +19,10 @@ namespace SmartChainCity.Cidade
 {
     public static class Calcada
     {
-        // PREMISSAS (SIDEWALK do streetview.js): 3 m de calçada, meio-fio de 15 cm, grade de 0,5 m em 40 m de raio,
-        // refeita a cada 20 m; guia de 15 cm e sarjeta de 35 cm.
-        public const float Largura = 3f, MeioFio = 0.15f, Celula = 0.5f, Raio = 40f, RefazA = 20f, Guia = 0.15f, Sarjeta = 0.35f;
+        // PREMISSAS (SIDEWALK do streetview.js, com o raio maior no Unity): 3 m de calçada, meio-fio de 15 cm, grade de 0,5 m
+        // em 90 m de raio (a web usa 40 m; no Unity a calçada, as árvores e os postes vão mais longe, para dar profundidade),
+        // refeita a cada 30 m; guia de 15 cm e sarjeta de 35 cm.
+        public const float Largura = 3f, MeioFio = 0.15f, Celula = 0.5f, Raio = 90f, RefazA = 30f, Guia = 0.15f, Sarjeta = 0.35f;
 
         public sealed class Grade
         {

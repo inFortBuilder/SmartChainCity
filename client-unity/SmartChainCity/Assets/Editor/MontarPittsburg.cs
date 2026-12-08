@@ -259,6 +259,32 @@ namespace SmartChainCity.EditorTools
             EditorUtility.SetDirty(rua.calcada);
             EditorUtility.SetDirty(rua.guia);
 
+            // A sinalização (MUTCD): pintura das ruas, PARE, placas de velocidade e semáforos em volta do avatar.
+            var sinal = new GameObject("Sinalizacao").AddComponent<Sinalizacao>();
+            sinal.cidade = cidade;
+            sinal.streetView = sv;
+            sinal.grafo = grafo;
+            sinal.ciclo = ciclo;
+            sinal.branco = Lit("SinalBranco", Hex(0xf4f4f0), 0.3f);
+            sinal.amarelo = Lit("SinalAmarelo", Hex(0xf2b705), 0.3f);
+            sinal.metal = Metal("SinalMetal", Hex(0x9aa0a6));
+            sinal.caixa = Lit("SinalCaixa", Hex(0x1d2023), 0.35f);
+            sinal.vermelho = Lit("SinalVermelho", Hex(0xc8102e), 0.4f);
+            sinal.verso = Metal("SinalVerso", Hex(0xb8bcc0));
+            // A lente nasce com a emissão ligada: o build guarda a variante, e o jogo só troca a cor.
+            var lente = Lit("SinalLente", Hex(0x2a0a08), 0.8f);
+            lente.EnableKeyword("_EMISSION");
+            lente.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            lente.SetColor("_EmissionColor", Color.black);
+            EditorUtility.SetDirty(lente);
+            sinal.lente = lente;
+            sinal.texto = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materiais/Pittsburg/RegiaoTexto.mat");
+
+            // A duração do dia, escolhida na barra do street view (ao lado do Celular).
+            var tempo = sinal.gameObject.AddComponent<TempoDoDia>();
+            tempo.streetView = sv;
+            tempo.ciclo = ciclo;
+
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(cena, Caminho);
             // Pittsburg vira a primeira cena do build; o quarteirão continua na lista.
