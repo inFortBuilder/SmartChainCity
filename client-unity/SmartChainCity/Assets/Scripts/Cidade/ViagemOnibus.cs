@@ -51,7 +51,7 @@ namespace SmartChainCity.Cidade
             if (!linhas || !streetView) return;
             if (!streetView.Ativo)
             {
-                if (estado != Estado.Livre) Soltar(null);
+                if (estado != Estado.Livre) { Debug.Log($"[Ônibus] viagem interrompida: saiu do street view ({estado})"); Soltar(null); }
                 ponto = null;
                 return;
             }
@@ -69,7 +69,12 @@ namespace SmartChainCity.Cidade
                     if (b != null && kb != null && kb.bKey.wasPressedThisFrame) Embarcar(b);
                     break;
                 case Estado.Viajando:
-                    if (bus == null || !bus.vivo || !bus.go) { Soltar(null); return; }
+                    if (bus == null || !bus.vivo || !bus.go)
+                    {
+                        Debug.Log($"[Ônibus] viagem interrompida: ônibus {(bus == null ? "nulo" : bus.vivo ? "sem objeto" : "removido")}");
+                        Soltar(null);
+                        return;
+                    }
                     // O avatar vai junto (para o trânsito e a cidade carregarem em volta do ônibus).
                     j.transform.position = bus.go.transform.position;
                     if (kb != null && kb.bKey.wasPressedThisFrame) descerNoProximo = !descerNoProximo;
