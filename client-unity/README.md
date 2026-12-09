@@ -471,6 +471,25 @@ A viagem de ônibus pela cidade vale como a ida ao trabalho. Até 1 h depois de 
 - o turno de 6 h de ônibus começou com tarifa 0, e a viagem ficou presa a ele no banco;
 - o turno recusado (o avatar acordado há 16 h) devolveu a viagem.
 
+### App New Bank: conta, crédito, aplicação e câmbio
+
+O app **New Bank** do Celular é o banco da cidade. A logo é o "N" dourado com a seta de alta sobre o azul-marinho (`VisualCelular`, ícone `banco`). O código fica em `Cidade/Banco.cs` (as chamadas) e em `Celular.BancoApp` (a tela). As regras e os valores vêm do servidor: veja "New Bank" no [README do game-core](../services/game-core/README.md).
+
+| Aba | O que tem |
+|---|---|
+| Conta | O cartão com o número da conta e os saldos de THALER e SCITY, o valor aplicado e o devido. O depósito de SCITY: na rede, pela GameVault da carteira; no teste, o botão "+1.000 SCITY de teste". O extrato do ledger |
+| Crédito | A reputação (nota de 0 a 1.000, faixa, barra e fatores), o pedido de empréstimo até o limite (atalhos de 25, 50 e 100%), o empréstimo em aberto com a quitação e o histórico |
+| Investir | Os planos de 7 e 30 dias, o valor, as aplicações ativas e o resgate (antes do vencimento, sem rendimento) |
+| Câmbio | A cotação, SCITY → THALER ou THALER → SCITY (com a taxa de saída) e a prévia do valor |
+
+Sem conta, o app mostra "Abrir conta no New Bank". A conta também vai poder ser aberta no atendimento da agência (próxima etapa).
+
+**Testado no Editor** em 2026-12-09, com a carteira de teste:
+- o câmbio de 1 SCITY rendeu 20 THALER;
+- o empréstimo de 10 THALER e a quitação de 10,80 levaram a reputação de 555 (B) para 605 (A);
+- a aplicação de 10 THALER e o resgate antes do vencimento devolveram só o principal;
+- os saldos e o extrato bateram (24,20 THALER e 999 SCITY).
+
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - os carros, a fazenda e a moradia;
