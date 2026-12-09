@@ -36,6 +36,8 @@ namespace SmartChainCity.Cidade
         public float arvoreAltura = 10f;
 
         readonly List<GameObject> arvores = new List<GameObject>();
+        /// <summary>Os pontos (Three.js) da calçada sem árvore: a frente da agência do New Bank, para a placa aparecer.</summary>
+        public static System.Func<float, float, bool> SemArvore;
         float alturaDoModelo = 1f;
 
         /// <summary>A árvore número i do conjunto reaproveitado (cria quando falta).</summary>
@@ -298,6 +300,7 @@ namespace SmartChainCity.Cidade
             var usadas = 0;
             foreach (var t in r.arvores)
             {
+                if (SemArvore != null && SemArvore(t.x, t.z)) continue;
                 var pe = CidadePittsburg.ParaUnity(t.x, topo, t.z);
                 if (arvoreModelo)
                 {
