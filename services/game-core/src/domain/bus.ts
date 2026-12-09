@@ -6,6 +6,9 @@
 //
 // PREMISSAS: passagem de 1 THALER (o carro gasta 2 de combustível por saída); bônus de 1 THALER por viagem, até 5
 // viagens com bônus por dia na conta; a viagem precisa de 30 s no ônibus para valer o bônus e expira em 2 h.
+//
+// Deslocamento: a viagem que desceu há até 1 h (PREMISSA) vale como a ida ao trabalho de ônibus. O turno começado com
+// `commute: onibus` usa essa viagem (uma vez só) e não cobra a tarifa do deslocamento: a passagem já foi paga no ponto.
 import { AppError } from '@scc/shared';
 
 import type { Avatar } from './avatar.js';
@@ -16,6 +19,7 @@ export const BUS_BONUS_CENTS = 1_00n;
 export const BUS_BONUS_PER_DAY = 5;
 export const BUS_MIN_RIDE_MS = 30_000;
 export const BUS_MAX_RIDE_MS = 2 * 60 * 60_000;
+export const BUS_COMMUTE_WINDOW_MS = 60 * 60_000;
 
 export type BusTripStatus = 'riding' | 'arrived' | 'done';
 
@@ -33,6 +37,8 @@ export interface BusTrip {
   status: BusTripStatus;
   boardedAt: Date;
   arrivedAt: Date | null;
+  /** Turno que usou a viagem como deslocamento (uma vez só). */
+  commuteShiftId: string | null;
 }
 
 export const busDay = (now: Date) => now.toISOString().slice(0, 10);
@@ -58,6 +64,7 @@ export function newTrip(input: { id: string; avatar: Avatar; line: string; fromS
     status: 'riding',
     boardedAt: now,
     arrivedAt: null,
+    commuteShiftId: null,
   };
 }
 
@@ -81,6 +88,12 @@ export interface BusTripStore {
   bonusesToday(accountId: string, day: string): Promise<number>;
   /** Muda a situação se ainda for `from`. */
   transition(id: string, from: BusTripStatus, to: BusTripStatus): Promise<boolean>;
+  /** A última viagem do avatar que desceu desde `since` e ainda não serviu de deslocamento. */
+  commuteReady(avatarId: string, since: Date): Promise<BusTrip | null>;
+  /** Marca essa viagem como o deslocamento do turno `shiftId` (atômico: uma viagem, um turno). */
+  claimForCommute(avatarId: string, since: Date, shiftId: string): Promise<BusTrip | null>;
+  /** Devolve a viagem do turno que não chegou a começar. */
+  releaseCommute(shiftId: string): Promise<void>;
 }
 
 /** Quem cobra e paga: o ledger do economy. */
@@ -99,6 +112,13 @@ export async function settleTrip(deps: { trips: BusTripStore; payer: BusPayer },
   return { ...trip, status: 'done' };
 }
 
+/** Desde quando uma viagem vale como a ida ao trabalho. */
+export const commuteSince = (now: Date) => new Date(now.getTime() - BUS_COMMUTE_WINDOW_MS);
+
+/** A viagem já desceu, ainda está na janela do deslocamento e não serviu a outro turno? */
+export const fitsCommute = (t: BusTrip, avatarId: string, since: Date) =>
+  t.avatarId === avatarId && t.status !== 'riding' && !t.commuteShiftId && !!t.arrivedAt && t.arrivedAt >= since;
+
 export function tripDto(t: BusTrip) {
   return {
     id: t.id,
@@ -111,5 +131,6 @@ export function tripDto(t: BusTrip) {
     status: t.status,
     boarded_at: t.boardedAt.toISOString(),
     arrived_at: t.arrivedAt?.toISOString() ?? null,
+    commute_shift_id: t.commuteShiftId,
   };
 }

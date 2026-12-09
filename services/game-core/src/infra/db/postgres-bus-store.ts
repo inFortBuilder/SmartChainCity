@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNull, ne, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -64,5 +64,35 @@ export class PostgresBusTripStore implements BusTripStore {
       .where(and(eq(busTrip.id, id), eq(busTrip.status, from)))
       .returning({ id: busTrip.id });
     return rows.length > 0;
+  }
+
+  async commuteReady(avatarId: string, since: Date) {
+    const [r] = await this.db.select().from(busTrip).where(this.fits(avatarId, since)).orderBy(desc(busTrip.arrivedAt)).limit(1);
+    return r ? toTrip(r) : null;
+  }
+
+  async claimForCommute(avatarId: string, since: Date, shiftId: string) {
+    return this.db.transaction(async (tx) => {
+      // `for update skip locked`: dois turnos juntos não ficam com a mesma viagem.
+      const [r] = await tx
+        .select({ id: busTrip.id })
+        .from(busTrip)
+        .where(this.fits(avatarId, since))
+        .orderBy(desc(busTrip.arrivedAt))
+        .limit(1)
+        .for('update', { skipLocked: true });
+      if (!r) return null;
+      const rows = await tx.update(busTrip).set({ commuteShiftId: shiftId }).where(eq(busTrip.id, r.id)).returning();
+      return rows[0] ? toTrip(rows[0]) : null;
+    });
+  }
+
+  async releaseCommute(shiftId: string) {
+    await this.db.update(busTrip).set({ commuteShiftId: null }).where(eq(busTrip.commuteShiftId, shiftId));
+  }
+
+  /** Desceu desde `since`, é do avatar e ainda não serviu a um turno. */
+  private fits(avatarId: string, since: Date) {
+    return and(eq(busTrip.avatarId, avatarId), ne(busTrip.status, 'riding'), isNull(busTrip.commuteShiftId), gte(busTrip.arrivedAt, since));
   }
 }

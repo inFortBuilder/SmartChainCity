@@ -162,7 +162,22 @@ import {
   repairCents,
   settleRace,
 } from './domain/race.js';
-import { BUS_BONUS_CENTS, BUS_BONUS_PER_DAY, BUS_FARE_CENTS, BUS_MIN_RIDE_MS, type BusPayer, type BusTripStore, busDay, checkArrival, checkBoard, newTrip, settleTrip, tripDto } from './domain/bus.js';
+import {
+  BUS_BONUS_CENTS,
+  BUS_BONUS_PER_DAY,
+  BUS_COMMUTE_WINDOW_MS,
+  BUS_FARE_CENTS,
+  BUS_MIN_RIDE_MS,
+  type BusPayer,
+  type BusTripStore,
+  busDay,
+  checkArrival,
+  checkBoard,
+  commuteSince,
+  newTrip,
+  settleTrip,
+  tripDto,
+} from './domain/bus.js';
 import { ACTIVITIES, COOLDOWN_MS, OWNER_SHARE_BPS, type VenueDirectory, applyLeisure, checkActivity, leisureDto } from './domain/leisure.js';
 import {
   CURE_CHANCE,
@@ -559,27 +574,46 @@ export async function buildApp(
       mode === 'carro' && !!own && licensed(own, now()) && !!vehicles
         ? (await vehicles.store.listByAccount(accountId)).some((v) => stateOf(v, now()) === 'ok')
         : false;
-    const commute = planCommute(mode, shift, carReady, !!own && skateTrips(own) > 0);
-    const started = await store.beginShift(id, accountId, now(), (avatar, context) =>
-      startShift(
-        avatar,
-        {
-          id: randomUUID(),
-          hours: shift,
-          damageCut: perk.damageCut,
-          earnBonus: perk.earnBonus,
-          sitter: sitterFactor(avatar, caring),
-          housing: housingFactor(avatar, ownRegular, now()),
-          commute,
-          gear: gearFactor(avatar, now()),
-          bed: gearOf(avatar).bed,
-          ...context,
-          durationMs: config.DEV_SHIFT_MINUTES ? config.DEV_SHIFT_MINUTES * 60_000 : undefined,
-        },
-        now(),
-      ),
-    );
-    return reply.status(201).send({ shift: shiftDto(started, now()) });
+    let commute = planCommute(mode, shift, carReady, !!own && skateTrips(own) > 0);
+    const shiftId = randomUUID();
+    // De ônibus, a viagem real de ônibus que desceu há pouco é a ida ao trabalho: a passagem já foi paga no ponto.
+    const busTrips = vehicles?.bus?.trips;
+    const rode = commute.mode === 'onibus' && busTrips ? await busTrips.claimForCommute(id, commuteSince(now()), shiftId) : null;
+    if (rode) commute = { ...commute, costCents: 0n };
+    const started = await store
+      .beginShift(id, accountId, now(), (avatar, context) =>
+        startShift(
+          avatar,
+          {
+            id: shiftId,
+            hours: shift,
+            damageCut: perk.damageCut,
+            earnBonus: perk.earnBonus,
+            sitter: sitterFactor(avatar, caring),
+            housing: housingFactor(avatar, ownRegular, now()),
+            commute,
+            gear: gearFactor(avatar, now()),
+            bed: gearOf(avatar).bed,
+            ...context,
+            durationMs: config.DEV_SHIFT_MINUTES ? config.DEV_SHIFT_MINUTES * 60_000 : undefined,
+          },
+          now(),
+        ),
+      )
+      .catch(async (error: unknown) => {
+        // O turno não começou: a viagem fica para o próximo.
+        if (rode) await busTrips!.releaseCommute(shiftId);
+        throw error;
+      });
+    return reply.status(201).send({ shift: shiftDto(started, now()), ...(rode ? { commute_bus_trip: tripDto(rode) } : {}) });
+  });
+
+  // A viagem de ônibus que ainda vale como a ida ao trabalho (o turno de ônibus sai sem a tarifa).
+  app.get('/v1/avatars/:id/bus/commute', async (request) => {
+    const { id } = await ownAvatar(request);
+    const trips = vehicles?.bus?.trips;
+    const trip = trips ? await trips.commuteReady(id, commuteSince(now())) : null;
+    return { trip: trip ? tripDto(trip) : null, window_min: BUS_COMMUTE_WINDOW_MS / 60_000 };
   });
 
   app.get('/v1/avatars/:id/shifts', async (request) => {
@@ -690,7 +724,7 @@ export async function buildApp(
     // Combustível de uma saída de carro na rua (POST /v1/avatars/:id/drive), o mesmo do deslocamento.
     drive_fuel: COMMUTES.carro.costCents.toString(),
     // Viagem de ônibus com bônus (POST /v1/avatars/:id/bus/trips e /v1/bus/trips/:id/arrive).
-    bus_trip: { fare_cents: BUS_FARE_CENTS.toString(), bonus_cents: BUS_BONUS_CENTS.toString(), bonus_per_day: BUS_BONUS_PER_DAY, min_ride_s: BUS_MIN_RIDE_MS / 1000 },
+    bus_trip: { fare_cents: BUS_FARE_CENTS.toString(), bonus_cents: BUS_BONUS_CENTS.toString(), bonus_per_day: BUS_BONUS_PER_DAY, min_ride_s: BUS_MIN_RIDE_MS / 1000, commute_window_min: BUS_COMMUTE_WINDOW_MS / 60_000 },
   }));
 
   // Embarca no ônibus na rua (fase 3 do mundo aberto): paga a passagem pelo ledger; a viagem é da cena.

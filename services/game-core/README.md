@@ -157,6 +157,7 @@ Regras:
 - **Repetição:** a `Idempotency-Key` do embarque é a mesma viagem. Repetir a chegada não paga de novo.
 - **Antifraude:** a chegada passa pelo antifraude do P2E (ação `bus`).
 - **Pool P2E vazio:** a viagem fica `arrived` e a chegada pode ser repetida depois.
+- **Ida ao trabalho:** a viagem que desceu há até 1 h vale como o deslocamento de ônibus. O turno começado com `commute: onibus` usa essa viagem e não cobra a tarifa de 3 THALER, porque a passagem já foi paga no ponto. A resposta do turno traz a viagem em `commute_bus_trip`. Cada viagem serve a um turno só (`commute_shift_id`), e o turno que não começa a devolve. `GET /v1/avatars/:id/bus/commute` mostra a viagem que ainda vale. O atraso de 6 min continua. A janela de 1 h é premissa (`BUS_COMMUTE_WINDOW_MS`).
 
 A viagem fica na tabela `game.bus_trip`. O catálogo da rotina mostra os valores em `bus_trip`. A passagem antiga (`bus-ride`, 3 THALER, sem bônus) continua para o mapa web.
 
@@ -421,6 +422,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/avatars/:id/drive` | jogador (Bearer) | Dirige o próprio carro na rua `{vehicle}`: confere a habilitação e o carro em dia e cobra o combustível da saída (2 THALER, para `burn/fuel`). Aceita `Idempotency-Key`. Devolve `fuel_cents`, o carro e o avatar |
 | POST | `/v1/avatars/:id/bus-ride` | jogador (Bearer) | Paga a passagem do ônibus na rua (3 THALER, para `burn/transit`). Aceita `Idempotency-Key`. Devolve a passagem (`ride`) e o avatar |
 | POST | `/v1/avatars/:id/bus/trips` | jogador (Bearer) | Embarca no ônibus `{line, from, to}`: passagem de 1 THALER. Aceita `Idempotency-Key`. Devolve a viagem (`trip`) e `bonus_left_today` |
+| GET | `/v1/avatars/:id/bus/commute` | jogador (Bearer) | A viagem de ônibus da última hora que ainda vale como a ida ao trabalho (`trip` ou `null`) e `window_min` |
 | POST | `/v1/bus/trips/:id/arrive` | jogador (Bearer) | Desce no ponto: bônus de 1 THALER do pool P2E (até 5 por dia na conta, viagem de 30 s a 2 h) |
 | GET | `/v1/catalog/pharmacy` | público | Preço do remédio, chance de cura e a tabela das doenças |
 | GET | `/v1/catalog/vehicles` | público | Modelos da agência (preço, aluguel, velocidade, força) e as regras de vida útil, IPVA, aluguel, recompra e autoescola |

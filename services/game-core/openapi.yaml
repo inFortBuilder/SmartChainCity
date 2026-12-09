@@ -131,6 +131,14 @@ paths:
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"line":{"type":"string","pattern":"^[A-Za-z0-9-]{1,12}$"},"from":{"type":"integer","minimum":0,"maximum":9999},"to":{"type":"integer","minimum":0,"maximum":9999}},"required":["line","from","to"]}}}}
       responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/avatars/{id}/bus/commute:
+    get:
+      summary: "Viagem de ônibus que vale como a ida ao trabalho"
+      tags: ["avatars"]
+      description: "A última viagem do avatar que desceu há até 1 h e ainda não serviu a um turno (trip, ou null), e a janela em minutos (window_min). O turno começado com commute onibus usa essa viagem e não cobra a tarifa do deslocamento"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/bus/trips/{id}/arrive:
     post:
       summary: "Desce do ônibus no ponto de destino"
