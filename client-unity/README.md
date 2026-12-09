@@ -555,6 +555,22 @@ O console ficou com 0 erros.
 - as lojas, o mercado, as casas por dentro, o celular e o chat;
 - a ligação com os serviços (login, carteira e compra de lote).
 
+### Residencial e Hotel da cidade
+
+O prédio da moradia fica ao lado da agência do New Bank, na mesma calçada, a 40 m dela (web: centro −181,1 / 5.266,0; frente −184,6 / 5.283,7). É todo feito em código, sem modelo comprado: quatro andares, o térreo de vidro, a marquise e a placa laranja com a casa do app Casa. O código fica em `Cidade/Residencial.cs`. A `AgenciaBanco` cria o prédio no `Awake` com as mesmas referências, então ele não precisa de objeto na cena.
+
+A porta abre na mesma cena da agência: o avatar anda até ela, empurra o vidro, passa e aparece na recepção. O interior fica longe da cidade (z = 270 km).
+
+| Lugar | O que faz |
+|---|---|
+| Recepção | A recepcionista mostra a sua moradia e abre o app Casa (aba Morar para alugar ou reservar, aba Casa para o sono e a higiene) |
+| Porta dos quartos | Só passa quem tem aluguel ou hotel da cidade em curso. Hotel de jogador fica no prédio do dono |
+| Cama | Dormir 8 h ou cochilar 4 h: a tela escurece e mostra até quando o avatar dorme |
+| Banheiro | Banho, ducha, dentes e mãos, cada um a cada 4 h |
+| Mesa | A refeição incluída no hotel |
+
+Cada peça do interior (piso, forro, paredes) cobre um cômodo só: o URP acende poucas luzes por peça, e uma peça que atravessa a recepção e o quarto deixava o quarto escuro.
+
 ### Parque ecológico
 
 `ParqueCidade.cs` (o terreno, a vegetação, os caminhos e o mobiliário) e `ParqueObras.cs` (as obras) montam o Parque Ecológico do Centro Administrativo a partir do `parque.json` e do `parque.bin` (`tools/scc-builder/bin/city-park.js`). No build Web, os dois vão em `StreamingAssets/Pittsburg`.
