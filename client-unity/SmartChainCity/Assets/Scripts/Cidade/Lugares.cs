@@ -47,6 +47,7 @@ namespace SmartChainCity.Cidade
                 new Lugar { id = "loja", rotulo = "Loja do jogo", x = -1385.7f, z = 4872.5f },
                 new Lugar { id = "farmacia", rotulo = "Farmácia", x = -1402.6f, z = 4836.5f },
                 new Lugar { id = "mercado", rotulo = "Mercado da Prefeitura", x = -1409.1f, z = 4860.2f },
+                new Lugar { id = "banco", rotulo = "New Bank (agência)", x = AgenciaBanco.FrenteWeb.x, z = AgenciaBanco.FrenteWeb.y },
             };
             if (!string.IsNullOrEmpty(profissao) && SetorDaProfissao.TryGetValue(profissao, out var setor))
                 foreach (var s in Setores)

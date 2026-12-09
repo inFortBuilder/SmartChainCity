@@ -482,7 +482,42 @@ O app **New Bank** do Celular é o banco da cidade. A logo é o "N" dourado com 
 | Investir | Os planos de 7 e 30 dias, o valor, as aplicações ativas e o resgate (antes do vencimento, sem rendimento) |
 | Câmbio | A cotação, SCITY → THALER ou THALER → SCITY (com a taxa de saída) e a prévia do valor |
 
-Sem conta, o app mostra "Abrir conta no New Bank". A conta também vai poder ser aberta no atendimento da agência (próxima etapa).
+Sem conta, o app mostra "Abrir conta no New Bank". A conta também pode ser aberta com um gerente, na agência.
+
+### Agência do New Bank
+
+A agência fica na rua da beira sul do parque, de frente para a Praça da Prefeitura. O código está em `Cidade/AgenciaBanco.cs`. No app Mapas, ela aparece como "New Bank (agência)".
+
+**Fachada:** o prédio de 24 m × 24 m tem base de pedra clara, vitrines, porta de vidro e a placa azul-marinho com a logo e "NEW BANK" em dourado. Uma placa menor perto da porta diz "Agência Praça · Caixa 24 h". As árvores da calçada da frente saem para a placa ficar à vista.
+
+**Para entrar:** clique na porta. De perto, o avatar entra na hora; de longe, ele anda até a porta e entra ao chegar. Também dá para apertar E a até 6 m da porta.
+
+**Por dentro** (o interior fica longe da cidade, como o do Centro Administrativo):
+
+| Onde | O que faz (E) |
+|---|---|
+| Caixa eletrônico (à direita da entrada) | Abre o app do banco no celular |
+| Segurança (na entrada) | Diz onde fica cada atendimento |
+| Caixas (4 guichês no fundo, com atendentes sentados) | Depósito, extrato e câmbio, pelo app |
+| Escada (no canto esquerdo) | Sobe ao andar dos gerentes e desce ao térreo |
+| Gerentes (4 mesas no andar de cima) | Abrem a conta. Com a conta aberta, mostram a reputação, o limite e os juros, e levam ao crédito e às aplicações |
+| Porta (na saída) | Volta para a calçada (E ou clique na porta) |
+
+Os atendentes usam o uniforme azul-marinho com crachá dourado.
+
+**Assets de fora do git:**
+- a fachada é o kit modular do CGTrader, em `Assets/_ThirdParty/CGTrader/Banco/Fachada`. O `MontarBanco` gera os materiais URP e o prefab;
+- o interior é o Bank Interior da Icepun (pacote URP), em `Assets/_ThirdParty/Icepun/Bank_Interior`.
+
+Sem esses assets, a agência fica com blocos lisos e sem o interior.
+
+**Testado no Editor** em 2026-12-09:
+- a fachada e a placa;
+- o clique na porta (o raio acerta a porta);
+- a entrada, o painel do caixa, a escada e o painel do gerente (reputação 605, A);
+- o caixa eletrônico abrindo o app e a saída para a calçada.
+
+O console ficou com 0 erros.
 
 **Testado no Editor** em 2026-12-09, com a carteira de teste:
 - o câmbio de 1 SCITY rendeu 20 THALER;

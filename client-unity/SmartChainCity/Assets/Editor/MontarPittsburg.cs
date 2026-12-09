@@ -257,6 +257,12 @@ namespace SmartChainCity.EditorTools
             predio.streetView = sv;
             predio.materialBase = parque.materialBase;
             Debug.Log($"[Montar] prédio: {MontarPredio.Configurar(predio)}");
+            // A agência do New Bank: a fachada na beira do parque e o interior com o caixa eletrônico, os caixas e os gerentes.
+            var agencia = new GameObject("AgenciaBanco").AddComponent<AgenciaBanco>();
+            agencia.cidade = cidade;
+            agencia.streetView = sv;
+            agencia.celular = celular;
+            Debug.Log($"[Montar] banco: {MontarBanco.Configurar(agencia, parque.materialBase)}");
             AssetDatabase.SaveAssets();
             carroJogador.streetView = sv;
             carroJogador.cidade = cidade;

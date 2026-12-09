@@ -70,6 +70,8 @@ namespace SmartChainCity.Cidade
         // O app Trabalho: o turno e a ida de ônibus (o ponto de cada viagem vem das linhas da cidade).
         readonly Turno turno = new Turno();
         readonly Banco banco = new Banco();
+        /// <summary>O estado do app do banco (a agência usa o mesmo).</summary>
+        public Banco Banco => banco;
         string abaBanco = "conta", valorBanco = "50", planoBanco = "cdb7", direcaoCambio = "scity_to_thaler";
         Vector2 rolagemBanco;
         LinhasOnibus linhasOnibus;
@@ -455,6 +457,14 @@ namespace SmartChainCity.Cidade
         }
 
         static void Selo(Rect r, int n, GUIStyle s) => GUI.Label(r, n > 99 ? "99+" : n.ToString(), s);
+
+        /// <summary>Abre o celular direto num app (a agência abre o do banco numa aba).</summary>
+        public void AbrirApp(string id, string aba = null)
+        {
+            if (!Aberto) Abrir();
+            Abrir(id);
+            if (id == "banco" && aba != null) abaBanco = aba;
+        }
 
         void Abrir(string id)
         {
