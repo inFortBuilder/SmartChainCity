@@ -8,6 +8,7 @@ import { sitterSplit } from '../domain/sitter.js';
 import type { Championship, ChampionshipPayer, ChampionshipResult, Member } from '../domain/championship.js';
 import type { VehiclePayer } from '../domain/vehicle.js';
 import type { Race, RacePayer } from '../domain/race.js';
+import type { BankPayer, LedgerLeg } from '../domain/bank.js';
 import type { BusPayer, BusTrip } from '../domain/bus.js';
 import type { GamePassPayer } from '../domain/events.js';
 import type { FarmPayer } from '../domain/farm.js';
@@ -22,7 +23,7 @@ import type { Payer, Shift } from '../domain/shift.js';
 /** Escrow do campeonato no ledger: o id de sistema só aceita letras, números e _ (AAAA-MM → championship_AAAA_MM). */
 const escrowOf = (month: string) => `championship_${month.replace('-', '_')}`;
 
-export class EconomyPayer implements Payer, MealPayer, HospitalPayer, ChampionshipPayer, VehiclePayer, RacePayer, GamePassPayer, FarmPayer, BusPayer {
+export class EconomyPayer implements Payer, MealPayer, HospitalPayer, ChampionshipPayer, VehiclePayer, RacePayer, GamePassPayer, FarmPayer, BusPayer, BankPayer {
   constructor(
     private readonly baseUrl: string,
     private readonly token: string,
@@ -50,6 +51,11 @@ export class EconomyPayer implements Payer, MealPayer, HospitalPayer, Championsh
     if (response.ok) return null;
     const answer = (await response.json().catch(() => null)) as { error?: { code?: string } } | null;
     return answer?.error?.code ?? 'ledger_error';
+  }
+
+  /** New Bank: o domínio monta os lançamentos (empréstimo, quitação, aplicação, resgate) e trata o erro. */
+  bankPost(key: string, body: { kind: string; ref_type: string; ref_id: string; legs: LedgerLeg[] }, requestId?: string) {
+    return this.post(key, body, requestId);
   }
 
   /** Turno: sai do pool P2E e entra na conta do jogador. */

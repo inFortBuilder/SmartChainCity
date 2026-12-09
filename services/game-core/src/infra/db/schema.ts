@@ -442,3 +442,53 @@ export const petSitting = game.table(
     check('pet_sitting_status_check', sql`${t.status} in ('reserved', 'active', 'cancelled')`),
   ],
 );
+
+/** New Bank: a conta do banco, uma por conta do jogador. */
+export const bankAccount = game.table('bank_account', {
+  accountId: uuid('account_id').primaryKey(),
+  number: text('number').notNull(),
+  openedAt: timestamptz('opened_at').notNull(),
+});
+
+/** Empréstimos do New Bank: no máximo um pendente ou em aberto por conta (índice único parcial). */
+export const bankLoan = game.table(
+  'bank_loan',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id').notNull(),
+    principalCents: numeric('principal_cents', { precision: 38, scale: 0 }).notNull(),
+    rateBps: integer('rate_bps').notNull(),
+    interestCents: numeric('interest_cents', { precision: 38, scale: 0 }).notNull(),
+    status: text('status').notNull(),
+    takenAt: timestamptz('taken_at').notNull(),
+    dueAt: timestamptz('due_at').notNull(),
+    paidAt: timestamptz('paid_at'),
+    paidCents: numeric('paid_cents', { precision: 38, scale: 0 }).notNull(),
+  },
+  (t) => [
+    index('bank_loan_account_idx').on(t.accountId, t.takenAt),
+    uniqueIndex('bank_loan_one_open_idx').on(t.accountId).where(sql`status in ('pending', 'open')`),
+    check('bank_loan_status_check', sql`${t.status} in ('pending', 'open', 'paid')`),
+  ],
+);
+
+/** Aplicações do New Bank (THALER com prazo). */
+export const bankInvestment = game.table(
+  'bank_investment',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id').notNull(),
+    plan: text('plan').notNull(),
+    principalCents: numeric('principal_cents', { precision: 38, scale: 0 }).notNull(),
+    rateBps: integer('rate_bps').notNull(),
+    status: text('status').notNull(),
+    startedAt: timestamptz('started_at').notNull(),
+    maturesAt: timestamptz('matures_at').notNull(),
+    redeemedAt: timestamptz('redeemed_at'),
+    yieldCents: numeric('yield_cents', { precision: 38, scale: 0 }).notNull(),
+  },
+  (t) => [
+    index('bank_investment_account_idx').on(t.accountId, t.startedAt),
+    check('bank_investment_status_check', sql`${t.status} in ('pending', 'active', 'redeemed')`),
+  ],
+);

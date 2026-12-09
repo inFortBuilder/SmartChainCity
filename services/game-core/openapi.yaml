@@ -139,6 +139,58 @@ paths:
       security: [{"bearer":[]}]
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/rules:
+    get:
+      summary: "Regras do New Bank"
+      tags: ["bank"]
+      description: "Faixas da reputação com limite e juros, prazo, multa do atraso, calote e os planos de aplicação (valores provisórios)"
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}}}
+  /v1/bank:
+    get:
+      summary: "Resumo do New Bank da conta"
+      tags: ["bank"]
+      description: "A conta (ou null), a reputação (0 a 1.000, faixa, limite, juros e os fatores), o empréstimo em aberto com o valor de agora, os últimos empréstimos e as aplicações"
+      security: [{"bearer":[]}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/account:
+    post:
+      summary: "Abre a conta no New Bank"
+      tags: ["bank"]
+      description: "Abre a conta da conta do jogador; repetir devolve a mesma"
+      security: [{"bearer":[]}]
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/loans:
+    post:
+      summary: "Pede um empréstimo {amount}"
+      tags: ["bank"]
+      description: "Empréstimo em THALER (amount em centavos), até o limite da reputação, com os juros da faixa e prazo de 7 dias. Sai do pool new_bank. Um em aberto por vez. Idempotency-Key obrigatória"
+      security: [{"bearer":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"amount":{"oneOf":[{"type":"integer"},{"type":"string"}]}},"required":["amount"]}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/loans/{id}/repay:
+    post:
+      summary: "Quita o empréstimo"
+      tags: ["bank"]
+      description: "Paga principal, juros e a multa do atraso (2% ao dia sobre o total, até 30%), de volta ao pool new_bank"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/investments:
+    post:
+      summary: "Aplica THALER {plan, amount}"
+      tags: ["bank"]
+      description: "Aplicação de 7 dias (1%) ou 30 dias (5%), de 10 a 1.000 THALER aplicados por conta. O principal fica no escrow bank_deposits. Idempotency-Key obrigatória"
+      security: [{"bearer":[]}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"plan":{"type":"string","enum":["cdb7","cdb30"]},"amount":{"oneOf":[{"type":"integer"},{"type":"string"}]}},"required":["plan","amount"]}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/bank/investments/{id}/redeem:
+    post:
+      summary: "Resgata a aplicação"
+      tags: ["bank"]
+      description: "No vencimento, o principal volta com o rendimento (do pool new_bank); antes dele, só o principal"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/bus/trips/{id}/arrive:
     post:
       summary: "Desce do ônibus no ponto de destino"

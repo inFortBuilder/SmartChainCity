@@ -161,6 +161,46 @@ Regras:
 
 A viagem fica na tabela `game.bus_trip`. O catálogo da rotina mostra os valores em `bus_trip`. A passagem antiga (`bus-ride`, 3 THALER, sem bônus) continua para o mapa web.
 
+**New Bank** (o banco da cidade, `domain/bank.ts` e `bank-routes.ts`). A conta é da conta do jogador, não do avatar. Tudo é em THALER.
+
+| Passo | Rota | O que acontece |
+|---|---|---|
+| Resumo | `GET /v1/bank` | A conta, a reputação, o empréstimo em aberto com o valor de agora, os últimos empréstimos e as aplicações |
+| Abre a conta | `POST /v1/bank/account` | Número de 6 dígitos e o dígito verificador. Repetir devolve a mesma conta |
+| Empréstimo | `POST /v1/bank/loans` `{amount}` | Sai do pool `new_bank` para o jogador (lançamento `bank_loan`) |
+| Quita | `POST /v1/bank/loans/:id/repay` | Principal, juros e multa voltam ao pool (lançamento `bank_repay`) |
+| Aplica | `POST /v1/bank/investments` `{plan, amount}` | O principal vai para o escrow `bank_deposits` (lançamento `bank_invest`) |
+| Resgata | `POST /v1/bank/investments/:id/redeem` | O principal volta do escrow, e o rendimento sai do pool `new_bank` (lançamento `bank_redeem`) |
+
+Regras, todas premissas (`GET /v1/bank/rules`):
+- **Reputação, de 0 a 1.000:**
+  - parte de 500;
+  - sobe +2 por dia de conta (até +100), +5 por turno nos últimos 30 dias (até +150) e +50 por empréstimo pago em dia (até +200);
+  - cai −50 por empréstimo pago com atraso, −100 com um empréstimo em atraso e −200 por calote (mais de 14 dias de atraso).
+- **Faixas:**
+
+  | Faixa | Pontos | Limite | Juros |
+  |---|---|---|---|
+  | AA | 800 ou mais | 800 THALER | 3% |
+  | A | 600 ou mais | 300 THALER | 5% |
+  | B | 400 ou mais | 100 THALER | 8% |
+  | C | abaixo de 400 | sem crédito | — |
+
+- **Empréstimo:**
+  - um por vez, de no mínimo 10 THALER, com prazo de 7 dias;
+  - o atraso tem multa de 2% ao dia sobre o total, até 30%;
+  - a quitação é sempre do valor inteiro;
+  - se o pool estiver sem dinheiro, o pedido recebe `bank_no_funds` (503).
+- **Aplicação:**
+  - 7 dias rende 1%, e 30 dias rende 5%;
+  - de 10 a 1.000 THALER aplicados por conta;
+  - o resgate antes do vencimento devolve só o principal;
+  - o banco não empresta o dinheiro aplicado, que fica no escrow. O rendimento sai do pool, que se paga com os juros.
+- **Repetição:** o empréstimo e a aplicação pedem `Idempotency-Key`; a mesma chave é o mesmo pedido. Cada um fica `pending` até o ledger lançar. Se o ledger recusar, o pedido some.
+- **Jurídico:** o rendimento é uma mecânica do jogo, em THALER. Como o THALER vira SCITY no câmbio, o parecer jurídico (E0.8) precisa olhar a aplicação antes do lançamento.
+
+O caixa do banco local se abastece com `pnpm dev:fund-pool 50000 new_bank`. As tabelas são `game.bank_account`, `game.bank_loan` (um pendente ou em aberto por conta, por índice único) e `game.bank_investment`.
+
 **Dirigir o próprio carro na rua** (fase 4 do mundo aberto). `POST /v1/avatars/:id/drive` com `{vehicle}` confere a habilitação do avatar (`no_license`, `in_driving_school`) e o carro em dia (`vehicle_unavailable`) e cobra o combustível da saída: o mesmo do deslocamento de carro do turno (`COMMUTES.carro`, 2 THALER), para a queima (`burn/fuel`, lançamento `drive_fuel`), pelo caminho do IPVA (`chargeVehicle`, chave `drive-fuel:<carro>:<Idempotency-Key>`). A cobrança é na entrada: o navegador não informa distância. O catálogo da rotina mostra `drive_fuel`.
 
 No mapa de Pittsburg, o painel mostra "🤒 Doente" com cada doença, o tempo até passar e o botão do remédio.
@@ -424,6 +464,13 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/avatars/:id/bus/trips` | jogador (Bearer) | Embarca no ônibus `{line, from, to}`: passagem de 1 THALER. Aceita `Idempotency-Key`. Devolve a viagem (`trip`) e `bonus_left_today` |
 | GET | `/v1/avatars/:id/bus/commute` | jogador (Bearer) | A viagem de ônibus da última hora que ainda vale como a ida ao trabalho (`trip` ou `null`) e `window_min` |
 | POST | `/v1/bus/trips/:id/arrive` | jogador (Bearer) | Desce no ponto: bônus de 1 THALER do pool P2E (até 5 por dia na conta, viagem de 30 s a 2 h) |
+| GET | `/v1/bank` | jogador (Bearer) | New Bank: conta, reputação, empréstimo em aberto e aplicações |
+| GET | `/v1/bank/rules` | público | Regras do New Bank (faixas, juros, prazos e planos) |
+| POST | `/v1/bank/account` | jogador (Bearer) | Abre a conta no New Bank |
+| POST | `/v1/bank/loans` | jogador (Bearer) | Empréstimo `{amount}` até o limite da reputação. `Idempotency-Key` obrigatória |
+| POST | `/v1/bank/loans/:id/repay` | jogador (Bearer) | Quita o empréstimo (principal, juros e multa) |
+| POST | `/v1/bank/investments` | jogador (Bearer) | Aplica `{plan, amount}` (cdb7 ou cdb30). `Idempotency-Key` obrigatória |
+| POST | `/v1/bank/investments/:id/redeem` | jogador (Bearer) | Resgata a aplicação |
 | GET | `/v1/catalog/pharmacy` | público | Preço do remédio, chance de cura e a tabela das doenças |
 | GET | `/v1/catalog/vehicles` | público | Modelos da agência (preço, aluguel, velocidade, força) e as regras de vida útil, IPVA, aluguel, recompra e autoescola |
 | POST | `/v1/avatars/:id/license` | jogador (Bearer) | Autoescola: paga e fica 3 h parado. Aceita `Idempotency-Key` |
