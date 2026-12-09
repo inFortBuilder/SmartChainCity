@@ -38,7 +38,11 @@ namespace SmartChainCity.Cidade
         public int Quantos { get; private set; }
 
         GameObject raiz;
-        MeshFilter mfAco, mfCarcaca, mfLed, mfPoca;
+        MeshFilter mfAco, mfCarcaca, mfLed, mfPoca, mfPocaCalcada;
+        Material pocaCalcada;
+        // Os postes que acendem a calçada (o shader soma as elipses deles em cada ponto dela): no máximo MaxPostes.
+        const int MaxPostes = 128;
+        readonly Vector4[] centros = new Vector4[MaxPostes], eixos = new Vector4[MaxPostes];
         readonly List<Vector3> cabecas = new List<Vector3>();
         readonly List<Light> luzes = new List<Light>();
         float acesa, proximaTroca;
@@ -54,6 +58,16 @@ namespace SmartChainCity.Cidade
             mfLed = Parte("Paineis LED", led, ShadowCastingMode.Off);
             mfPoca = Parte("Luz no chao", poca, ShadowCastingMode.Off);
             mfPoca.GetComponent<MeshRenderer>().receiveShadows = false;
+            // A luz na calçada: a própria malha da calçada (e do meio-fio), com a poça calculada ponto a ponto.
+            if (poca)
+            {
+                pocaCalcada = new Material(poca) { name = "PosteLuzNaCalcada" };
+                pocaCalcada.SetFloat("_Modo", 1f);
+            }
+            mfPocaCalcada = Parte("Luz na calcada", pocaCalcada, ShadowCastingMode.Off);
+            var rc = mfPocaCalcada.GetComponent<MeshRenderer>();
+            rc.receiveShadows = false;
+            rc.sharedMaterials = new[] { pocaCalcada, pocaCalcada };
             for (var i = 0; i < luzesReais; i++)
             {
                 var l = new GameObject($"Luz do poste {i}").AddComponent<Light>();
@@ -83,8 +97,16 @@ namespace SmartChainCity.Cidade
         }
 
         /// <summary>Monta os postes nos pontos da RuaViva (coordenadas do Three.js), no topo da calçada e no asfalto.</summary>
-        public void Montar(List<Calcada.Peca> postes, float topo, float asfalto)
+        public void Montar(List<Calcada.Peca> postes, float topo, float asfalto, Calcada.Grade grade = null, Mesh calcada = null)
         {
+            // A poça no asfalto é plana; onde a grade diz que não há rua nem calçada (grama, fora), ela some. Embaixo da
+            // calçada ela fica escondida pelo piso (o meio-fio é a borda): a calçada tem a dela, à parte.
+            float? Chao(Vector3 u)
+            {
+                var k = grade == null ? 1 : grade.At(-u.x, u.z);
+                return k >= 1 ? asfalto + 0.04f : (float?)null;
+            }
+            var n = 0;
             var a = new Malha();
             var c = new Malha();
             var l = new Malha();
@@ -120,18 +142,29 @@ namespace SmartChainCity.Cidade
                 var centroLed = ini + frente * 0.45f - cima * 0.062f;
                 l.Placa(centroLed, frente * 0.26f, lado * 0.13f, -cima);
                 cabecas.Add(centroLed - cima * 0.05f);
-                // A luz no chão: centrada embaixo da luminária, alongada ao longo da rua (lado), no asfalto e na calçada.
+                // A luz no chão: a elipse embaixo da luminária, alongada ao longo da rua (lado). É uma malha que segue o
+                // chão (o asfalto, o meio-fio e a calçada) e some fora da rua: sem tira reta passando por cima de nada.
                 var chao = new Vector3(centroLed.x, asfalto + 0.04f, centroLed.z);
-                Vector3 semiRua = lado * 11f, semiTravessa = dir * 7.5f;
-                p.Mancha(chao, semiRua, semiTravessa, chao, semiRua, semiTravessa);
-                // Na calçada (15 cm acima): só a faixa atrás do poste, com a mesma elipse.
-                var calc = new Vector3(pe.x, topo + 0.02f, pe.z) - dir * 1.5f;
-                p.Mancha(calc, lado * 11f, dir * 1.6f, chao, semiRua, semiTravessa);
+                p.Poca(chao, lado * 11f, dir * 7.5f, Chao, 0.75f);
+                if (n < MaxPostes)
+                {
+                    centros[n] = new Vector4(chao.x, chao.y, chao.z, 0);
+                    eixos[n] = new Vector4(lado.x / 11f, lado.z / 11f, dir.x / 7.5f, dir.z / 7.5f);
+                    n++;
+                }
             }
             Trocar(mfAco, a.Gerar("Colunas", false));
             Trocar(mfCarcaca, c.Gerar("Luminarias", false));
             Trocar(mfLed, l.Gerar("Paineis LED", false));
             Trocar(mfPoca, p.Gerar("Luz no chao", true));
+            // A calçada é da RuaViva (não é destruída aqui): só a mesma malha, com a soma das poças dos postes.
+            mfPocaCalcada.sharedMesh = calcada;
+            if (pocaCalcada)
+            {
+                pocaCalcada.SetVectorArray("_Centros", centros);
+                pocaCalcada.SetVectorArray("_Eixos", eixos);
+                pocaCalcada.SetFloat("_N", n);
+            }
             Quantos = postes.Count;
             proximaTroca = 0;
         }
@@ -158,6 +191,7 @@ namespace SmartChainCity.Cidade
                 led.SetColor("_BaseColor", Color.Lerp(new Color(0.75f, 0.77f, 0.8f), Color.white, acesa));
             }
             mfPoca.gameObject.SetActive(acesa > 0.001f);
+            mfPocaCalcada.gameObject.SetActive(acesa > 0.001f && mfPocaCalcada.sharedMesh);
             if (acesa <= 0.001f)
             {
                 foreach (var l in luzes) l.enabled = false;
@@ -186,6 +220,7 @@ namespace SmartChainCity.Cidade
             readonly List<Vector3> v = new List<Vector3>();
             readonly List<Vector2> uv = new List<Vector2>();
             readonly List<int> t = new List<int>();
+            readonly List<Color> cor = new List<Color>();
 
             void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 fora)
             {
@@ -247,22 +282,37 @@ namespace SmartChainCity.Cidade
             }
 
             /// <summary>
-            /// Um quad deitado (centro c, semi-eixos eu e ev) com o uv da elipse de luz (centro e, semi-eixos su e sv):
-            /// 0,5 no centro da elipse e 0 e 1 na borda.
+            /// A poça de luz em grade (passo em m), centrada em c, com os semieixos su e sv: cada vértice no chão que
+            /// `altura` dá; onde ela não dá chão (fora da rua), a força (a do vértice) é zero.
             /// </summary>
-            public void Mancha(Vector3 c, Vector3 eu, Vector3 ev, Vector3 e, Vector3 su, Vector3 sv)
+            public void Poca(Vector3 c, Vector3 su, Vector3 sv, System.Func<Vector3, float?> altura, float passo)
             {
-                Vector3[] cantos = { c - eu - ev, c + eu - ev, c + eu + ev, c - eu + ev };
+                var nu = Mathf.CeilToInt(2 * su.magnitude / passo);
+                var nv = Mathf.CeilToInt(2 * sv.magnitude / passo);
                 var k = v.Count;
-                foreach (var p in cantos)
-                {
-                    v.Add(p);
-                    var d = p - e;
-                    uv.Add(new Vector2(Vector3.Dot(d, su) / su.sqrMagnitude * 0.5f + 0.5f, Vector3.Dot(d, sv) / sv.sqrMagnitude * 0.5f + 0.5f));
-                }
-                var cima = Vector3.Dot(Vector3.Cross(cantos[1] - cantos[0], cantos[2] - cantos[0]), Vector3.up) >= 0;
-                if (cima) t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
-                else t.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2 });
+                var forca = new List<float>();
+                for (var j = 0; j <= nv; j++)
+                    for (var i = 0; i <= nu; i++)
+                    {
+                        var a = i / (float)nu * 2 - 1;
+                        var b = j / (float)nv * 2 - 1;
+                        var p = c + su * a + sv * b;
+                        var h = altura(p);
+                        p.y = h ?? c.y;
+                        v.Add(p);
+                        uv.Add(new Vector2(a * 0.5f + 0.5f, b * 0.5f + 0.5f));
+                        cor.Add(new Color(1, 1, 1, h.HasValue ? 1 : 0));
+                        forca.Add(h.HasValue ? 1 : 0);
+                    }
+                for (var j = 0; j < nv; j++)
+                    for (var i = 0; i < nu; i++)
+                    {
+                        var o = j * (nu + 1) + i;
+                        // Só os quadrados com algum chão (e dentro da elipse): menos triângulos.
+                        if (forca[o] + forca[o + 1] + forca[o + nu + 1] + forca[o + nu + 2] == 0) continue;
+                        var q = k + o;
+                        t.AddRange(new[] { q, q + nu + 1, q + 1, q + 1, q + nu + 1, q + nu + 2 });
+                    }
             }
 
             public Mesh Gerar(string nome, bool comUv)
@@ -270,6 +320,7 @@ namespace SmartChainCity.Cidade
                 var m = new Mesh { name = nome, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 m.SetVertices(v);
                 if (comUv) m.SetUVs(0, uv);
+                if (cor.Count == v.Count) m.SetColors(cor);
                 m.SetTriangles(t, 0);
                 m.RecalculateNormals();
                 m.RecalculateBounds();
