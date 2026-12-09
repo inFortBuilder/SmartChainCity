@@ -332,6 +332,7 @@ namespace SmartChainCity.Cidade
                 {
                     aviso = "Sair para a rua";
                     acao = () => Sair(true);
+                    atendimento = null;
                 }
                 else
                 {
@@ -355,6 +356,8 @@ namespace SmartChainCity.Cidade
                             _ => "Falar com o segurança",
                         };
                         acao = () => Atender(l);
+                        // Saiu de um atendimento para outro lugar (o próximo caixa, a escada): o painel antigo fecha.
+                        if (atendimento.HasValue && (atendimento.Value.tipo != l.tipo || atendimento.Value.nome != l.nome)) atendimento = null;
                     }
                     else if (atendimento.HasValue) atendimento = null;
                 }
