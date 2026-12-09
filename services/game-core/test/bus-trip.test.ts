@@ -151,7 +151,56 @@ describe("viagem de ônibus na rua", () => {
     expect((await arrive(trip, h)).statusCode).toBe(404);
 
     const cat = await app.inject({ url: "/v1/catalog/routine" });
-    expect(cat.json().bus_trip).toEqual({ fare_cents: "100", bonus_cents: "100", bonus_per_day: 5, min_ride_s: 30 });
+    expect(cat.json().bus_trip).toEqual({ fare_cents: "100", bonus_cents: "100", bonus_per_day: 5, min_ride_s: 30, commute_window_min: 60 });
+  });
+
+  const work = (avatarId: string, headers: Record<string, string>) =>
+    app.inject({ method: "POST", url: `/v1/avatars/${avatarId}/work`, headers, payload: { shift: 6, commute: "onibus" } });
+  const ready = (avatarId: string, headers: Record<string, string>) =>
+    app.inject({ url: `/v1/avatars/${avatarId}/bus/commute`, headers });
+
+  it("a viagem que desceu há pouco é a ida ao trabalho de ônibus: o turno não cobra a tarifa, e a viagem vale uma vez", async () => {
+    const { a, h } = await setup();
+    expect((await ready(a.id, h)).json()).toEqual({ trip: null, window_min: 60 });
+    const trip = (await board(a.id, h)).json().trip.id;
+    clock = new Date(t0.getTime() + 90 * SEC);
+    await arrive(trip, h);
+    expect((await ready(a.id, h)).json().trip).toMatchObject({ id: trip, commute_shift_id: null });
+
+    clock = new Date(t0.getTime() + 20 * 60 * SEC);
+    const r = await work(a.id, h);
+    expect(r.statusCode).toBe(201);
+    expect(r.json().commute_bus_trip).toMatchObject({ id: trip, commute_shift_id: r.json().shift.id });
+    expect((await avatars.listShifts(a.id, 1))[0]!.snapshot).toMatchObject({ commuteMode: "onibus", commuteCostCents: 0 });
+    // Já serviu a este turno.
+    expect((await ready(a.id, h)).json().trip).toBeNull();
+  });
+
+  it("sem viagem na última hora, o turno de ônibus cobra a tarifa do deslocamento", async () => {
+    const { a, h } = await setup();
+    const trip = (await board(a.id, h)).json().trip.id;
+    clock = new Date(t0.getTime() + 90 * SEC);
+    await arrive(trip, h);
+    clock = new Date(t0.getTime() + 2 * 3_600 * SEC);
+    const r = await work(a.id, h);
+    expect(r.statusCode).toBe(201);
+    expect(r.json().commute_bus_trip).toBeUndefined();
+    expect((await avatars.listShifts(a.id, 1))[0]!.snapshot).toMatchObject({ commuteMode: "onibus", commuteCostCents: 300 });
+  });
+
+  it("o turno que não começa devolve a viagem", async () => {
+    const { a, h } = await setup();
+    const trip = (await board(a.id, h)).json().trip.id;
+    clock = new Date(t0.getTime() + 90 * SEC);
+    await arrive(trip, h);
+    expect((await work(a.id, h)).statusCode).toBe(201);
+    // Segundo turno junto: recusado, e a viagem (já usada) não volta; uma nova viagem fica livre de novo.
+    const t2 = (await board(a.id, h)).json().trip.id;
+    clock = new Date(clock.getTime() + 90 * SEC);
+    await arrive(t2, h);
+    const again = await work(a.id, h);
+    expect(again.statusCode).toBeGreaterThanOrEqual(400);
+    expect((await ready(a.id, h)).json().trip).toMatchObject({ id: t2, commute_shift_id: null });
   });
 
   it("viagem com mais de 2 h expira", async () => {
@@ -181,5 +230,28 @@ describe.each([
     expect(await trips.arrive(many[0]!.id, at, 100n, 5)).toBeNull();
     expect(await trips.transition(many[0]!.id, "arrived", "done")).toBe(true);
     expect(await trips.transition(many[0]!.id, "arrived", "done")).toBe(false);
+  });
+
+  it.skipIf(!enabled)("a viagem vale como deslocamento de um turno só, mesmo com dois turnos juntos", async () => {
+    const trips = make();
+    const accountId = randomUUID();
+    const avatar = { ...newAvatar({ id: randomUUID(), accountId, rarity: "common", jobCode: "padeiro" }, t0), awakeSince: null };
+    const since = new Date(t0.getTime() - 60 * SEC);
+    const riding = newTrip({ id: randomUUID(), avatar, line: "L1", fromStop: 0, toStop: 1 }, t0);
+    await trips.create(riding);
+    // Ainda no ônibus: não vale.
+    expect(await trips.commuteReady(avatar.id, since)).toBeNull();
+    await trips.arrive(riding.id, new Date(t0.getTime() + 60 * SEC), 100n, 5);
+    expect((await trips.commuteReady(avatar.id, since))?.id).toBe(riding.id);
+    // Janela vencida: não vale.
+    expect(await trips.commuteReady(avatar.id, new Date(t0.getTime() + 120 * SEC))).toBeNull();
+
+    const [s1, s2] = [randomUUID(), randomUUID()];
+    const got = await Promise.all([trips.claimForCommute(avatar.id, since, s1), trips.claimForCommute(avatar.id, since, s2)]);
+    expect(got.filter(Boolean)).toHaveLength(1);
+    const winner = got.find(Boolean)!.commuteShiftId!;
+    expect(await trips.commuteReady(avatar.id, since)).toBeNull();
+    await trips.releaseCommute(winner);
+    expect((await trips.commuteReady(avatar.id, since))?.id).toBe(riding.id);
   });
 });

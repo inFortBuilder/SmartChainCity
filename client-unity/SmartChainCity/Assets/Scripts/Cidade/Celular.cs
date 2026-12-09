@@ -66,6 +66,9 @@ namespace SmartChainCity.Cidade
         float proximoCalculo;
         LineRenderer linha;
         float escala = 1f;
+        // O app Trabalho: o turno e a ida de ônibus (o ponto de cada viagem vem das linhas da cidade).
+        readonly Turno turno = new Turno();
+        LinhasOnibus linhasOnibus;
 
         void Start()
         {
@@ -340,6 +343,7 @@ namespace SmartChainCity.Cidade
                 case "status": Status(area); break;
                 case "cidade": CidadeApp(area); break;
                 case "carro": CarroApp(area); break;
+                case "trabalho": Trabalho(area); break;
                 case "ewgo": Ewgo(area); break;
                 case "loja": Loja(area); break;
                 case "prefeitura": Prefeitura(area); break;
@@ -392,7 +396,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
@@ -454,6 +458,7 @@ namespace SmartChainCity.Cidade
             rolagem = Vector2.zero;
             if (id == "carteira" && sessao && sessao.Logado) sessao.Recarregar();
             if (id == "carro" && carroJogador) carroJogador.Atualizar();
+            if (id == "trabalho") StartCoroutine(turno.Atualizar(sessao));
         }
 
         /// <summary>Cabeçalho dos apps: "‹ Início" (azul; verde nas Conversas) e o título grande. Devolve o y do conteúdo.</summary>
@@ -580,6 +585,72 @@ namespace SmartChainCity.Cidade
             y += 48;
             if (!string.IsNullOrEmpty(c.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), c.Mensagem, texto);
         }
+
+        /// <summary>
+        /// O app Trabalho: o turno de 6 ou 12 h e o modo de ir ao trabalho. De ônibus, a viagem da última hora vale como
+        /// a ida e o turno sai sem a tarifa (o cartão verde mostra de qual ponto a qual e até quando).
+        /// </summary>
+        void Trabalho(Rect a)
+        {
+            var y = Cabecalho(a, "Trabalho");
+            if (!Logado(a, ref y)) return;
+            if (!sessao.TemAvatar)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 40), "Sem avatar: pegue um na aba Jogo, no mapa.", mudo);
+                return;
+            }
+            var t = turno;
+            var c = new Rect(a.x, y, a.width, 64);
+            GUI.Box(c, GUIContent.none, cartao);
+            GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 28, 22), sessao.Profissao ?? "Profissão", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
+            GUI.Label(new Rect(c.x + 14, c.y + 32, c.width - 28, 20), t.Ocupado && t.Situacao == null ? "Lendo..."
+                : t.Trabalhando ? $"Trabalhando: turno de {t.Horas} h até {t.Fim.Value.ToLocalTime():HH:mm}"
+                : t.Ganho is decimal g ? $"Último turno: +{g.ToString("N2", Formato.Br)} THALER" : "Nenhum turno ainda.", mudo);
+            y += 72;
+
+            // A ida de ônibus: a viagem que ainda vale, ou como fazer valer.
+            if (!linhasOnibus) linhasOnibus = FindAnyObjectByType<LinhasOnibus>();
+            var veio = t.OnibusAte is DateTime ate && ate > DateTime.UtcNow;
+            var b = new Rect(a.x, y, a.width, 62);
+            GUI.Box(b, GUIContent.none, cartao);
+            var antes = GUI.color;
+            if (veio) GUI.color = new Color(0.55f, 1f, 0.6f);
+            GUI.Label(new Rect(b.x + 14, b.y + 6, b.width - 28, 50), veio
+                ? $"Você veio de ônibus ({NomePonto(t.OnibusDe)} → {NomePonto(t.OnibusPara)}). Indo de ônibus até {t.OnibusAte.Value.ToLocalTime():HH:mm}, a ida sai sem a tarifa."
+                : "Ande de ônibus pela cidade antes do turno: até 1 h depois de descer, a ida de ônibus sai sem a tarifa.", new GUIStyle(texto) { fontSize = 11 });
+            GUI.color = antes;
+            y += 70;
+
+            // O modo de ir ao trabalho (o catálogo da rotina).
+            GUI.Label(new Rect(a.x, y, a.width, 18), "Ir ao trabalho", mudo);
+            y += 20;
+            foreach (var m in t.Modos)
+            {
+                var gratis = m.codigo == "onibus" && veio;
+                var preco = gratis ? "passagem já paga" : m.tarifa > 0 ? $"{m.tarifa.ToString("N0", Formato.Br)} THALER" : "grátis";
+                var sel = t.Escolhido == m.codigo;
+                // O escolhido fica azul e com a bolinha cheia.
+                var cor = GUI.color;
+                if (sel) GUI.color = new Color(0.45f, 0.7f, 1f);
+                if (GUI.Button(new Rect(a.x, y, a.width, 22), $"{(sel ? "●" : "○")} {m.rotulo} · {m.atraso} min · {preco}", texto)) t.Escolhido = m.codigo;
+                GUI.color = cor;
+                y += 24;
+            }
+            y += 6;
+            GUI.enabled = !t.Ocupado && !t.Trabalhando;
+            var meio = (a.width - 8) / 2;
+            if (GUI.Button(new Rect(a.x, y, meio, 36), "Turno de 6 h", botao)) StartCoroutine(t.Comecar(sessao, 6));
+            if (GUI.Button(new Rect(a.x + meio + 8, y, meio, 36), "Turno de 12 h", botao)) StartCoroutine(t.Comecar(sessao, 12));
+            GUI.enabled = !t.Ocupado;
+            y += 44;
+            if (GUI.Button(new Rect(a.x, y, a.width, 30), t.Ocupado ? "Lendo..." : "Atualizar", botao)) StartCoroutine(t.Atualizar(sessao));
+            GUI.enabled = true;
+            y += 38;
+            if (!string.IsNullOrEmpty(t.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), t.Mensagem, texto);
+        }
+
+        string NomePonto(int? i) =>
+            i is int k && linhasOnibus && k >= 0 && k < linhasOnibus.Pontos.Count ? linhasOnibus.Pontos[k].nome : $"ponto {i}";
 
         /// <summary>O EWgo: a marca no alto e o aviso de que as corridas chegam ao Unity numa próxima etapa.</summary>
         void Ewgo(Rect a)

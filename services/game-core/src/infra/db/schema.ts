@@ -371,9 +371,11 @@ export const busTrip = game.table(
     status: text('status').notNull(),
     boardedAt: timestamptz('boarded_at').notNull(),
     arrivedAt: timestamptz('arrived_at'),
+    commuteShiftId: uuid('commute_shift_id'),
   },
   (t) => [
     index('bus_trip_account_day_idx').on(t.accountId, t.day),
+    index('bus_trip_avatar_arrived_idx').on(t.avatarId, t.arrivedAt),
     check('bus_trip_status_check', sql`${t.status} in ('riding', 'arrived', 'done')`),
   ],
 );

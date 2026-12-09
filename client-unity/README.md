@@ -459,9 +459,21 @@ Os anúncios são PNGs no git (`Assets/Art/Publicidade`), desenhados pelo `Monta
 - **Viagem:** embarque no Ponto 01, viagem até o Ponto 02 e descida, com o aviso no HUD.
 - **Pontos:** os anúncios aparecem nos painéis.
 
+### App Trabalho: o turno e a ida de ônibus
+
+O app **Trabalho** do Celular mostra a profissão e o último turno, e começa o turno de 6 ou de 12 h com o modo de ir ao trabalho do catálogo da rotina (`/v1/catalog/routine`): a pé, skate, ônibus, carro ou home office. O código fica em `Cidade/Turno.cs`.
+
+A viagem de ônibus pela cidade vale como a ida ao trabalho. Até 1 h depois de descer, o cartão do app fica verde ("Você veio de ônibus (Ponto 01 → Ponto 02)"). Nesse tempo, o modo Ônibus aparece como "passagem já paga", e o turno de ônibus sai sem a tarifa de 3 THALER (`GET /v1/avatars/:id/bus/commute`; veja "Viagem de ônibus com bônus" no [README do game-core](../services/game-core/README.md)). Cada viagem serve a um turno só.
+
+**Testado no Editor** em 2026-12-09, com a carteira de teste:
+- viagem do Ponto 01 ao Ponto 02, com o bônus pago;
+- o cartão verde e a opção "passagem já paga" no app;
+- o turno de 6 h de ônibus começou com tarifa 0, e a viagem ficou presa a ele no banco;
+- o turno recusado (o avatar acordado há 16 h) devolveu a viagem.
+
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
-- o turno de trabalho, os carros, a fazenda e a moradia;
+- os carros, a fazenda e a moradia;
 - os outros jogadores no mapa e na rua (o estado da sala);
 - comprar, vender, encerrar e cancelar no Mercado;
 - a carteira no PC (WalletConnect).

@@ -1,4 +1,4 @@
-import { type BusTrip, type BusTripStatus, type BusTripStore, busDay } from '../domain/bus.js';
+import { type BusTrip, type BusTripStatus, type BusTripStore, busDay, fitsCommute } from '../domain/bus.js';
 
 /** Para testes e desenvolvimento. Uma thread só: cada operação é atômica. */
 export class MemoryBusTripStore implements BusTripStore {
@@ -36,5 +36,28 @@ export class MemoryBusTripStore implements BusTripStore {
     if (!t || t.status !== from) return false;
     t.status = to;
     return true;
+  }
+
+  async commuteReady(avatarId: string, since: Date) {
+    const t = this.latest(avatarId, since);
+    return t ? { ...t } : null;
+  }
+
+  async claimForCommute(avatarId: string, since: Date, shiftId: string) {
+    const t = this.latest(avatarId, since);
+    if (!t) return null;
+    t.commuteShiftId = shiftId;
+    return { ...t };
+  }
+
+  async releaseCommute(shiftId: string) {
+    for (const t of this.trips.values()) if (t.commuteShiftId === shiftId) t.commuteShiftId = null;
+  }
+
+  /** A viagem mais recente que ainda vale como deslocamento. */
+  private latest(avatarId: string, since: Date) {
+    return [...this.trips.values()]
+      .filter((t) => fitsCommute(t, avatarId, since))
+      .sort((a, b) => b.arrivedAt!.getTime() - a.arrivedAt!.getTime())[0];
   }
 }

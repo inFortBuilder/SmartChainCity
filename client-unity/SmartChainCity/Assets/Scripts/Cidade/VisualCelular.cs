@@ -156,6 +156,13 @@ namespace SmartChainCity.Cidade
                         new Camada((x, y) => Uniao(Uniao(Linha(x, y, 5, 13, 6.6f, 8), Linha(x, y, 6.6f, 8, 17.4f, 8)), Linha(x, y, 17.4f, 8, 19, 13)), branco),
                         new Camada((x, y) => Uniao(Ret(x, y, 3, 13, 18, 4.5f, 1.5f, true), Uniao(Bola(x, y, 7, 19, 1.6f), Bola(x, y, 17, 19, 1.6f))), branco),
                     });
+                case "trabalho":
+                    // A maleta no mesmo traço: a alça, o corpo e a faixa do fecho.
+                    return (Css160(0xA78BFA, 0x5B21B6), new[]
+                    {
+                        new Camada((x, y) => Uniao(Uniao(Ret(x, y, 3, 8, 18, 12, 2.5f, false), Ret(x, y, 8.5f, 4.5f, 7, 3.5f, 1.2f, false)),
+                            Linha(x, y, 3, 13, 21, 13)), branco),
+                    });
                 case "ewgo":
                     // O fundo do EWgo; a logo de verdade (Resources/Marca/ewgo-logo.png) vai por cima no celular.
                     return (Css160(0x4B5563, 0x0B0F19), new Camada[0]);
