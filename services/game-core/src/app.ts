@@ -162,6 +162,8 @@ import {
   repairCents,
   settleRace,
 } from './domain/race.js';
+import { registerBank } from './bank-routes.js';
+import type { BankPayer, BankStore } from './domain/bank.js';
 import {
   BUS_BONUS_CENTS,
   BUS_BONUS_PER_DAY,
@@ -411,6 +413,8 @@ export async function buildApp(
   homes: HomeDirectory | null = null,
   /** Hotéis de jogador no world (GDD §6 "Hotel"). Sem ele, só o hotel do jogo. */
   hotels: HotelDirectory | null = null,
+  /** New Bank: conta, reputação, empréstimo e aplicação. Sem ele, as rotas do banco respondem 503. */
+  bank: { store: BankStore; payer: BankPayer } | null = null,
 ) {
   const sitters = sitterStore ?? new MemoryPetSitterStore();
   const app = Fastify({
@@ -2056,6 +2060,25 @@ export async function buildApp(
     metrics.inc('risk_decisions_total', 'Decisões da revisão do antifraude.', { decision: body.decision });
     return { account_id: accountId, decision: body.decision };
   });
+
+  // ---------------------------------------------------------------- New Bank
+
+  registerBank(
+    app,
+    bank && {
+      ...bank,
+      // A reputação conta os turnos concluídos de todos os avatares da conta.
+      shiftsSince: async (accountId, since) => {
+        let n = 0;
+        for (const a of await store.listByAccount(accountId)) {
+          n += (await store.listShifts(a.id, 60)).filter((s) => s.endsAt >= since && s.endsAt <= now()).length;
+        }
+        return n;
+      },
+    },
+    player,
+    now,
+  );
 
   return app;
 }

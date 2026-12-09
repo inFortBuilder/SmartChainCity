@@ -28,6 +28,8 @@ import { PostgresRaceStore } from './infra/db/postgres-race-store.js';
 import { MemoryRaceStore } from './infra/memory-race-store.js';
 import { PostgresBusTripStore } from './infra/db/postgres-bus-store.js';
 import { MemoryBusTripStore } from './infra/memory-bus-store.js';
+import { MemoryBankStore } from './infra/memory-bank-store.js';
+import { PostgresBankStore } from './infra/db/postgres-bank-store.js';
 import { PostgresGamePassStore } from './infra/db/postgres-gamepass-store.js';
 import { MemoryGamePassStore } from './infra/memory-gamepass-store.js';
 import { PostgresFarmStore } from './infra/db/postgres-farm-store.js';
@@ -62,6 +64,8 @@ const raceStore = pool ? new PostgresRaceStore(pool) : new MemoryRaceStore();
 // Ônibus na rua: a passagem e o bônus do transporte público pelo mesmo ledger.
 const busStore = pool ? new PostgresBusTripStore(pool) : new MemoryBusTripStore();
 const vehicles = payer ? { store: vehicleStore, payer, races: raceStore, bus: { trips: busStore, payer } } : null;
+// New Bank: empréstimos e aplicações pelo mesmo ledger (pool new_bank e escrow bank_deposits).
+const bank = payer ? { store: pool ? new PostgresBankStore(pool) : new MemoryBankStore(), payer } : null;
 // GamePass (E3.10): SCITY para a queima no mesmo ledger.
 const passStore = pool ? new PostgresGamePassStore(pool) : new MemoryGamePassStore();
 const passes = payer ? { store: passStore, payer } : null;
@@ -74,7 +78,7 @@ const sitterStore = pool ? new PostgresPetSitterStore(pool) : new MemoryPetSitte
 const homes = config.WORLD_URL && config.WORLD_TOKEN ? new WorldHomes(config.WORLD_URL, config.WORLD_TOKEN) : null;
 // Hotéis de jogador (GDD §6 "Hotel"): a diária vai para o dono.
 const hotels = config.WORLD_URL && config.WORLD_TOKEN ? new WorldHotels(config.WORLD_URL, config.WORLD_TOKEN) : null;
-const app = await buildApp(config, store, undefined, payer, payer, payer, undefined, riskStore, venues, championships, vehicles, passes, farms, sitterStore, homes, hotels);
+const app = await buildApp(config, store, undefined, payer, payer, payer, undefined, riskStore, venues, championships, vehicles, passes, farms, sitterStore, homes, hotels, bank);
 
 // Jobs do game-core (trilha do backend): com mais de uma instância, só uma roda cada passada (JobRunner).
 const jobs = new JobRunner({
