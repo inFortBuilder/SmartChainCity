@@ -50,11 +50,15 @@ namespace SmartChainCity.Cidade
         static readonly string[] Nomes = { "Patrícia", "Ricardo", "Juliana", "Marcos", "Fernanda", "Rafael", "Camila", "Eduardo", "Beatriz" };
 
         Transform predio, raiz, porta;
+        // As portas que abrem na cena de entrada e de saída: as folhas da fachada (em dobradiças) e as de dentro.
+        Transform folhaEsq, folhaDir, portaOeste, portaLeste;
+        Coroutine cena;
+        bool emCena;
+        float escuro; // a tela escura da passagem entre a rua e o salão (0 a 1)
         GameObject interiorGo;
         Font fonte;
         Material matTexto;
         Vector3 posRua;
-        float yawRua;
         bool indoPara;
 
         enum Tipo { Caixa, Gerente, Atm, Seguranca, Subir, Descer }
@@ -174,7 +178,16 @@ namespace SmartChainCity.Cidade
             predio = new GameObject("Agência New Bank").transform;
             predio.SetParent(transform, false);
             predio.SetPositionAndRotation(new Vector3(c.x, y, c.z), Quaternion.LookRotation(frente));
-            if (fachada) Instantiate(fachada, predio, false).name = "Fachada";
+            if (fachada)
+            {
+                Instantiate(fachada, predio, false).name = "Fachada";
+                // As folhas da porta de vidro (o pivô do kit é o meio da porta): cada uma gira na dobradiça da borda.
+                folhaEsq = Dobradica("Building_Door_Left", new Vector3(-0.77f, 0, Meio + 0.08f));
+                folhaDir = Dobradica("Building_Door_Right", new Vector3(0.77f, 0, Meio + 0.08f));
+                // Atrás da porta, a casca do kit tem parede (no plano da fachada, z = 12): um vão escuro na frente dela faz a porta dar
+                // para dentro, e o avatar some nele ao entrar.
+                Caixa(predio, "Vão da porta", new Vector3(0, 1.26f, Meio + 0.015f), new Vector3(1.56f, 2.52f, 0.01f), Cor("VaoPorta", new Color(0.035f, 0.03f, 0.026f), 0.1f), false);
+            }
             else
             {
                 Caixa(predio, "Prédio", new Vector3(0, 6.25f, 0), new Vector3(2 * Meio, 12.5f, 2 * Meio), Cor("PredioBanco", new Color(0.78f, 0.76f, 0.72f), 0.25f));
@@ -234,7 +247,26 @@ namespace SmartChainCity.Cidade
             var n = 0;
             foreach (var x in new[] { 3.63f, 5.38f, 7.13f, 8.88f }) lugares.Add(new Lugar { tipo = Tipo.Caixa, cliente = new Vector3(x, 0, 7.0f), nome = Nomes[n++] });
             foreach (var x in new[] { 3.9f, 5.6f, 7.3f, 9f }) lugares.Add(new Lugar { tipo = Tipo.Gerente, cliente = new Vector3(x, 3.9f, 8.7f), nome = Nomes[n++] });
+            // A porta de vidro da entrada (o pivô do pacote já é a dobradiça).
+            foreach (var t in interiorGo.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Entrance_Door_West") portaOeste = t;
+                if (t.name == "Entrance_Door_East") portaLeste = t;
+            }
             interiorGo.SetActive(false);
+        }
+
+        Transform Dobradica(string nome, Vector3 local)
+        {
+            Transform folha = null;
+            foreach (var t in predio.GetComponentsInChildren<Transform>(true))
+                if (t.name == nome) { folha = t; break; }
+            if (!folha) return null;
+            var h = new GameObject("Dobradiça " + nome).transform;
+            h.SetParent(predio, false);
+            h.localPosition = local;
+            folha.SetParent(h, true);
+            return h;
         }
 
         // ------------------------------------------------------------ os atendentes
@@ -298,7 +330,13 @@ namespace SmartChainCity.Cidade
             acao = null;
             var jogador = streetView ? streetView.jogador : null;
             if (!predio || !jogador) return;
-            var e = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto;
+            if (emCena)
+            {
+                // A cena (andar, abrir a porta, passar) manda no avatar; se o street view fechar no meio, ela para.
+                if (!streetView.Ativo) Cancelar();
+                else return;
+            }
+            var e =Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto;
             var clique = Clique();
             if (Dentro && !streetView.Ativo)
             {
@@ -327,11 +365,11 @@ namespace SmartChainCity.Cidade
             else
             {
                 var local = raiz.InverseTransformPoint(jogador.transform.position);
-                if (clique.HasValue && clique.Value.transform.name.StartsWith("Entrance_")) { Sair(true); return; }
+                if (clique.HasValue && clique.Value.transform.name.StartsWith("Entrance_")) { SairParaRua(); return; }
                 if (local.z < 1.1f && Mathf.Abs(local.x - 7f) < 1.6f && local.y < 1.5f)
                 {
                     aviso = "Sair para a rua";
-                    acao = () => Sair(true);
+                    acao = SairParaRua;
                     atendimento = null;
                 }
                 else
@@ -408,22 +446,21 @@ namespace SmartChainCity.Cidade
             if (celular) celular.AbrirApp("banco", aba);
         }
 
+        /// <summary>Entra na agência: o avatar anda até a porta, empurra o vidro, passa e aparece no salão.</summary>
         public void Entrar()
         {
-            if (!interior || !raiz) return;
-            var jogador = streetView.jogador;
-            posRua = jogador.transform.position;
-            yawRua = streetView.yaw;
-            Dentro = true;
-            interiorGo.SetActive(true);
-            StartCoroutine(PorGente());
-            Teleportar(jogador, raiz.TransformPoint(new Vector3(7f, 0.1f, 1.6f)));
-            jogador.transform.rotation = raiz.rotation;
-            streetView.yaw = raiz.eulerAngles.y;
-            streetView.pitch = 12f;
-            streetView.distancia = Mathf.Min(streetView.distancia, 3.2f);
+            if (!interior || !raiz || emCena) return;
+            cena = StartCoroutine(Entrada());
         }
 
+        /// <summary>Sai para a rua: o avatar abre a porta de dentro, passa e sai pela porta da fachada para a calçada.</summary>
+        void SairParaRua()
+        {
+            if (emCena) return;
+            cena = StartCoroutine(Saida());
+        }
+
+        /// <summary>Fora do salão de uma vez (o street view fechou com o avatar lá dentro).</summary>
         void Sair(bool paraRua)
         {
             Dentro = false;
@@ -432,10 +469,244 @@ namespace SmartChainCity.Cidade
             if (interiorGo) interiorGo.SetActive(false);
             if (paraRua)
             {
-                // Na calçada, de costas para a porta.
                 Teleportar(streetView.jogador, predio.TransformPoint(new Vector3(0, 0.1f, Meio + 2.2f)));
                 streetView.yaw = predio.eulerAngles.y;
             }
+        }
+
+        // ------------------------------------------------------------ a cena da porta
+
+        IEnumerator Entrada()
+        {
+            var j = Comecar();
+            indoPara = false;
+            posRua = j.transform.position;
+            var chao = posRua.y;
+            // 1. Até a porta (correndo, se estiver longe), com a câmera atrás, olhando o prédio.
+            StartCoroutine(Girar(predio.eulerAngles.y + 180f, 1.2f));
+            var frente = predio.TransformPoint(new Vector3(0, 0, Meio + 0.9f));
+            frente.y = chao;
+            yield return Andar(j, frente, Vector3.Distance(posRua, frente) > 5f ? 3.4f : 1.5f);
+            // 2. De frente para o vidro, empurra: as duas folhas abrem para dentro.
+            yield return Virar(j, Quaternion.LookRotation(-predio.forward));
+            if (folhaEsq)
+            {
+                j.Tocar("Interact", true);
+                yield return new WaitForSeconds(0.35f);
+                yield return Portas(folhaEsq, folhaDir, 95f, 0f, 1f, 0.8f);
+            }
+            // 3. Passa pela porta e a tela escurece.
+            var dentro = predio.TransformPoint(new Vector3(0, 0, Meio - 1.4f));
+            dentro.y = chao;
+            StartCoroutine(Escurecer(1f, 0.8f, 0.7f));
+            yield return Andar(j, dentro, 1.5f);
+            while (escuro < 1f) yield return null;
+            // 4. No salão: a câmera olha a entrada de dentro e o avatar entra pela porta de vidro, que fecha atrás dele.
+            yield return VistaDaRua(chao);
+            Dentro = true;
+            interiorGo.SetActive(true);
+            StartCoroutine(PorGente());
+            if (folhaEsq) yield return Portas(folhaEsq, folhaDir, 95f, 1f, 0f, 0f);
+            yield return Portas(portaOeste, portaLeste, -95f, 0f, 1f, 0f);
+            j.transform.SetPositionAndRotation(raiz.TransformPoint(new Vector3(7f, 0.02f, -0.9f)), raiz.rotation);
+            streetView.yaw = raiz.eulerAngles.y + 180f;
+            streetView.pitch = 10f;
+            streetView.distancia = Mathf.Min(streetView.distancia, 3.2f);
+            yield return null;
+            StartCoroutine(Escurecer(0f, 0.6f));
+            yield return Andar(j, raiz.TransformPoint(new Vector3(7f, 0.02f, 1.6f)), 1.5f);
+            StartCoroutine(Girar(raiz.eulerAngles.y, 1.1f));
+            yield return Portas(portaOeste, portaLeste, -95f, 1f, 0f, 0.8f);
+            Terminar(j);
+        }
+
+        RenderTexture rtVista;
+        Camera camVista; // fica (desligada): no URP, destruir a câmera solta a textura em que ela desenhou
+
+        /// <summary>
+        /// A rua vista da porta, fotografada agora (com a hora e o tempo de agora), num painel lá fora do salão: quem olha
+        /// pela porta de vidro de dentro vê a calçada e a rua, não o vazio (o salão fica longe da cidade).
+        /// </summary>
+        IEnumerator VistaDaRua(float chao)
+        {
+            const float dist = 9f, campo = 70f;
+            if (!rtVista)
+            {
+                rtVista = new RenderTexture(1024, 512, 24) { name = "Vista da rua" };
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(q.GetComponent<Collider>());
+                q.name = "Vista da rua";
+                q.transform.SetParent(raiz, false);
+                var h = 2f * dist * Mathf.Tan(campo / 2f * Mathf.Deg2Rad);
+                q.transform.localPosition = new Vector3(7f, 1.5f, -dist);
+                q.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                q.transform.localScale = new Vector3(2f * h, h, 1);
+                var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                m.SetTexture("_BaseMap", rtVista);
+                m.mainTexture = rtVista;
+                q.GetComponent<MeshRenderer>().sharedMaterial = m;
+            }
+            if (!camVista)
+            {
+                camVista = new GameObject("Câmera da vista").AddComponent<Camera>();
+                camVista.transform.SetParent(transform, false);
+                camVista.enabled = false;
+            }
+            var cam = camVista;
+            var p = predio.TransformPoint(new Vector3(0, 0, Meio + 0.4f));
+            p.y = chao + 1.5f;
+            cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(predio.forward));
+            cam.fieldOfView = campo;
+            cam.aspect = 2f;
+            cam.nearClipPlane = 0.2f;
+            cam.farClipPlane = 3000f;
+            cam.targetTexture = rtVista;
+            cam.enabled = false;
+            if (!rtVista.IsCreated()) rtVista.Create();
+            cam.Render();
+            yield break;
+        }
+
+        IEnumerator Saida()
+        {
+            var j = Comecar();
+            atendimento = null;
+            var chao = j.transform.position.y;
+            // 1. Até a porta de vidro de dentro, com a câmera atrás.
+            StartCoroutine(Girar(raiz.eulerAngles.y + 180f, 1f));
+            var junto = raiz.TransformPoint(new Vector3(7f, 0, 0.7f));
+            junto.y = chao;
+            yield return Andar(j, junto, 1.5f);
+            yield return Virar(j, Quaternion.LookRotation(-raiz.forward));
+            j.Tocar("Interact", true);
+            yield return new WaitForSeconds(0.35f);
+            yield return Portas(portaOeste, portaLeste, -95f, 0f, 1f, 0.8f);
+            // 2. Passa e a tela escurece.
+            var fora = raiz.TransformPoint(new Vector3(7f, 0, -1f));
+            fora.y = chao;
+            StartCoroutine(Escurecer(1f, 0.6f, 0.5f));
+            yield return Andar(j, fora, 1.5f);
+            while (escuro < 1f) yield return null;
+            // 3. Na rua: a câmera na calçada, olhando a fachada; o avatar sai pela porta aberta, que fecha atrás dele.
+            Dentro = false;
+            yield return Portas(portaOeste, portaLeste, -95f, 1f, 0f, 0f);
+            interiorGo.SetActive(false);
+            if (folhaEsq) yield return Portas(folhaEsq, folhaDir, 95f, 0f, 1f, 0f);
+            var y = posRua != Vector3.zero ? posRua.y : predio.position.y + 0.1f;
+            var saindo = predio.TransformPoint(new Vector3(0, 0, Meio - 1.2f));
+            saindo.y = y;
+            j.transform.SetPositionAndRotation(saindo, predio.rotation);
+            streetView.yaw = predio.eulerAngles.y + 180f;
+            streetView.pitch = 10f;
+            yield return null;
+            StartCoroutine(Escurecer(0f, 0.6f));
+            var calcada = predio.TransformPoint(new Vector3(0, 0, Meio + 2.2f));
+            calcada.y = y;
+            yield return Andar(j, calcada, 1.5f);
+            if (folhaEsq) StartCoroutine(Portas(folhaEsq, folhaDir, 95f, 1f, 0f, 0.8f));
+            // De costas para a porta, olhando a rua.
+            yield return Girar(predio.eulerAngles.y, 1.2f);
+            Terminar(j);
+        }
+
+        Jogador Comecar()
+        {
+            emCena = true;
+            PainelAberto = true; // segura o teclado do avatar e o Esc do street view
+            if (porta) porta.GetComponent<Collider>().enabled = false; // a câmera não bate no alvo do clique
+            var j = streetView.jogador;
+            j.Preso = true;
+            return j;
+        }
+
+        void Terminar(Jogador j)
+        {
+            j.transform.rotation = Quaternion.Euler(0, j.transform.eulerAngles.y, 0);
+            j.Preso = false;
+            j.Tocar("Idle_Loop");
+            if (porta) porta.GetComponent<Collider>().enabled = true;
+            PainelAberto = false;
+            emCena = false;
+            cena = null;
+        }
+
+        void Cancelar()
+        {
+            if (cena != null) StopCoroutine(cena);
+            escuro = 0f;
+            if (folhaEsq) StartCoroutine(Portas(folhaEsq, folhaDir, 95f, 0f, 0f, 0f));
+            if (portaOeste) StartCoroutine(Portas(portaOeste, portaLeste, -95f, 0f, 0f, 0f));
+            Terminar(streetView.jogador);
+        }
+
+        /// <summary>O avatar anda (ou corre) até o ponto, virado para onde vai.</summary>
+        IEnumerator Andar(Jogador j, Vector3 alvo, float vel)
+        {
+            j.Tocar(vel > 3f ? "Jog_Fwd_Loop" : "Walk_Loop");
+            while (true)
+            {
+                var falta = alvo - j.transform.position;
+                falta.y = 0;
+                if (falta.magnitude < 0.04f) break;
+                var dir = falta.normalized;
+                var p = j.transform.position + dir * Mathf.Min(falta.magnitude, vel * Time.deltaTime);
+                p.y = Mathf.MoveTowards(p.y, alvo.y, 2f * Time.deltaTime);
+                j.transform.position = p;
+                j.transform.rotation = Quaternion.Slerp(j.transform.rotation, Quaternion.LookRotation(dir), Mathf.Min(1, Time.deltaTime * 10));
+                yield return null;
+            }
+            j.transform.position = alvo;
+            j.Tocar("Idle_Loop");
+        }
+
+        IEnumerator Virar(Jogador j, Quaternion alvo)
+        {
+            var de = j.transform.rotation;
+            for (var t = 0f; t < 1f; t += Time.deltaTime / 0.3f)
+            {
+                j.transform.rotation = Quaternion.Slerp(de, alvo, t);
+                yield return null;
+            }
+            j.transform.rotation = alvo;
+        }
+
+        /// <summary>As duas folhas de uma porta dupla, de `de` a `ate` (0 fechada, 1 aberta), girando ±`angulo` (a segunda ao contrário).</summary>
+        IEnumerator Portas(Transform a, Transform b, float angulo, float de, float ate, float dur)
+        {
+            for (var t = 0f; t < 1f && dur > 0; t += Time.deltaTime / dur)
+            {
+                var k = Mathf.Lerp(de, ate, Mathf.SmoothStep(0, 1, t));
+                if (a) a.localRotation = Quaternion.Euler(0, angulo * k, 0);
+                if (b) b.localRotation = Quaternion.Euler(0, -angulo * k, 0);
+                yield return null;
+            }
+            if (a) a.localRotation = Quaternion.Euler(0, angulo * ate, 0);
+            if (b) b.localRotation = Quaternion.Euler(0, -angulo * ate, 0);
+        }
+
+        IEnumerator Girar(float yaw, float dur)
+        {
+            var de = streetView.yaw;
+            for (var t = 0f; t < 1f; t += Time.deltaTime / dur)
+            {
+                if (!emCena) yield break;
+                streetView.yaw = Mathf.LerpAngle(de, yaw, Mathf.SmoothStep(0, 1, t));
+                yield return null;
+            }
+            streetView.yaw = yaw;
+        }
+
+        IEnumerator Escurecer(float ate, float dur, float espera = 0f)
+        {
+            if (espera > 0) yield return new WaitForSeconds(espera);
+            var de = escuro;
+            for (var t = 0f; t < 1f; t += Time.deltaTime / dur)
+            {
+                if (!emCena) yield break;
+                escuro = Mathf.Lerp(de, ate, t);
+                yield return null;
+            }
+            escuro = ate;
         }
 
         static void Teleportar(Jogador jogador, Vector3 p)
@@ -480,7 +751,14 @@ namespace SmartChainCity.Cidade
         void OnGUI()
         {
             painel = default;
-            if (!streetView || !streetView.Ativo || Celular.Aberto) return;
+            if (escuro > 0f)
+            {
+                GUI.depth = -10;
+                GUI.color = new Color(0, 0, 0, escuro);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
+            if (emCena || !streetView || !streetView.Ativo || Celular.Aberto) return;
             Estilos();
             GUI.depth = -5;
             if (Dentro)

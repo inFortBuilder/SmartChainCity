@@ -490,7 +490,16 @@ A agência fica na rua da beira sul do parque, de frente para a Praça da Prefei
 
 **Fachada:** o prédio de 24 m × 24 m tem base de pedra clara, vitrines, porta de vidro e a placa azul-marinho com a logo e "NEW BANK" em dourado. Uma placa menor perto da porta diz "Agência Praça · Caixa 24 h". As árvores da calçada da frente saem para a placa ficar à vista.
 
-**Para entrar:** clique na porta. De perto, o avatar entra na hora; de longe, ele anda até a porta e entra ao chegar. Também dá para apertar E a até 6 m da porta.
+**Para entrar:** clique na porta, ou aperte E a até 6 m dela. De longe, o avatar primeiro anda até a porta.
+
+A entrada é uma cena curta:
+1. O avatar vai até a porta e empurra o vidro, e as duas folhas abrem para dentro.
+2. Ele passa pelo vão e a tela escurece.
+3. No salão, a câmera olha a entrada de dentro. O avatar entra pela porta de vidro, ela fecha atrás dele e a câmera volta para trás do avatar.
+
+A saída faz o mesmo caminho ao contrário.
+
+Pela porta de vidro de dentro aparece a rua de verdade. É uma foto tirada da porta no momento da entrada, com a hora e o tempo daquele instante. Durante a cena, o teclado e o Esc ficam travados.
 
 **Por dentro** (o interior fica longe da cidade, como o do Centro Administrativo):
 
@@ -501,7 +510,7 @@ A agência fica na rua da beira sul do parque, de frente para a Praça da Prefei
 | Caixas (4 guichês no fundo, com atendentes sentados) | Depósito, extrato e câmbio, pelo app |
 | Escada (no canto esquerdo) | Sobe ao andar dos gerentes e desce ao térreo |
 | Gerentes (4 mesas no andar de cima) | Abrem a conta. Com a conta aberta, mostram a reputação, o limite e os juros, e levam ao crédito e às aplicações |
-| Porta (na saída) | Volta para a calçada (E ou clique na porta) |
+| Porta (na saída) | Abre a porta de vidro e sai para a calçada pela porta da fachada (E ou clique na porta) |
 
 Os atendentes usam o uniforme azul-marinho com crachá dourado.
 
