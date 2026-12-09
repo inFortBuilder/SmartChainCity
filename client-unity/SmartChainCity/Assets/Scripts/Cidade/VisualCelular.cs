@@ -223,6 +223,16 @@ namespace SmartChainCity.Cidade
                             Menos(Inter(Inter(y - SY(13), SY(19.5f) - y), Mathf.Abs(x) - SL(7.2f) + (SY(13) - y) * 0.18f),
                                 Uniao(Uniao(Mathf.Abs(x - SX(9)), Mathf.Abs(x - SX(12))), Mathf.Abs(x - SX(15))) - Traco)), branco),
                     });
+                case "moradia":
+                    // A casa: o telhado, o corpo com a porta e a janela, no laranja quente do lar.
+                    return (Css160(0xFDBA74, 0xEA580C), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var d = Uniao(Triangulo(x, y, SX(2.5f), SY(11), SX(12), SY(3), SX(21.5f), SY(11)), Ret(x, y, 5, 10.5f, 14, 10, 0.6f, true));
+                            return Menos(Menos(d, Ret(x, y, 10, 14, 4, 6.6f, 0.4f, true)), Ret(x, y, 15.2f, 12.5f, 2.6f, 2.6f, 0.3f, true));
+                        }, branco, true),
+                    });
                 default:
                     return (Liso(Color.gray), new Camada[0]);
             }
