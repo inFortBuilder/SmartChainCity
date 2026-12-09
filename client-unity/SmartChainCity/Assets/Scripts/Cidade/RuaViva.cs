@@ -294,7 +294,7 @@ namespace SmartChainCity.Cidade
 
             // Postes (LED) no meio-fio, com o braço para a rua; árvores no lado de dentro.
             var topo = y + Calcada.MeioFio;
-            if (postesLed) postesLed.Montar(r.postes, topo, y);
+            if (postesLed) postesLed.Montar(r.postes, topo, y, r.grade, mfCalcada.sharedMesh);
             var troncos = new Construtor();
             var copas = new Construtor();
             var usadas = 0;
