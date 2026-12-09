@@ -163,6 +163,20 @@ namespace SmartChainCity.Cidade
                         new Camada((x, y) => Uniao(Uniao(Ret(x, y, 3, 8, 18, 12, 2.5f, false), Ret(x, y, 8.5f, 4.5f, 7, 3.5f, 1.2f, false)),
                             Linha(x, y, 3, 13, 21, 13)), branco),
                     });
+                case "banco":
+                    // A logo do New Bank: o "N" dourado (duas hastes e a diagonal) sobre o azul-marinho, com a seta de
+                    // alta saindo da haste direita e a linha de base.
+                    return (Css160(0x1E3A8A, 0x0B1F3A), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var g = SL(1.5f);
+                            var d = Uniao(Linha(x, y, 6.5f, 17, 6.5f, 7, g), Linha(x, y, 6.5f, 7, 15.5f, 17, g));
+                            d = Uniao(d, Linha(x, y, 15.5f, 17, 15.5f, 9, g));
+                            d = Uniao(d, Uniao(Linha(x, y, 15.5f, 9, 19, 5.5f, SL(1.1f)), Triangulo(x, y, SX(16.6f), SY(4.2f), SX(20.4f), SY(4.2f), SX(20.4f), SY(8))));
+                            return Uniao(d, Linha(x, y, 4.5f, 20, 19.5f, 20, SL(0.7f)));
+                        }, Vertical(Hex(0xFDE68A), Hex(0xD99A1E)), true),
+                    });
                 case "ewgo":
                     // O fundo do EWgo; a logo de verdade (Resources/Marca/ewgo-logo.png) vai por cima no celular.
                     return (Css160(0x4B5563, 0x0B0F19), new Camada[0]);

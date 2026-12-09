@@ -26,6 +26,7 @@
 // o rumo do destino (até 25° é "siga em frente").
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using SmartChainCity.Quarteirao;
 using SmartChainCity.Servicos;
@@ -68,6 +69,9 @@ namespace SmartChainCity.Cidade
         float escala = 1f;
         // O app Trabalho: o turno e a ida de ônibus (o ponto de cada viagem vem das linhas da cidade).
         readonly Turno turno = new Turno();
+        readonly Banco banco = new Banco();
+        string abaBanco = "conta", valorBanco = "50", planoBanco = "cdb7", direcaoCambio = "scity_to_thaler";
+        Vector2 rolagemBanco;
         LinhasOnibus linhasOnibus;
 
         void Start()
@@ -344,6 +348,7 @@ namespace SmartChainCity.Cidade
                 case "cidade": CidadeApp(area); break;
                 case "carro": CarroApp(area); break;
                 case "trabalho": Trabalho(area); break;
+                case "banco": BancoApp(area); break;
                 case "ewgo": Ewgo(area); break;
                 case "loja": Loja(area); break;
                 case "prefeitura": Prefeitura(area); break;
@@ -396,7 +401,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
@@ -459,6 +464,12 @@ namespace SmartChainCity.Cidade
             if (id == "carteira" && sessao && sessao.Logado) sessao.Recarregar();
             if (id == "carro" && carroJogador) carroJogador.Atualizar();
             if (id == "trabalho") StartCoroutine(turno.Atualizar(sessao));
+            if (id == "banco")
+            {
+                banco.Mensagem = null;
+                rolagemBanco = Vector2.zero;
+                StartCoroutine(banco.Atualizar(sessao));
+            }
         }
 
         /// <summary>Cabeçalho dos apps: "‹ Início" (azul; verde nas Conversas) e o título grande. Devolve o y do conteúdo.</summary>
@@ -648,6 +659,309 @@ namespace SmartChainCity.Cidade
             y += 38;
             if (!string.IsNullOrEmpty(t.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), t.Mensagem, texto);
         }
+
+        // ------------------------------------------------------------ New Bank
+
+        static readonly Color OuroBanco = Hex(0xF5C451), NavyBanco = Hex(0x0B1F3A);
+
+        /// <summary>
+        /// O app do New Bank: a logo, e as abas Conta (saldos, depósito, extrato), Crédito (reputação e empréstimo),
+        /// Investir (aplicações em THALER) e Câmbio (THALER ↔ SCITY). Os valores são do servidor.
+        /// </summary>
+        void BancoApp(Rect a)
+        {
+            if (GUI.Button(new Rect(a.x, a.y, 120, 22), "‹ Início", azul)) app = null;
+            // A logo: o ícone e o nome, com o lema embaixo.
+            GUI.DrawTexture(new Rect(a.x, a.y + 26, 38, 38), VisualCelular.Icone("banco"));
+            GUI.Label(new Rect(a.x + 46, a.y + 24, a.width - 46, 26), "New Bank", new GUIStyle(titulo) { fontSize = 22, normal = { textColor = OuroBanco } });
+            GUI.Label(new Rect(a.x + 47, a.y + 48, a.width - 47, 16), "o banco da cidade", new GUIStyle(mudo) { fontSize = 11 });
+            var y = a.y + 72;
+            if (!Logado(a, ref y)) return;
+            var b = banco;
+            if (!b.Lido)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Lendo...", mudo);
+                return;
+            }
+            if (!b.TemConta)
+            {
+                BancoAbrirConta(a, y);
+                return;
+            }
+
+            // As abas.
+            var abas = new[] { ("conta", "Conta"), ("credito", "Crédito"), ("investir", "Investir"), ("cambio", "Câmbio") };
+            var la = a.width / abas.Length;
+            for (var i = 0; i < abas.Length; i++)
+            {
+                var (id, nome) = abas[i];
+                var cor = GUI.color;
+                GUI.color = abaBanco == id ? new Color(1f, 0.85f, 0.45f) : new Color(1, 1, 1, 0.55f);
+                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaBanco == id ? FontStyle.Bold : FontStyle.Normal }))
+                {
+                    abaBanco = id;
+                    rolagemBanco = Vector2.zero;
+                    b.Mensagem = null;
+                }
+                GUI.color = cor;
+            }
+            GUI.Box(new Rect(a.x + abas.ToList().FindIndex(t => t.Item1 == abaBanco) * la + 8, y + 24, la - 16, 2), GUIContent.none, barraCheia);
+            y += 32;
+
+            // O conteúdo da aba rola; a mensagem fica fixa embaixo.
+            var msgA = string.IsNullOrEmpty(b.Mensagem) ? 0 : 46;
+            var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
+            var largura = a.width - 18;
+            rolagemBanco = GUI.BeginScrollView(caixa, rolagemBanco, new Rect(0, 0, largura, alturaBanco));
+            var r = new Rect(0, 0, largura, 10000);
+            var fim = abaBanco switch
+            {
+                "credito" => BancoCredito(r),
+                "investir" => BancoInvestir(r),
+                "cambio" => BancoCambio(r),
+                _ => BancoConta(r),
+            };
+            alturaBanco = Mathf.Max(fim, caixa.height);
+            GUI.EndScrollView();
+            if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), b.Mensagem, new GUIStyle(texto) { fontSize = 12 });
+        }
+
+        float alturaBanco = 600;
+
+        void BancoAbrirConta(Rect a, float y)
+        {
+            var b = banco;
+            var c = new Rect(a.x, y, a.width, 150);
+            GUI.Box(c, GUIContent.none, cartao);
+            GUI.Label(new Rect(c.x + 14, c.y + 10, c.width - 28, 22), "Abra sua conta", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 16 });
+            GUI.Label(new Rect(c.x + 14, c.y + 36, c.width - 28, 110),
+                "• Saldo, extrato, depósito e câmbio THALER ↔ SCITY\n• Empréstimo com juros pela sua reputação\n• Aplicações em THALER com rendimento do jogo\n\nTambém dá para abrir no atendimento da agência.",
+                new GUIStyle(texto) { fontSize = 12 });
+            y += 158;
+            GUI.Label(new Rect(a.x, y, a.width, 20), $"Sua reputação hoje: {b.Pontos} ({b.Faixa})", mudo);
+            y += 26;
+            GUI.enabled = !b.Ocupado;
+            if (GUI.Button(new Rect(a.x, y, a.width, 38), b.Ocupado ? "Abrindo..." : "Abrir conta no New Bank", botao)) StartCoroutine(b.AbrirConta(sessao));
+            GUI.enabled = true;
+            y += 46;
+            if (!string.IsNullOrEmpty(b.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), b.Mensagem, texto);
+        }
+
+        float BancoConta(Rect a)
+        {
+            var b = banco;
+            var y = a.y;
+            // O cartão do banco: a conta e os saldos.
+            var c = new Rect(a.x, y, a.width, 116);
+            GUI.Box(c, GUIContent.none, cartaoBanco ??= Fatia(14, NavyBanco));
+            GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 28, 18), $"Conta {b.Numero}", new GUIStyle(mudo) { fontSize = 11 });
+            GUI.Label(new Rect(c.x + 14, c.y + 26, c.width - 28, 30), $"{sessao.Thaler.ToString("N2", Formato.Br)} THALER", new GUIStyle(titulo) { fontSize = 22 });
+            GUI.Label(new Rect(c.x + 14, c.y + 58, c.width - 28, 20), $"{sessao.Scity.ToString("N2", Formato.Br)} SCITY", new GUIStyle(texto) { fontSize = 15 });
+            var aplicado = b.Aplicacoes.Where(i => i.situacao == "active").Sum(i => i.principal);
+            GUI.Label(new Rect(c.x + 14, c.y + 86, c.width - 28, 20),
+                $"Aplicado {aplicado.ToString("N2", Formato.Br)}" + (b.Aberto != null ? $" · Devendo {b.Aberto.devido.ToString("N2", Formato.Br)}" : ""), new GUIStyle(mudo) { fontSize = 11, normal = { textColor = OuroBanco } });
+            y += 124;
+
+            // Depósito: na rede, pela GameVault; no teste, o depósito simulado.
+            var d = new Rect(a.x, y, a.width, 96);
+            GUI.Box(d, GUIContent.none, cartao);
+            GUI.Label(new Rect(d.x + 14, d.y + 8, d.width - 28, 20), "Depositar SCITY", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(d.x + 14, d.y + 28, d.width - 28, 30), "Da sua carteira pelo cofre do jogo (GameVault): cai aqui sozinho.", new GUIStyle(mudo) { fontSize = 11 });
+            GUI.enabled = !b.Ocupado;
+            if (GUI.Button(new Rect(d.x + 10, d.y + 60, d.width - 20, 28), "+1.000 SCITY de teste", botao)) StartCoroutine(b.DepositoDeTeste(sessao));
+            GUI.enabled = true;
+            y += 104;
+
+            // O extrato.
+            GUI.Label(new Rect(a.x, y, a.width, 20), "Extrato", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
+            y += 24;
+            if (b.Extrato.Count == 0) GUI.Label(new Rect(a.x, y, a.width, 20), "Sem lançamentos.", mudo);
+            foreach (var e in b.Extrato)
+            {
+                var l = new Rect(a.x, y, a.width, 40);
+                GUI.Box(l, GUIContent.none, cartao);
+                GUI.Label(new Rect(l.x + 10, l.y + 4, l.width - 112, 18), Banco.NomeLancamento(e.tipo), new GUIStyle(texto) { fontSize = 11 });
+                GUI.Label(new Rect(l.x + 12, l.y + 21, l.width - 120, 16), e.quando?.ToLocalTime().ToString("dd/MM HH:mm") ?? "", new GUIStyle(mudo) { fontSize = 10 });
+                var cor = e.valor >= 0 ? new Color(0.45f, 0.9f, 0.55f) : new Color(1f, 0.55f, 0.5f);
+                GUI.Label(new Rect(l.xMax - 104, l.y + 10, 96, 20), $"{(e.valor >= 0 ? "+" : "")}{e.valor.ToString("N2", Formato.Br)} {e.moeda}",
+                    new GUIStyle(texto) { fontSize = 11, alignment = TextAnchor.MiddleRight, normal = { textColor = cor } });
+                y += 44;
+            }
+            return y + 8;
+        }
+
+        float BancoCredito(Rect a)
+        {
+            var b = banco;
+            var y = a.y;
+            // A reputação: a nota, a faixa, a barra de 0 a 1.000 e os fatores.
+            var alt = 84 + b.Fatores.Count * 18;
+            var c = new Rect(a.x, y, a.width, alt);
+            GUI.Box(c, GUIContent.none, cartao);
+            GUI.Label(new Rect(c.x + 14, c.y + 8, 140, 16), "Sua reputação", new GUIStyle(mudo) { fontSize = 11 });
+            GUI.Label(new Rect(c.x + 14, c.y + 22, 120, 32), b.Pontos.ToString(), new GUIStyle(titulo) { fontSize = 26 });
+            GUI.Label(new Rect(c.xMax - 70, c.y + 22, 56, 32), b.Faixa, new GUIStyle(titulo) { fontSize = 26, alignment = TextAnchor.UpperRight, normal = { textColor = OuroBanco } });
+            var barra = new Rect(c.x + 14, c.y + 60, c.width - 28, 7);
+            GUI.Box(barra, GUIContent.none, barraFundo);
+            var cheia = barra.width * Mathf.Clamp01(b.Pontos / 1000f);
+            if (cheia >= 7) GUI.Box(new Rect(barra.x, barra.y, cheia, barra.height), GUIContent.none, barraCheia);
+            var fy = c.y + 74;
+            foreach (var f in b.Fatores)
+            {
+                GUI.Label(new Rect(c.x + 14, fy, c.width - 80, 18), f.rotulo, new GUIStyle(mudo) { fontSize = 11 });
+                GUI.Label(new Rect(c.xMax - 64, fy, 50, 18), (f.pontos > 0 ? "+" : "") + f.pontos, new GUIStyle(valor) { fontSize = 11 });
+                fy += 18;
+            }
+            y += alt + 8;
+
+            var e = b.Aberto;
+            if (e != null)
+            {
+                // O empréstimo em aberto e a quitação.
+                var r = new Rect(a.x, y, a.width, 112);
+                GUI.Box(r, GUIContent.none, cartao);
+                GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), e.atrasado ? "Empréstimo em atraso" : "Empréstimo em aberto",
+                    new GUIStyle(texto) { fontStyle = FontStyle.Bold, normal = { textColor = e.atrasado ? new Color(1f, 0.55f, 0.5f) : Color.white } });
+                GUI.Label(new Rect(r.x + 14, r.y + 30, r.width - 28, 50),
+                    $"Pegou {e.principal.ToString("N2", Formato.Br)} · juros {e.juros.ToString("N2", Formato.Br)} ({e.jurosBps / 100f:0.#}%)" +
+                    (e.multa > 0 ? $" · multa {e.multa.ToString("N2", Formato.Br)}" : "") + $"\nVence {e.vence?.ToLocalTime():dd/MM HH:mm}", new GUIStyle(mudo) { fontSize = 11 });
+                GUI.enabled = !b.Ocupado && e.situacao == "open";
+                if (GUI.Button(new Rect(r.x + 10, r.y + 74, r.width - 20, 30), $"Quitar {e.devido.ToString("N2", Formato.Br)} THALER", botao)) StartCoroutine(b.Quitar(sessao));
+                GUI.enabled = true;
+                y += 120;
+            }
+            else
+            {
+                // O pedido: o limite e os juros da faixa, o valor e os atalhos.
+                var r = new Rect(a.x, y, a.width, 172);
+                GUI.Box(r, GUIContent.none, cartao);
+                GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), "Empréstimo", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(r.x + 14, r.y + 28, r.width - 28, 32), b.Limite > 0
+                    ? $"Limite {b.Limite.ToString("N2", Formato.Br)} THALER · juros {b.JurosBps / 100f:0.#}% em {b.PrazoDias} dias · atraso: 2% ao dia"
+                    : "Sua reputação ainda não libera crédito: trabalhe e pague em dia para subir.", new GUIStyle(mudo) { fontSize = 11 });
+                GUI.enabled = !b.Ocupado && b.Limite > 0;
+                valorBanco = GUI.TextField(new Rect(r.x + 10, r.y + 64, r.width - 20, 30), valorBanco ?? "", 9, campo);
+                var q = (r.width - 20 - 16) / 3;
+                for (var i = 0; i < 3; i++)
+                {
+                    var p = new[] { 0.25m, 0.5m, 1m }[i];
+                    if (GUI.Button(new Rect(r.x + 10 + i * (q + 8), r.y + 98, q, 20), $"{p * 100:0}%", new GUIStyle(azul) { alignment = TextAnchor.MiddleCenter }))
+                        valorBanco = decimal.Floor(b.Limite * p).ToString(CultureInfo.InvariantCulture);
+                }
+                var ok = LerValor(valorBanco, out var v) && v >= 10 && v <= b.Limite;
+                GUI.enabled = GUI.enabled && ok;
+                GUI.Label(new Rect(r.x + 14, r.y + 120, r.width - 28, 16), ok ? $"Devolve {(v * (1 + b.JurosBps / 10000m)).ToString("N2", Formato.Br)} em {b.PrazoDias} dias" : "Valor de 10 até o limite", new GUIStyle(mudo) { fontSize = 11 });
+                if (GUI.Button(new Rect(r.x + 10, r.y + 138, r.width - 20, 28), ok ? $"Pedir {v.ToString("N0", Formato.Br)} THALER" : "Pedir empréstimo", botao))
+                    StartCoroutine(b.PedirEmprestimo(sessao, v));
+                GUI.enabled = true;
+                y += 180;
+            }
+
+            // Os últimos empréstimos.
+            var pagos = b.Emprestimos.Where(x => x.situacao == "paid").Take(5).ToList();
+            if (pagos.Count > 0)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Histórico", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+                y += 22;
+                foreach (var x in pagos)
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 18), $"{x.pagoEm?.ToLocalTime():dd/MM} · {x.principal.ToString("N2", Formato.Br)} → pago {x.pago.ToString("N2", Formato.Br)}{(x.atrasado ? " (com atraso)" : " em dia")}", new GUIStyle(mudo) { fontSize = 11 });
+                    y += 18;
+                }
+            }
+            return y + 8;
+        }
+
+        float BancoInvestir(Rect a)
+        {
+            var b = banco;
+            var y = a.y;
+            var r = new Rect(a.x, y, a.width, 82 + b.Planos.Count * 24 + 92);
+            GUI.Box(r, GUIContent.none, cartao);
+            GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), "Aplicar THALER", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(r.x + 14, r.y + 28, r.width - 28, 48), $"Rende em THALER (mecânica do jogo). De 10 a {b.AplicacaoMaxima.ToString("N0", Formato.Br)} por conta; resgate antes do prazo devolve só o valor aplicado.", new GUIStyle(mudo) { fontSize = 11, wordWrap = true });
+            var py = r.y + 78;
+            foreach (var p in b.Planos)
+            {
+                var sel = planoBanco == p.codigo;
+                var cor = GUI.color;
+                if (sel) GUI.color = new Color(1f, 0.85f, 0.45f);
+                if (GUI.Button(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {p.rotulo} · rende {p.taxaBps / 100f:0.#}%", texto)) planoBanco = p.codigo;
+                GUI.color = cor;
+                py += 24;
+            }
+            GUI.enabled = !b.Ocupado;
+            valorBanco = GUI.TextField(new Rect(r.x + 10, py + 4, r.width - 20, 30), valorBanco ?? "", 9, campo);
+            var plano = b.Planos.FirstOrDefault(p => p.codigo == planoBanco);
+            var ok = plano != null && LerValor(valorBanco, out var v) && v >= 10 && v <= sessao.Thaler;
+            LerValor(valorBanco, out var valorAplicar);
+            GUI.enabled = GUI.enabled && ok;
+            GUI.Label(new Rect(r.x + 14, py + 38, r.width - 28, 16), ok ? $"Recebe {(valorAplicar * (1 + plano.taxaBps / 10000m)).ToString("N2", Formato.Br)} em {plano.dias} dias" : "Valor de 10 até o seu saldo", new GUIStyle(mudo) { fontSize = 11 });
+            if (GUI.Button(new Rect(r.x + 10, py + 56, r.width - 20, 28), ok ? $"Aplicar {valorAplicar.ToString("N0", Formato.Br)} THALER" : "Aplicar", botao))
+                StartCoroutine(b.Aplicar(sessao, planoBanco, valorAplicar));
+            GUI.enabled = true;
+            y += r.height + 8;
+
+            GUI.Label(new Rect(a.x, y, a.width, 20), "Suas aplicações", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+            y += 24;
+            var ativas = b.Aplicacoes.Where(i => i.situacao == "active").ToList();
+            if (ativas.Count == 0) GUI.Label(new Rect(a.x, y, a.width, 20), "Nenhuma aplicação ativa.", mudo);
+            foreach (var i in ativas)
+            {
+                var c = new Rect(a.x, y, a.width, 74);
+                GUI.Box(c, GUIContent.none, cartao);
+                GUI.Label(new Rect(c.x + 12, c.y + 6, c.width - 24, 18), $"{i.rotulo} · {i.principal.ToString("N2", Formato.Br)} THALER", new GUIStyle(texto) { fontSize = 12, fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(c.x + 12, c.y + 24, c.width - 24, 16), i.vencida ? $"Venceu: rende {i.rendimento.ToString("N2", Formato.Br)}" : $"Vence {i.vence?.ToLocalTime():dd/MM HH:mm} · rende {i.taxaBps / 100f:0.#}%", new GUIStyle(mudo) { fontSize = 11 });
+                GUI.enabled = !b.Ocupado;
+                if (GUI.Button(new Rect(c.x + 10, c.y + 44, c.width - 20, 24), i.vencida ? "Resgatar com rendimento" : "Resgatar sem rendimento", i.vencida ? botao : botaoCinza))
+                    StartCoroutine(b.Resgatar(sessao, i.id));
+                GUI.enabled = true;
+                y += 80;
+            }
+            return y + 8;
+        }
+
+        float BancoCambio(Rect a)
+        {
+            var b = banco;
+            var y = a.y;
+            var r = new Rect(a.x, y, a.width, 214);
+            GUI.Box(r, GUIContent.none, cartao);
+            GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), "Câmbio", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
+            if (!b.CambioLigado)
+            {
+                GUI.Label(new Rect(r.x + 14, r.y + 30, r.width - 28, 40), "O câmbio está fechado agora.", mudo);
+                return y + r.height;
+            }
+            GUI.Label(new Rect(r.x + 14, r.y + 28, r.width - 28, 20), $"1 SCITY = {b.ThalerPorScity.ToString("N2", Formato.Br)} THALER", new GUIStyle(texto) { fontSize = 15, normal = { textColor = OuroBanco } });
+            var py = r.y + 54;
+            foreach (var (dir, nome) in new[] { ("scity_to_thaler", "SCITY → THALER"), ("thaler_to_scity", "THALER → SCITY") })
+            {
+                var sel = direcaoCambio == dir;
+                var cor = GUI.color;
+                if (sel) GUI.color = new Color(1f, 0.85f, 0.45f);
+                if (GUI.Button(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {nome}", texto)) direcaoCambio = dir;
+                GUI.color = cor;
+                py += 24;
+            }
+            GUI.enabled = !b.Ocupado;
+            valorBanco = GUI.TextField(new Rect(r.x + 10, py + 6, r.width - 20, 30), valorBanco ?? "", 9, campo);
+            var deScity = direcaoCambio == "scity_to_thaler";
+            var saldo = deScity ? sessao.Scity : sessao.Thaler;
+            var ok = LerValor(valorBanco, out var v) && v >= 1 && v == decimal.Floor(v) && v <= saldo;
+            var taxa = (decimal)b.ThalerPorScity;
+            var recebe = deScity ? v * taxa : taxa > 0 ? v / taxa * (1 - b.SpreadSaidaBps / 10000m) : 0;
+            GUI.Label(new Rect(r.x + 14, py + 40, r.width - 28, 18), ok ? $"Recebe cerca de {recebe.ToString("N2", Formato.Br)} {(deScity ? "THALER" : "SCITY")}" + (deScity ? "" : $" (taxa {b.SpreadSaidaBps / 100f:0.#}%)") : $"Valor inteiro até {saldo.ToString("N0", Formato.Br)} {(deScity ? "SCITY" : "THALER")}", new GUIStyle(mudo) { fontSize = 11 });
+            GUI.enabled = GUI.enabled && ok;
+            if (GUI.Button(new Rect(r.x + 10, py + 62, r.width - 20, 30), "Converter", botao)) StartCoroutine(b.Converter(sessao, direcaoCambio, v));
+            GUI.enabled = true;
+            return y + r.height + 8;
+        }
+
+        GUIStyle cartaoBanco;
+
+        static bool LerValor(string s, out decimal v) =>
+            decimal.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out v) && v > 0;
 
         string NomePonto(int? i) =>
             i is int k && linhasOnibus && k >= 0 && k < linhasOnibus.Pontos.Count ? linhasOnibus.Pontos[k].nome : $"ponto {i}";
