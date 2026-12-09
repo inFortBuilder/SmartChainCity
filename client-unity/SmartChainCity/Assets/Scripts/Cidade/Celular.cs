@@ -354,6 +354,7 @@ namespace SmartChainCity.Cidade
                 case "ewgo": Ewgo(area); break;
                 case "loja": Loja(area); break;
                 case "prefeitura": Prefeitura(area); break;
+                case "moradia": MoradiaApp(area); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
@@ -403,7 +404,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja"), ("moradia", "Casa") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
@@ -474,6 +475,7 @@ namespace SmartChainCity.Cidade
             if (id == "carteira" && sessao && sessao.Logado) sessao.Recarregar();
             if (id == "carro" && carroJogador) carroJogador.Atualizar();
             if (id == "trabalho") StartCoroutine(turno.Atualizar(sessao));
+            if (id == "moradia") AbrirMoradia();
             if (id == "banco")
             {
                 banco.Mensagem = null;
