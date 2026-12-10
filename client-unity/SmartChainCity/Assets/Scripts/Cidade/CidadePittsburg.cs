@@ -797,7 +797,7 @@ namespace SmartChainCity.Cidade
 
         // ------------------------------------------------------------ fachada do Centro Administrativo
 
-        Material concretoComTextura;
+        Material concretoComTextura, vidroComJanelas;
 
         /// <summary>
         /// Troca os materiais do modelo pelos da fachada, pelo nome do material do glTF: vidro ("vidro", "glass") vira
@@ -814,14 +814,27 @@ namespace SmartChainCity.Cidade
                 concretoComTextura.SetTexture("_BaseMap", tex);
                 concretoComTextura.mainTexture = tex;
             }
+            // O vidro com as janelas acesas à noite (JanelasNoite): a grade de 16 x 16 janelas de 3,5 m x 4,2 m (um andar).
+            if (materialVidro && !vidroComJanelas)
+            {
+                vidroComJanelas = new Material(materialVidro) { name = "Vidro com janelas" };
+                vidroComJanelas.SetTexture("_EmissionMap", JanelasNoite.Grade(16, 0.4f, 1720));
+                vidroComJanelas.SetTextureScale("_BaseMap", new Vector2(3f / (3.5f * 16), 3f / (4.2f * 16)));
+                JanelasNoite.Registrar(vidroComJanelas, Color.white * 3f);
+            }
             foreach (var r in nivel.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
                 var temConcreto = false;
+                var temVidro = false;
                 for (var i = 0; i < mats.Length; i++)
                 {
                     var nome = mats[i] ? mats[i].name.ToLowerInvariant() : "";
-                    if ((nome.Contains("vidro") || nome.Contains("glass")) && materialVidro) mats[i] = materialVidro;
+                    if ((nome.Contains("vidro") || nome.Contains("glass")) && vidroComJanelas)
+                    {
+                        mats[i] = vidroComJanelas;
+                        temVidro = true;
+                    }
                     else if ((nome.Contains("concreto") || nome.Contains("walls") || nome.Contains("default") || nome.Contains("paint")) && concretoComTextura)
                     {
                         mats[i] = concretoComTextura;
@@ -830,7 +843,10 @@ namespace SmartChainCity.Cidade
                     else if (nome.StartsWith("alu") && materialAluminio) mats[i] = materialAluminio;
                 }
                 r.sharedMaterials = mats;
-                if (temConcreto && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh && mf.sharedMesh.isReadable) UvDaCaixa(mf.sharedMesh, 3f);
+                if (!(temConcreto || temVidro) || !r.TryGetComponent<MeshFilter>(out var mf) || !mf.sharedMesh || !mf.sharedMesh.isReadable) continue;
+                // O vidro sozinho: a grade em metros de verdade (a malha do modelo é pequena e o transform a amplia).
+                if (temConcreto) UvDaCaixa(mf.sharedMesh, 3f);
+                else UvDaCaixa(mf.sharedMesh, 3f / Mathf.Max(1e-4f, Mathf.Abs(r.transform.lossyScale.x)));
             }
         }
 

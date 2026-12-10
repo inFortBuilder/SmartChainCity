@@ -250,7 +250,7 @@ namespace SmartChainCity.Cidade
                 else sol.intensity *= Mathf.Lerp(1f, 0.4f - 0.15f * escuridao, fechado);
                 sol.shadowStrength = Mathf.Lerp(1f, 0.2f, fechado);
             }
-            var amb = Mathf.Lerp(0.16f + 0.1f * lua, 1f, dia) * Mathf.Lerp(1f, 0.78f, fechado * escuridao);
+            var amb = Mathf.Lerp(0.4f + 0.1f * lua, 1f, dia) * Mathf.Lerp(1f, 0.78f, fechado * escuridao);
             var tom = Color.Lerp(new Color(0.6f, 0.7f, 1f), Color.white, dia);
             RenderSettings.ambientSkyColor = ambCeuAntes * amb * tom;
             RenderSettings.ambientEquatorColor = ambMeioAntes * amb * tom;

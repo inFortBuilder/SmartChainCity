@@ -5,8 +5,8 @@
 // árvores. Os pontos dos postes vêm da RuaViva (Calcada.PorMobiliario, os mesmos da web).
 //
 // PREMISSAS: coluna de 8 m (18 cm na base, 11 cm no topo), braço de 2 m subindo 40 cm, luminária de 75 x 32 x 11 cm
-// inclinada 5°, LED branco neutro de 4000 K; mancha de luz de 22 x 15 m; 6 luzes de verdade (spot de 125°, alcance
-// de 20 m, sem sombra), trocadas para os postes mais perto a cada 0,5 s. Acende com a noite do CicloDia, em 3 s.
+// inclinada 5°, LED branco neutro de 4000 K; mancha de luz de 22 x 15 m; 8 luzes de verdade (spot de 125°, alcance
+// de 34 m e intensidade 24, sem sombra), trocadas para os postes mais perto a cada 0,5 s. Acende com a noite do CicloDia, em 3 s.
 using System.Collections.Generic;
 using SmartChainCity.Quarteirao;
 using UnityEngine;
@@ -32,8 +32,10 @@ namespace SmartChainCity.Cidade
         public const float Altura = 8f, Braco = 2f, Subida = 0.4f;
         public static readonly Color CorLed = new Color(1f, 0.93f, 0.82f);
         [Tooltip("Quantas luzes de verdade (as dos postes mais perto do avatar).")]
-        public int luzesReais = 6;
-        public float intensidadeReal = 12f;
+        public int luzesReais = 8;
+        public float intensidadeReal = 24f;
+        /// <summary>A mancha de luz (o material dos postes), para os faróis dos carros usarem a mesma.</summary>
+        public static Material Poca { get; private set; }
 
         public int Quantos { get; private set; }
 
@@ -56,6 +58,7 @@ namespace SmartChainCity.Cidade
             mfAco = Parte("Colunas", aco, ShadowCastingMode.On);
             mfCarcaca = Parte("Luminarias", carcaca, ShadowCastingMode.On);
             mfLed = Parte("Paineis LED", led, ShadowCastingMode.Off);
+            Poca = poca;
             mfPoca = Parte("Luz no chao", poca, ShadowCastingMode.Off);
             mfPoca.GetComponent<MeshRenderer>().receiveShadows = false;
             // A luz na calçada: a própria malha da calçada (e do meio-fio), com a poça calculada ponto a ponto.
@@ -75,7 +78,7 @@ namespace SmartChainCity.Cidade
                 l.type = LightType.Spot;
                 l.spotAngle = 125f;
                 l.innerSpotAngle = 60f;
-                l.range = 20f;
+                l.range = 34f;
                 l.color = CorLed;
                 l.shadows = LightShadows.None;
                 l.enabled = false;
@@ -187,7 +190,7 @@ namespace SmartChainCity.Cidade
             Shader.SetGlobalFloat("_LuzPostes", acesa);
             if (led)
             {
-                led.SetColor("_EmissionColor", CorLed * (3.5f * acesa));
+                led.SetColor("_EmissionColor", CorLed * (6f * acesa));
                 led.SetColor("_BaseColor", Color.Lerp(new Color(0.75f, 0.77f, 0.8f), Color.white, acesa));
             }
             mfPoca.gameObject.SetActive(acesa > 0.001f);

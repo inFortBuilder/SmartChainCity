@@ -194,7 +194,9 @@ namespace SmartChainCity.Cidade
             predio.SetPositionAndRotation(new Vector3(c.x, y, c.z), Quaternion.LookRotation(frente));
             if (fachada)
             {
-                Instantiate(fachada, predio, false).name = "Fachada";
+                var casca = Instantiate(fachada, predio, false);
+                casca.name = "Fachada";
+                JanelasNoite.AcenderVidros(casca, new Color(1f, 0.8f, 0.55f) * 2.6f, 0.6f, 1234);
                 // As folhas da porta de vidro (o pivô do kit é o meio da porta): cada uma gira na dobradiça da borda.
                 folhaEsq = Dobradica("Building_Door_Left", new Vector3(-0.77f, 0, Meio + 0.08f));
                 folhaDir = Dobradica("Building_Door_Right", new Vector3(0.77f, 0, Meio + 0.08f));
@@ -206,6 +208,7 @@ namespace SmartChainCity.Cidade
             {
                 Caixa(predio, "Prédio", new Vector3(0, 6.25f, 0), new Vector3(2 * Meio, 12.5f, 2 * Meio), Cor("PredioBanco", new Color(0.78f, 0.76f, 0.72f), 0.25f));
                 Caixa(predio, "Vitrine", new Vector3(0, 1.75f, Meio + 0.01f), new Vector3(2 * Meio - 1, 3f, 0.05f), Cor("VidroBanco", new Color(0.2f, 0.3f, 0.38f), 0.9f), false);
+                JanelasNoite.AcenderVidros(predio.gameObject, new Color(1f, 0.8f, 0.55f) * 2.6f, 1f, 1234);
             }
             // O corpo do prédio segura o avatar (o kit não tem colisor); a porta é o alvo do clique.
             var corpo = new GameObject("Colisor").AddComponent<BoxCollider>();

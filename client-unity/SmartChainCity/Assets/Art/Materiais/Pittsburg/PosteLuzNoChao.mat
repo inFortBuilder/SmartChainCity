@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Forca: 0.38
+    - _Forca: 0.62
     m_Colors:
     - _Cor: {r: 1, g: 0.93, b: 0.82, a: 1}
   m_BuildTextureStacks: []

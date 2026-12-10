@@ -180,6 +180,10 @@ namespace SmartChainCity.Cidade
             var reboco = Cor("ResReboco", Creme, 0.15f);
             var faixa = Cor("ResFaixa", new Color(0.55f, 0.5f, 0.45f), 0.2f);
             var vidro = Cor("ResVidro", new Color(0.1f, 0.15f, 0.2f), 0.95f, 0f, new Color(0.08f, 0.06f, 0.035f));
+            // À noite (JanelasNoite) a recepção acende e, nos andares, uma parte dos quartos (sempre os mesmos).
+            var vidroAceso = Cor("ResVidroAceso", new Color(0.1f, 0.15f, 0.2f), 0.95f, 0f, Color.black);
+            JanelasNoite.Registrar(vidroAceso, new Color(1f, 0.7f, 0.38f) * 3.2f);
+            var sorteio = new System.Random(5266);
             var caixilho = Cor("ResCaixilho", new Color(0.18f, 0.18f, 0.19f), 0.5f, 0.6f);
             // O corpo: o térreo (4 m) e três andares (3,3 m cada), com a faixa entre o térreo e o primeiro andar e a platibanda.
             Bloco(predio, "Corpo", new Vector3(-MeioX, 4f, -MeioZ), new Vector3(MeioX, Altura, MeioZ), reboco, false);
@@ -187,7 +191,7 @@ namespace SmartChainCity.Cidade
             Bloco(predio, "Faixa", new Vector3(-MeioX - 0.1f, 3.8f, -MeioZ - 0.1f), new Vector3(MeioX + 0.1f, 4.2f, MeioZ + 0.12f), faixa, false);
             Bloco(predio, "Platibanda", new Vector3(-MeioX - 0.1f, Altura, -MeioZ - 0.1f), new Vector3(MeioX + 0.1f, Altura + 0.5f, MeioZ + 0.1f), faixa, false);
             // O térreo de vidro na frente: a vitrine da recepção, com os montantes.
-            Bloco(predio, "Vitrine", new Vector3(-MeioX + 0.4f, 0.3f, MeioZ - 0.32f), new Vector3(MeioX - 0.4f, 3.6f, MeioZ - 0.26f), vidro, false);
+            Bloco(predio, "Vitrine", new Vector3(-MeioX + 0.4f, 0.3f, MeioZ - 0.32f), new Vector3(MeioX - 0.4f, 3.6f, MeioZ - 0.26f), vidroAceso, false);
             for (var x = -MeioX + 0.4f; x <= MeioX - 0.3f; x += 2.2f)
                 if (Mathf.Abs(x) > 1.2f) Bloco(predio, "Montante", new Vector3(x - 0.05f, 0.3f, MeioZ - 0.3f), new Vector3(x + 0.05f, 3.6f, MeioZ - 0.2f), caixilho, false);
             // As janelas dos andares: na frente e nos lados, com o peitoril.
@@ -196,12 +200,12 @@ namespace SmartChainCity.Cidade
                 var y0 = 4.2f + andar * 3.3f + 0.9f;
                 for (var x = -MeioX + 1.6f; x < MeioX - 1f; x += 2.6f)
                 {
-                    Bloco(predio, "Janela", new Vector3(x - 0.7f, y0, MeioZ - 0.02f), new Vector3(x + 0.7f, y0 + 1.6f, MeioZ + 0.04f), vidro, false);
+                    Bloco(predio, "Janela", new Vector3(x - 0.7f, y0, MeioZ - 0.02f), new Vector3(x + 0.7f, y0 + 1.6f, MeioZ + 0.04f), sorteio.NextDouble() < 0.45 ? vidroAceso : vidro, false);
                     Bloco(predio, "Peitoril", new Vector3(x - 0.8f, y0 - 0.12f, MeioZ), new Vector3(x + 0.8f, y0, MeioZ + 0.16f), faixa, false);
                 }
                 foreach (var lado in new[] { -1f, 1f })
                     for (var z = -MeioZ + 2f; z < MeioZ - 1f; z += 3f)
-                        Bloco(predio, "Janela", new Vector3(lado * MeioX - 0.04f, y0, z - 0.6f), new Vector3(lado * MeioX + 0.04f, y0 + 1.6f, z + 0.6f), vidro, false);
+                        Bloco(predio, "Janela", new Vector3(lado * MeioX - 0.04f, y0, z - 0.6f), new Vector3(lado * MeioX + 0.04f, y0 + 1.6f, z + 0.6f), sorteio.NextDouble() < 0.45 ? vidroAceso : vidro, false);
             }
             // A porta de vidro (duas folhas em dobradiças nas bordas) e o vão escuro atrás dela.
             Bloco(predio, "Vão da porta", new Vector3(-0.85f, 0f, MeioZ - 0.36f), new Vector3(0.85f, 2.5f, MeioZ - 0.34f), Cor("ResVao", new Color(0.035f, 0.03f, 0.026f), 0.1f), false);
