@@ -36,7 +36,7 @@ namespace SmartChainCity.Quarteirao
             }
             else
             {
-                sol.intensity = 0.12f;
+                sol.intensity = 0.16f;
                 sol.color = new Color(0.55f, 0.65f, 0.95f);
                 RenderSettings.ambientIntensity = 0.25f;
             }

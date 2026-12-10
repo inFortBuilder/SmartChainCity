@@ -13,7 +13,7 @@ Shader "SmartChainCity/PocaDeLuz"
     Properties
     {
         _Cor ("Cor da luz", Color) = (1, 0.93, 0.82, 1)
-        _Forca ("Força", Float) = 0.38
+        _Forca ("Força", Float) = 0.62
         _Modo ("Modo (0 poça, 1 calçada)", Float) = 0
     }
     SubShader

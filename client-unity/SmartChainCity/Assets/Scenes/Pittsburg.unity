@@ -1243,8 +1243,8 @@ MonoBehaviour:
   carcaca: {fileID: 2100000, guid: ebaf9d1132c06854887957a7dcc17754, type: 2}
   led: {fileID: 2100000, guid: b6887f89aa3687c4dad959038835e965, type: 2}
   poca: {fileID: 2100000, guid: e5497dfa251a3c843ac1efe964ff7625, type: 2}
-  luzesReais: 6
-  intensidadeReal: 12
+  luzesReais: 8
+  intensidadeReal: 24
 --- !u!114 &1453708607
 MonoBehaviour:
   m_ObjectHideFlags: 0

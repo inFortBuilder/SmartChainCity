@@ -674,6 +674,13 @@ O `RegiaoCidade.cs` também lê o `rural.json` (`tools/scc-builder/bin/city-rura
 
 Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móveis.
 
+### Noite mais clara
+
+- Postes: 8 luzes de verdade (eram 6) perto do avatar, com intensidade 24 e alcance de 34 m; o painel de LED brilha mais e a mancha de luz no chão ficou mais forte (`_Forca` 0,62).
+- Faróis: o brilho das lâmpadas dobrou; o farol do carro do jogador ilumina 55 m com intensidade 16; com o farol aceso, todo veículo pinta uma mancha de luz no asfalto à frente (a mesma `PocaDeLuz` dos postes).
+- Luz da noite: a luz ambiente e a da lua subiram um pouco (`CeuCidade`, `CicloDia`).
+- Janelas acesas (`JanelasNoite.cs`): à noite os vidros acendem em 4 s. Na Prefeitura, uma grade de janelas sorteadas (40% acesas, uma ou outra com a luz fria da TV); no Residencial, a recepção e cerca de 45% dos quartos; na agência do banco, os vidros do modelo.
+
 ## Onde colocar os assets
 
 | O que é | Onde | No git? |
