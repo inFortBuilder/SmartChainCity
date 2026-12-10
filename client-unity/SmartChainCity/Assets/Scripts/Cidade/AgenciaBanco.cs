@@ -72,6 +72,19 @@ namespace SmartChainCity.Cidade
 
         readonly List<Lugar> lugares = new List<Lugar>();
 
+        void Awake()
+        {
+            // O Residencial e Hotel, vizinho da agência, usa as mesmas referências (não precisa de objeto na cena).
+            var r = new GameObject("Residencial e Hotel").AddComponent<Residencial>();
+            r.transform.SetParent(transform.parent, false);
+            r.cidade = cidade;
+            r.streetView = streetView;
+            r.celular = celular;
+            r.materialBase = materialBase;
+            r.materialTexto = materialTexto;
+            r.avatarGlb = avatarGlb;
+        }
+
         IEnumerator Start()
         {
             while (!cidade || !cidade.Pronto) yield return null;
@@ -81,7 +94,8 @@ namespace SmartChainCity.Cidade
             Fachada();
             if (interior) Interior();
             // A calçada da frente sem árvore: a placa e a porta à vista.
-            RuaViva.SemArvore = (x, z) => (new Vector2(x, z) - FrenteWeb).sqrMagnitude < 16f * 16f;
+            var arvore = RuaViva.SemArvore;
+            RuaViva.SemArvore = (x, z) => (arvore != null && arvore(x, z)) || (new Vector2(x, z) - FrenteWeb).sqrMagnitude < 16f * 16f;
             var antes = CameraMapa.PainelEm;
             CameraMapa.PainelEm = tela => (antes != null && antes(tela)) || (painel.width > 0 && painel.Contains(new Vector2(tela.x, Screen.height - tela.y)));
             var teclado = Jogador.TecladoOcupado;

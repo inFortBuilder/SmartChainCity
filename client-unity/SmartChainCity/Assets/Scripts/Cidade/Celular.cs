@@ -465,6 +465,7 @@ namespace SmartChainCity.Cidade
             if (!Aberto) Abrir();
             Abrir(id);
             if (id == "banco" && aba != null) abaBanco = aba;
+            if (id == "moradia" && aba != null) abaCasa = aba;
         }
 
         void Abrir(string id)
