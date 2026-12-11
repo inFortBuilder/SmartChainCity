@@ -83,6 +83,15 @@ namespace SmartChainCity.Cidade
             r.materialBase = materialBase;
             r.materialTexto = materialTexto;
             r.avatarGlb = avatarGlb;
+            // O Mercado da Prefeitura, na rua do mapa web, também.
+            var mr = new GameObject("Mercado da Prefeitura").AddComponent<MercadoRua>();
+            mr.transform.SetParent(transform.parent, false);
+            mr.cidade = cidade;
+            mr.streetView = streetView;
+            mr.celular = celular;
+            mr.materialBase = materialBase;
+            mr.materialTexto = materialTexto;
+            mr.avatarGlb = avatarGlb;
         }
 
         IEnumerator Start()

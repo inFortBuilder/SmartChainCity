@@ -31,6 +31,8 @@ namespace SmartChainCity.Cidade
         public bool Ocupado { get; private set; }
         public bool Lido { get; private set; }
         public string Mensagem;
+        /// <summary>O último pedido deu certo (o caixa do mercado da rua paga um pacote por vez).</summary>
+        public bool UltimoOk { get; private set; }
 
         // O catálogo.
         public readonly List<Alimento> Alimentos = new List<Alimento>();
@@ -93,6 +95,7 @@ namespace SmartChainCity.Cidade
 
         IEnumerator Pedir(Sessao s, string caminho, Alimento a, bool chave, Func<object, string> ok)
         {
+            UltimoOk = false;
             if (!s || !s.Logado || !s.TemAvatar || Ocupado) yield break;
             Ocupado = true;
             Api.Resposta r = null;
@@ -102,6 +105,7 @@ namespace SmartChainCity.Cidade
             s.Recarregar();
             yield return Atualizar(s);
             // Depois da leitura, que limpa a mensagem.
+            UltimoOk = r.Ok;
             Mensagem = r.Ok ? ok(r.dados) : Erro(r);
         }
 
