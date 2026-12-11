@@ -92,6 +92,14 @@ namespace SmartChainCity.Cidade
             mr.materialBase = materialBase;
             mr.materialTexto = materialTexto;
             mr.avatarGlb = avatarGlb;
+            // A Loja do jogo e a Farmácia, ao lado (lojas-rua.js).
+            var lj = new GameObject("Lojas da rua").AddComponent<LojasRua>();
+            lj.transform.SetParent(transform.parent, false);
+            lj.cidade = cidade;
+            lj.streetView = streetView;
+            lj.materialBase = materialBase;
+            lj.materialTexto = materialTexto;
+            lj.avatarGlb = avatarGlb;
         }
 
         IEnumerator Start()

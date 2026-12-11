@@ -552,7 +552,7 @@ O console ficou com 0 erros.
 
 **Ainda não veio da web:**
 - no street view: as faixas pintadas e a linha amarela (o kit de ruas), os semáforos, as placas, o trânsito, os pedestres e os ônibus;
-- as lojas, o mercado, as casas por dentro, o celular e o chat;
+- as casas por dentro e o chat;
 - a ligação com os serviços (login, carteira e compra de lote).
 
 ### Residencial e Hotel da cidade
@@ -693,6 +693,16 @@ Os preços são provisórios (4 THALER por unidade), à espera do game designer.
 - **Balcão de lanches**: come uma unidade na hora (`POST /meals`).
 
 O estado é o mesmo do app Mercado (`Mercado.cs`). O Mercado aparece no app Mapas como "Mercado da Prefeitura".
+
+### Loja do jogo e Farmácia na rua
+
+`LojasRua.cs` monta as duas lojas nos lugares do mapa web (`lojas-rua.js`), perto do Mercado da Prefeitura. Cada uma tem 12 x 10 m e a mesma casca do Mercado na cor dela: roxa na Loja, com um cabide no letreiro; verde na Farmácia, com uma cruz. A vitrine acende à noite e o avatar entra andando pela porta. O código das rotas fica em `LojaJogo.cs`.
+
+- **Loja do jogo**: os 12 itens de `GET /v1/catalog/shop` em expositores, com o nome e o preço. As roupas 1–3 ficam à esquerda, os eletrodomésticos à direita, os móveis no fundo e, no meio, a ferramenta de trabalho, a cama e o skate. O E abre o item: a descrição, o que o avatar já tem e o botão de compra (`POST /v1/avatars/:id/shop`).
+- **Farmácia**: o balcão com o farmacêutico mostra as doenças em curso e vende o remédio (`POST /v1/avatars/:id/medicine`, 10 THALER, cura em 70% das vezes). As doenças graves só o hospital trata.
+- **Compra em dois toques**: o primeiro mostra o valor ("Confirmar: pagar 250,00 THALER" e "Cancelar"); só o segundo paga. A regra é do servidor: saldo, item que o avatar já tem, doença.
+
+**Testado no Editor** em 2026-12-11, sem comprar nada: as duas fachadas de dia e de noite, os 12 expositores com as etiquetas, o painel da cama com a confirmação e o balcão da Farmácia (avatar sem doença). O console ficou sem erros.
 
 ### Noite mais clara
 
