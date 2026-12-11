@@ -674,6 +674,16 @@ O `RegiaoCidade.cs` também lê o `rural.json` (`tools/scc-builder/bin/city-rura
 
 Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móveis.
 
+### App Mercado: comer e a despensa
+
+O app Mercado (carrinho verde) no celular usa as rotas de comida do game-core (`Mercado.cs` e `CelularMercado.cs`):
+
+- em cima, a alimentação, a energia e a saúde do avatar, o aviso de fome e, durante a compra, até quando ele fica no mercado (sem turno até lá);
+- **Comprar**: os alimentos por grupo (grãos e legumes, frutas, proteínas e lanches), com a energia e a saúde de cada um. O primeiro toque escolhe; o segundo come na hora (`POST /meals`) ou leva o pacote para a despensa (`POST /pantry`), com a chave de idempotência;
+- **Despensa**: o que está guardado, até 10 unidades sem moradia, 30 com moradia e 60 com geladeira. Comer cru (`POST /consume`) não cobra de novo; cozinhar (`POST /cook`) precisa de fogão ou micro-ondas e moradia regular.
+
+Os preços são provisórios (4 THALER por unidade), à espera do game designer.
+
 ### Noite mais clara
 
 - Postes: 8 luzes de verdade (eram 6) perto do avatar, com intensidade 24 e alcance de 34 m; o painel de LED brilha mais e a mancha de luz no chão ficou mais forte (`_Forca` 0,62).

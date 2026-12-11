@@ -233,6 +233,18 @@ namespace SmartChainCity.Cidade
                             return Menos(Menos(d, Ret(x, y, 10, 14, 4, 6.6f, 0.4f, true)), Ret(x, y, 15.2f, 12.5f, 2.6f, 2.6f, 0.3f, true));
                         }, branco, true),
                     });
+                case "mercado":
+                    // O carrinho de compras: a alça, o cesto inclinado com as frestas e as duas rodas, no verde da feira.
+                    return (Css160(0x86EFAC, 0x16A34A), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var cesto = Menos(Inter(Inter(y - SY(8), SY(15) - y), Mathf.Abs(x - SX(12.5f)) - SL(6.5f) + (SY(8) - y) * 0.25f),
+                                Uniao(Mathf.Abs(x - SX(10.5f)), Mathf.Abs(x - SX(14.5f))) - Traco);
+                            var d = Uniao(Uniao(Linha(x, y, 3, 5, 6, 5), Linha(x, y, 6, 5, 7.5f, 15)), cesto);
+                            return Uniao(Uniao(d, Bola(x, y, 9, 19, 1.8f)), Bola(x, y, 16, 19, 1.8f));
+                        }, branco, true),
+                    });
                 default:
                     return (Liso(Color.gray), new Camada[0]);
             }
