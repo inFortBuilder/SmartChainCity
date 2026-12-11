@@ -684,6 +684,16 @@ O app Mercado (carrinho verde) no celular usa as rotas de comida do game-core (`
 
 Os preços são provisórios (4 THALER por unidade), à espera do game designer.
 
+### Mercado da Prefeitura na rua
+
+`MercadoRua.cs` monta o Mercado da Prefeitura no mesmo lugar do mapa web (`mercado-rua.js`): uma loja de 14 x 12 m ao lado da calçada, com a fachada verde, a vitrine (acesa à noite), a marquise e o letreiro com o carrinho do app Mercado. O avatar entra andando pela porta, sem tela de transição; o telhado segura a câmera dentro.
+
+- **Gôndolas**: uma por grupo do catálogo (grãos e legumes, frutas, proteínas e lanches). E mostra os alimentos e põe o pacote no carrinho, só no cliente.
+- **Caixa**, com a atendente: mostra o carrinho e paga. Cada pacote vai para a despensa (`POST /pantry`), um por vez; o que falhar fica no carrinho.
+- **Balcão de lanches**: come uma unidade na hora (`POST /meals`).
+
+O estado é o mesmo do app Mercado (`Mercado.cs`). O Mercado aparece no app Mapas como "Mercado da Prefeitura".
+
 ### Noite mais clara
 
 - Postes: 8 luzes de verdade (eram 6) perto do avatar, com intensidade 24 e alcance de 34 m; o painel de LED brilha mais e a mancha de luz no chão ficou mais forte (`_Forca` 0,62).
