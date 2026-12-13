@@ -365,7 +365,7 @@ export function createMercado(map) {
       return;
     }
     if (!owner.lots?.some((l) => l.token_id === tokenId)) return;
-    const property = owner.properties?.find((p) => p.lot_id === tokenId);
+    const property = owner.properties?.find((p) => p.lot_token_id === tokenId);
     const listed = (await api('/v1/market/listings').catch(() => ({ listings: [] }))).listings.find((l) => l.items.some((it) => it.token_id === tokenId));
     marketAddress ??= (await api('/v1/market/listings').catch(() => ({}))).marketplace;
     if (turn !== decorating) return;

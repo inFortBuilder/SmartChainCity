@@ -106,12 +106,13 @@ var SccPonte = {
       .catch(falhou);
   },
 
-  // As ações do Mercado (comprar, cancelar a venda, lance, encerrar e cancelar o leilão), pelo mercado-acoes.js do site:
-  // as mesmas regras do mercado.js. Responde como o lance ("Lance": "ok|mensagem" ou "erro|mensagem").
+  // As ações do Mercado (comprar, cancelar a venda, lance, encerrar e cancelar o leilão, vender e leiloar), pelo
+  // mercado-acoes.js do site: as mesmas regras do mercado.js. `dados` é um JSON com mercado, id, valor, preco, itens,
+  // prazo, rotulo e carteira. Responde como o lance ("Lance": "ok|mensagem" ou "erro|mensagem").
   SccMercado__deps: ['$scc'],
-  SccMercado: function (acaoPtr, mercadoPtr, idPtr, valorPtr, precoPtr) {
+  SccMercado: function (acaoPtr, dadosPtr) {
     var acao = UTF8ToString(acaoPtr);
-    var dados = { mercado: UTF8ToString(mercadoPtr), id: UTF8ToString(idPtr), valor: UTF8ToString(valorPtr), preco: UTF8ToString(precoPtr) };
+    var dados = JSON.parse(UTF8ToString(dadosPtr));
     var importar = new Function('u', 'return import(u)');
     var params = new URLSearchParams(location.search);
     var modulo = params.get('mercado-acoes') || new URL('../../../docs/proposta-cidade-realista/mercado-acoes.js', location.href).href;

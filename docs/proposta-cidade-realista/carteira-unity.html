@@ -11,7 +11,7 @@
   a assinatura ao gateway: a página não fala com nenhum serviço.
   Na máquina local também há a carteira de teste do mapa web (a mesma chave no localStorage).
 
-  Com ?acao= (comprar, cancelar, lance, encerrar, cancelar-leilao), a página faz uma ação do Mercado em vez do login:
+  Com ?acao= (comprar, cancelar, lance, encerrar, cancelar-leilao, vender, leiloar), a página faz uma ação do Mercado em vez do login:
   mostra o que vai ser feito, e a carteira (a MetaMask ou, na máquina local, a de teste no anvil) assina a transação
   pelo mercado-acoes.js, o mesmo módulo que a ponte do build Web usa. O resultado volta ao jogo do mesmo jeito.
 -->
@@ -62,7 +62,7 @@
     document.title = 'Smart Chain City · Mercado';
     $('login').hidden = true;
     $('tx').hidden = false;
-    const dados = { mercado: q.get('mercado'), id: q.get('id'), valor: q.get('valor'), preco: q.get('preco') };
+    const dados = Object.fromEntries(['mercado', 'id', 'valor', 'preco', 'rotulo', 'itens', 'prazo', 'carteira'].map((k) => [k, q.get(k)]));
     const portaOk = Number.isInteger(porta) && porta > 0 && porta < 65536 && /^[0-9a-f]{32}$/.test(estado);
     import('./mercado-acoes.js').then((m) => {
       const texto = m.descrever(acao, dados);

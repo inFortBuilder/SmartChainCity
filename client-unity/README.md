@@ -548,8 +548,7 @@ O console ficou com 0 erros.
 - os saldos e o extrato bateram (24,20 THALER e 999 SCITY).
 
 **Próximas etapas:**
-- a fazenda no mapa (com a região rural);
-- pôr à venda pela ficha do lote (preço fixo ou leilão), como no mapa web.
+- a fazenda no mapa (com a região rural).
 
 ### A carteira de verdade (MetaMask)
 
@@ -605,6 +604,26 @@ O painel Mercado (`Leilao.cs`) faz as ações do mapa web (`mercado.js`). São t
 - **Erro:** um lance no leilão terminado voltou "O leilão já terminou.", sem mandar a transação.
 - O console ficou sem erros.
 - **Ainda não testado:** a MetaMask de verdade e o build Web (`SccMercado`).
+
+### Pôr o lote à venda (ficha do lote)
+
+Com o jogador logado pela carteira, a ficha do lote pergunta ao chain-indexer se a carteira é dona do lote na blockchain (`/v1/chain/owners/:carteira`). Se for, a ficha mostra "Seu (na carteira)" e a parte "Vender no mercado", como no mapa web. A blockchain manda: a compra do world não aparece num lote que a carteira já tem.
+
+- **Preço fixo:** fica à venda por 7 dias. A taxa de 2,5% sai do preço (`list`).
+- **Leilão:** 1, 3 ou 7 dias, a partir do lance inicial (`createAuction`). O lote fica guardado no contrato até o fim, e a ficha mostra "Seu (em leilão)", o maior lance e o prazo, com "Ver no Mercado".
+- **Combo:** se o imóvel do lote também está na carteira, a opção "Junto com o imóvel" põe os dois na mesma venda.
+- **Já no mercado:** a ficha mostra o preço e "Cancelar a venda".
+- **A carteira certa:** antes de mandar, a página confere que a carteira que assina é a mesma com que o jogador entrou no jogo. Se o Mercado ainda não pode mover o lote, ela pede a autorização (`setApprovalForAll`).
+
+A transação passa pelo mesmo caminho das outras ações: a página do site no PC, ou a ponte no navegador.
+
+**Testado no Editor** em 2026-12-13, na chain local, com a carteira falsa:
+- **Preço fixo:** o lote PIT-083302 apareceu como "Seu (na carteira)", com "Vender no mercado" e sem "Comprar". Com a autorização do Mercado retirada antes, a página pediu a autorização e pôs o lote à venda por 40 SCITY. A ficha passou a mostrar "No mercado", o preço e "Cancelar a venda", e a venda apareceu no painel Mercado como sua.
+- **Leilão:** o lote PIT-083303 foi a leilão por 1 dia, a partir de 15 SCITY. A ficha passou a mostrar "Seu (em leilão)" e "Em leilão", com "Ver no Mercado".
+- O console ficou sem erros.
+- **Ainda não testado:** o combo, porque a chain local não tinha imóvel cunhado.
+
+O teste achou um defeito no mapa web (`mercado.js`): ele procurava o imóvel do lote pelo campo `lot_id`, mas o chain-indexer devolve `lot_token_id`. Por isso o combo nunca aparecia no mapa web. Corrigido junto.
 
 ### Residencial e Hotel da cidade
 
