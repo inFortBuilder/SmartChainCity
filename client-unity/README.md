@@ -555,9 +555,9 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- no street view: as faixas pintadas e a linha amarela (o kit de ruas), os semáforos, as placas, o trânsito, os pedestres e os ônibus;
-- as casas por dentro e o chat;
-- a ligação com os serviços (login, carteira e compra de lote).
+- as casas por dentro (o interior da Casa T1, com a visita pela sala do interior);
+- no street view: esperar o ônibus no ponto e embarcar (os pedestres da web fazem isso);
+- a compra de lote e a carteira de verdade.
 
 ### Residencial e Hotel da cidade
 
@@ -727,6 +727,18 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 ### Outros jogadores no mapa e na rua
 
 **Testado no Editor** em 2026-12-13, com dois jogadores de teste na sala do bairro 1 (um script com o SDK do Colyseus): a Bot Ana andando em círculo apareceu como avatar animado, com o nome, e o Bot Caio dirigindo um sedan apareceu como o carro azul, com o nome; no mapa, os dois viraram alfinetes. No sentido contrário, um observador na sala viu o Padeiro do Unity em `street`, na posição certa, e o rumo virou −1,57 rad quando o avatar olhou para o lado. O console ficou sem erros.
+
+### Pedestres nas calçadas
+
+`Pedestres.cs` põe gente nas calçadas do street view, como o `pedestres.js` do mapa web. São pedestres do cliente, não jogadores: cada um sorteia os seus, e eles não vão pelo realtime.
+
+- **Onde:** nascem numa célula de calçada da grade da `RuaViva`, entre 12 e 35 m do avatar, e somem passando de 45 m. Andam em linha reta e, quando a calçada acaba ou tem alguém na frente, viram o menor ângulo que dá (±30°, ±60°… até 180°). Às vezes param uns segundos, e às vezes conversam.
+- **Corpo:** o manequim da UAL com a cor da roupa sorteada, sem sombra (só o avatar faz sombra).
+- **Quantos:** seguem o FPS. Abaixo de 45 tira 4 (até ficar 4); acima de 55 põe 2 (até 24).
+- **Travessia:** na ponta de uma faixa de pedestre, metade atravessa. Espera no meio-fio até não haver carro andando a menos de 12 m (desiste depois de 8 s) e cruza até a outra calçada. Enquanto atravessa, os carros do `Transito` param para ele (`Pedestres.NaRua` entra nos obstáculos).
+- **Diferente da web, por ora:** na faixa com semáforo o pedestre também só espera a rua livre (os carros já param no vermelho), e ninguém espera o ônibus no ponto.
+
+**Testado no Editor** em 2026-12-13: 16 pedestres em frente ao Residencial; num cruzamento com 7 faixas, em 1 minuto, 6 atravessaram e 1 desistiu depois de esperar, e os carros perto de quem atravessava estavam freando (0,6 a 2,1 m/s). O FPS do Editor nesse cruzamento foi de 19 sem pedestres e 18 com eles. O console ficou sem erros.
 
 ### Noite mais clara
 

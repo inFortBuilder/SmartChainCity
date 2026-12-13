@@ -5,7 +5,7 @@
 //   volta pelo mesmo trecho só no fim de rua (dando a volta na ilha, quando o fim de rua tem rotatória).
 // - Um carro por vez no cruzamento: quem chega primeiro entra; os outros esperam 1 m antes do fim da faixa.
 // - Distância pelo IDM: o carro da frente na mesma faixa (ou na curva para ela), o avatar na faixa e o carro do jogador
-//   (estacionado ou dirigindo) entram como obstáculos.
+//   (estacionado ou dirigindo) entram como obstáculos, e também o pedestre que atravessa na faixa (Pedestres.NaRua).
 // - Obedecem a sinalização (Sinalizacao.cs): param na linha de parada no vermelho; no amarelo, param se ainda dá
 //   para frear (a 3 m/s²), senão passam; no PARE, param de vez na linha, esperam 1 s e só então entram (o cruzamento
 //   continua com um carro por vez, na ordem de chegada).
@@ -83,6 +83,12 @@ namespace SmartChainCity.Cidade
         public IEnumerable<(Vector2 pos, float rumo)> Posicoes()
         {
             foreach (var c in carros) yield return (c.pos, c.rumo);
+        }
+
+        /// <summary>Os carros do trânsito (posição na web e velocidade em m/s), para os pedestres esperarem a rua livre.</summary>
+        public IEnumerable<(Vector2 pos, float velocidade)> Movimento()
+        {
+            foreach (var c in carros) yield return (c.pos, c.v);
         }
 
         /// <summary>Os veículos do trânsito com o comprimento (para os testes).</summary>
@@ -242,7 +248,7 @@ namespace SmartChainCity.Cidade
                 d -= (c.comp + o.comp) * 0.5f;
                 if (d < gap) { gap = d; dvLider = c.v - o.v; }
             }
-            // Obstáculos parados: o avatar e o carro do jogador, se estiverem na faixa à frente (até 14 m).
+            // Obstáculos parados: o avatar, o carro do jogador e quem atravessa na faixa, se estiverem na faixa à frente (até 14 m).
             foreach (var ob in Obstaculos(avatar))
             {
                 var (ok, d) = AFrente(c, ob, 14f);
@@ -419,6 +425,7 @@ namespace SmartChainCity.Cidade
                 yield return avatar;
                 if (carroJogador && carroJogador.Estacionado) yield return CidadePittsburg.ParaWeb(carroJogador.Carro.position);
             }
+            foreach (var p in Pedestres.NaRua) yield return p;
         }
 
         /// <summary>O ponto está na faixa à frente do carro (até `alcance` m, a até 1,6 m do eixo)? Devolve a distância.</summary>
