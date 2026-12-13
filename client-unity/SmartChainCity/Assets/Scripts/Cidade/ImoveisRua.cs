@@ -8,7 +8,8 @@
 //   do meio-fio. Se o lote é pequeno, encolhe para caber (até 80% dele). Em obra: um tapume laranja.
 // - A casa segura o avatar (colisor nas malhas). Um caminho de concreto de 2,4 m vai da porta até a rua.
 // - Perto da porta (3,5 m) aparece "Entrar": o E pergunta ao world se pode entrar (GET .../lots/:id/visit; quem
-//   entra é o dono, o morador e os convidados) e mostra a resposta. O interior da casa é a etapa seguinte.
+//   entra é o dono, o morador e os convidados). Liberada, o avatar entra no interior da casa (InteriorCasa.cs); se não,
+//   aparece o motivo.
 //
 // PREMISSAS (as da web): casas a até 250 m do avatar; lista refeita a cada 60 s; recuo de 4 m; a porta 1,2 m à frente da
 // fachada; caminho de 2,4 m.
@@ -27,6 +28,8 @@ namespace SmartChainCity.Cidade
         public StreetViewCidade streetView;
         public GrafoRuas grafo;
         public RuaViva rua;
+        public Material materialBase;
+        InteriorCasa interior;
         public string casaGlb = "../../.local/imoveis/house-t1/house-t1-unity.glb";
 
         public const float Raio = 250f, RefazS = 60f, Ocupa = 0.8f, Porta = 1.2f, Alcance = 3.5f, Recuo = 4f, Caminho = 2.4f, EscalaModelo = 1.3f;
@@ -79,6 +82,10 @@ namespace SmartChainCity.Cidade
             if (!streetView) streetView = FindAnyObjectByType<StreetViewCidade>();
             if (!grafo) grafo = FindAnyObjectByType<GrafoRuas>();
             if (!rua) rua = FindAnyObjectByType<RuaViva>();
+            interior = gameObject.AddComponent<InteriorCasa>();
+            interior.streetView = streetView;
+            interior.celular = FindAnyObjectByType<Celular>();
+            interior.materialBase = materialBase;
             var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             tapume = new Material(lit) { color = new Color(0.976f, 0.451f, 0.086f) };
             concreto = new Material(lit) { color = new Color(0.812f, 0.792f, 0.761f) };
@@ -86,7 +93,7 @@ namespace SmartChainCity.Cidade
 
         void Update()
         {
-            var ativo = streetView && streetView.Ativo && streetView.jogador && cidade && cidade.Pronto;
+            var ativo = streetView && streetView.Ativo && streetView.jogador && cidade && cidade.Pronto && !InteriorCasa.Dentro;
             if (!ativo)
             {
                 perto = null;
@@ -336,9 +343,12 @@ namespace SmartChainCity.Cidade
             perguntando = false;
             if (r.Ok)
             {
-                var papel = Json.Texto(r.dados, "role");
-                var quem = papel == "guest" ? "como convidado" : papel == "tenant" ? "como morador" : "como dono";
-                Avisar($"Você pode entrar {quem}. O interior da casa chega na próxima etapa.");
+                var papel = Json.Texto(r.dados, "role", "guest");
+                aviso = null;
+                // Do lado de fora, na porta, de frente para a rua (a volta da visita).
+                var porta = CidadePittsburg.ParaUnity(f.lugar.porta.x, CidadePittsburg.AlturaRuas + Calcada.MeioFio, f.lugar.porta.y);
+                var titulo = $"{f.imovel.rotulo} · lote {f.imovel.lote}" + (papel == "guest" ? " · convidado" : papel == "tenant" ? " · morador" : "");
+                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg);
                 yield break;
             }
             Avisar(r.erroCodigo switch
@@ -387,7 +397,7 @@ namespace SmartChainCity.Cidade
 
         void OnGUI()
         {
-            if (!streetView || !streetView.Ativo || Celular.Aberto) return;
+            if (!streetView || !streetView.Ativo || Celular.Aberto || InteriorCasa.Dentro) return;
             var texto = Aviso ?? (perto != null ? $"Entrar: {perto.imovel.rotulo}" : null);
             if (texto == null) return;
             esc = Mathf.Max(1f, Screen.height / 820f);
