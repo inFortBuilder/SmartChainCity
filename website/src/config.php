@@ -16,6 +16,8 @@ $config = [
         'env'      => $env('SCC_ENV', 'dev'),            // dev | staging | prod
         'lang'     => 'pt-BR',
     ],
+    // O ROADMAP.md do repositório: o roadmap da home lê os marcadores de estado dele (src/lib/Roadmap.php).
+    'roadmap_file' => $env('SCC_ROADMAP_FILE', __DIR__ . '/../../ROADMAP.md'),
     'links' => [
         'play'       => $env('SCC_PLAY_URL', '/account.php'),       // URL do cliente WebGL
         'whitepaper' => $env('SCC_WHITEPAPER_URL', 'https://smartchaincity.gitbook.io/'),

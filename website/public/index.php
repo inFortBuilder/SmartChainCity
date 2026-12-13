@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 $stats    = GameData::stats();
-$roadmap  = require __DIR__ . '/../src/data/roadmap.php';
+$roadmap  = Roadmap::stages();
 $team     = require __DIR__ . '/../src/data/team.php';
 $partners = require __DIR__ . '/../src/data/partners.php';
 $token    = cfg('chain.token_address');
@@ -89,18 +89,48 @@ partial('header');
     <h2 class="section-title">Roadmap</h2>
     <p class="section-sub">A evolução do desenvolvimento da cidade, etapa por etapa.</p>
     <ol class="road">
-      <?php foreach ($roadmap as $i => $stage): ?>
+      <?php
+      $rotulo = ['done' => 'pronto', 'doing' => 'em andamento', 'todo' => 'a fazer', 'replaced' => 'substituído'];
+      foreach ($roadmap as $stage):
+        $pct = $stage['total'] ? (int) round(100 * $stage['done'] / $stage['total']) : 0;
+        // Primeiro o que está pronto, depois o em andamento, o a fazer e o substituído (a ordem do ROADMAP dentro de cada um).
+        $ordem = ['done' => 0, 'doing' => 1, 'todo' => 2, 'replaced' => 3];
+        $itens = $stage['items'];
+        usort($itens, fn ($a, $b) => ($ordem[$a['status']] ?? 9) <=> ($ordem[$b['status']] ?? 9));
+        $visiveis = array_slice($itens, 0, 6);
+        $resto = array_slice($itens, 6);
+      ?>
         <li class="road-stop road-stop--<?= e($stage['status']) ?>" data-reveal>
           <div class="road-sign"><span><?= e($stage['code']) ?></span></div>
           <div class="road-card">
             <h3><?= e($stage['title']) ?>
               <?php if ($stage['status'] === 'current'): ?><em class="tag">Em andamento</em><?php elseif ($stage['status'] === 'done'): ?><em class="tag tag--done">Concluído</em><?php endif; ?>
             </h3>
-            <ul><?php foreach ($stage['items'] as $it): ?><li><?= e($it) ?></li><?php endforeach; ?></ul>
+            <div class="road-progress" role="img" aria-label="<?= e("{$stage['done']} de {$stage['total']} entregas prontas") ?>">
+              <div class="road-progress__bar"><span style="width: <?= $pct ?>%"></span></div>
+              <small><?= e("{$stage['done']} de {$stage['total']} prontas") ?></small>
+            </div>
+            <ul class="road-items">
+              <?php foreach ($visiveis as $it): ?><li class="road-item road-item--<?= e($it['status']) ?>"><span class="sr-only"><?= e(($rotulo[$it['status']] ?? '') . ': ') ?></span><?= e($it['name']) ?></li><?php endforeach; ?>
+            </ul>
+            <?php if ($resto): ?>
+              <details class="road-more">
+                <summary>Mais <?= count($resto) ?></summary>
+                <ul class="road-items">
+                  <?php foreach ($resto as $it): ?><li class="road-item road-item--<?= e($it['status']) ?>"><span class="sr-only"><?= e(($rotulo[$it['status']] ?? '') . ': ') ?></span><?= e($it['name']) ?></li><?php endforeach; ?>
+                </ul>
+              </details>
+            <?php endif; ?>
           </div>
         </li>
       <?php endforeach; ?>
     </ol>
+    <ul class="road-legend" aria-label="Legenda">
+      <li class="road-item road-item--done">Pronto</li>
+      <li class="road-item road-item--doing">Em andamento</li>
+      <li class="road-item road-item--todo">A fazer</li>
+      <li class="road-item road-item--replaced">Substituído</li>
+    </ul>
   </div>
 </section>
 

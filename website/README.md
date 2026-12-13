@@ -23,6 +23,12 @@ Sem o indexer, os anúncios de exemplo |
 | `/account` | `public/account.php` | Card do jogador (HUD), conexão MetaMask, saldos BNB/SCITY, adicionar token e **Entrar no jogo**. O login é SIWE pelo gateway (`siwe.js`): a mensagem EIP-4361 é assinada na carteira, sem gás, e o captcha de prova de trabalho é resolvido no navegador. Com o token, o card mostra o avatar real (profissão, raridade e as barras de saúde, felicidade, alimentação e energia), e o painel **No jogo** mostra a conta e os saldos de THALER e SCITY no ledger. O token fica só na aba (`sessionStorage`) e vence com o JWT. **Depósito no GameVault**: `approve` do SCITY e `deposit(amount)`, com o saldo da carteira conferido antes. O chain-indexer credita o ledger depois das confirmações, e a lista mostra os últimos depósitos da carteira (`aguardando confirmações` ou `no jogo`). A carteira precisa estar ligada à conta (entrar no jogo com ela) |
 | qualquer outra | `public/404.php` | "Rua sem saída!" |
 
+## Roadmap automático
+
+O roadmap da home não tem lista própria: `src/lib/Roadmap.php` lê o [ROADMAP.md](../ROADMAP.md) a cada página. Cada `## Etapa N` vira uma placa, e cada linha das tabelas que começa com um marcador vira uma entrega com o estado dela: ✅ pronto, 🟡 em andamento, ⏳ a fazer, ↪ substituído. A etapa fica "Concluído" quando tudo está pronto ou substituído, "Em andamento" quando algo começou e, sem nada começado, aparece apagada. O cartão mostra a barra com quantas entregas estão prontas, as seis primeiras (as prontas antes) e as outras em "Mais N".
+
+Para atualizar o site, troque o marcador do épico no ROADMAP.md, no mesmo PR que fecha o trabalho. O CI confere a leitura (`php website/tests/roadmap.php`) sempre que o ROADMAP.md muda.
+
 ## API JSON
 
 | Método | Rota | Resposta |
@@ -55,7 +61,7 @@ website/
 │  ├─ config.php           ← configuração por variáveis de ambiente
 │  ├─ lib/                 ← helpers.php (e(), asset(), csrf…), icons.php, GameData.php
 │  ├─ partials/            ← head, header (menu de pedra), footer (grama), listing-card
-│  └─ data/                ← conteúdo editável: roadmap, team, partners, tutorial, stats, listings
+│  └─ data/                ← conteúdo editável: team, partners, tutorial, stats, listings e a reserva do roadmap
 └─ storage/                ← mensagens do contato (contact.jsonl) — não versionado
 ```
 
@@ -88,6 +94,7 @@ Todas as opções ficam em `src/config.php` e podem ser definidas por **variáve
 | `SCC_DISCORD_URL`, `SCC_INSTAGRAM_URL`, `SCC_TELEGRAM_URL`, `SCC_TWITTER_URL` | `#` | Redes sociais |
 | `SCC_SUPPORT_URL`, `SCC_AUDIT_URL` | `#contato`, vazio | Rodapé ("Relatório de auditoria" só aparece se definido) |
 | `SCC_DEPLOYMENTS_DIR` | `../contracts/deployments` | Pasta dos arquivos de deploy que a página Contratos oficiais lê. No anvil (`SCC_CHAIN_ID=31337`), o arquivo é `anvil.json` |
+| `SCC_ROADMAP_FILE` | `../ROADMAP.md` | O ROADMAP.md do repositório. O roadmap da home sai dele: as etapas e os marcadores de estado de cada épico (✅ 🟡 ⏳ ↪). Sem o arquivo, vale a reserva `src/data/roadmap.php` |
 | `SCC_GATEWAY_URL`, `SCC_GAME_URL` | o `SCC_GAME_API_URL` | URLs que o navegador usa para entrar no jogo e ler o jogador. O gateway precisa do domínio do site em `SIWE_DOMAINS` e da origem em `CORS_ORIGINS`, e o game-core e o economy precisam da origem em `CORS_ORIGINS` |
 | `SCC_INDEXER_URL` | vazio | Chain-indexer, para os anúncios on-chain do Marketplace. Os endereços do token e do mercado vêm de `SCC_TOKEN_ADDRESS` ou dos arquivos de deploy |
 | `SCC_ECONOMY_API_URL` | o `SCC_GAME_API_URL` | Economy, para o aviso de incidente. Em produção é a mesma API roteada por prefixo; separada só no dev |
