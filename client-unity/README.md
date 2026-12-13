@@ -554,8 +554,13 @@ O console ficou com 0 erros.
 - comprar, vender, encerrar e cancelar no Mercado;
 - a carteira no PC (WalletConnect).
 
-**Ainda não veio da web:**
-- a carteira de verdade (MetaMask no navegador, WalletConnect no PC).
+### A carteira de verdade (MetaMask)
+
+O botão "Entrar com a MetaMask" do painel Jogo entra com a carteira (SIWE), como o mapa web.
+
+- **No navegador (build Web):** a MetaMask da página assina, pela ponte `SccCarteiraMetaMask` (`SccPonte.jslib`).
+- **No PC e no Editor:** em vez do WalletConnect, que pede cadastro num serviço externo, o jogo abre no navegador a página `docs/proposta-cidade-realista/carteira-unity.html` do site (`?site=` troca o endereço; o padrão é `http://localhost:8081`). A MetaMask de lá assina, e a página devolve a assinatura ao jogo, que escuta só no 127.0.0.1, numa porta livre e com um código de estado de uso único (`CarteiraNavegador.cs`). O jogo manda a assinatura ao gateway. O jogo espera até 3 minutos, e o botão "Cancelar" desiste.
+- **Testado no Editor** em 2026-12-13: a página abriu no navegador do app, a carteira de teste local assinou e o Unity entrou com a conta dela. A MetaMask de verdade ainda precisa do teste de quem tem a extensão.
 
 ### A compra de lote
 

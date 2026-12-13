@@ -17,6 +17,8 @@ namespace SmartChainCity.Servicos
         public static string World = "http://127.0.0.1:8030";
         public static string Indexer = "http://127.0.0.1:8040";
         public static string Realtime = "http://127.0.0.1:8050";
+        /// <summary>O site (o mapa web), onde fica a página da carteira no PC (carteira-unity.html).</summary>
+        public static string Site = "http://localhost:8081";
         public const string Cidade = "pittsburg";
 
         static bool lidos;
@@ -50,6 +52,7 @@ namespace SmartChainCity.Servicos
                     case "game": Game = v; break;
                     case "world": World = v; break;
                     case "indexer": Indexer = v; break;
+                    case "site": Site = v; break;
                     case "realtime": Realtime = v.Split(',')[0]; break;
                 }
             }

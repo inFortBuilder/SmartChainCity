@@ -151,13 +151,35 @@ namespace SmartChainCity.Servicos
         public void EntrarComCarteiraDeTeste()
         {
             if (Ocupado || !CarteiraDeTesteDisponivel) return;
-            StartCoroutine(EntrarCarteira());
+            StartCoroutine(EntrarCarteira(true));
         }
 
-        IEnumerator EntrarCarteira()
+        /// <summary>
+        /// Entra com a carteira de verdade (SIWE, como no mapa web): no navegador, pela MetaMask da página (a ponte); no PC
+        /// e no Editor, abrindo a página carteira-unity.html do site no navegador do jogador (CarteiraNavegador.cs).
+        /// </summary>
+        public void EntrarComMetaMask()
+        {
+            if (Ocupado) return;
+            StartCoroutine(EntrarCarteira(false));
+        }
+
+        /// <summary>Para os testes: false não abre o navegador (o teste abre a UrlDaCarteira por conta própria).</summary>
+        public static bool AbrirNavegador = true;
+        /// <summary>A página aberta no navegador para a MetaMask assinar (no PC), enquanto espera.</summary>
+        public string UrlDaCarteira { get; private set; }
+
+        /// <summary>Desiste de esperar a MetaMask (no PC).</summary>
+        public void CancelarCarteira() => cancelarCarteira = true;
+        bool cancelarCarteira;
+
+        /// <summary>Esperando a assinatura na página do navegador (no PC).</summary>
+        public bool EsperandoNavegador { get; private set; }
+
+        IEnumerator EntrarCarteira(bool teste)
         {
             Ocupado = true;
-            Mensagem = "Assinando com a carteira de teste...";
+            Mensagem = teste ? "Assinando com a carteira de teste..." : "Assine a entrada na MetaMask...";
             Api.Resposta r = null;
             yield return Api.Chamar(Api.Gateway, "/v1/auth/siwe/nonce", "POST", Corpo(), null, x => r = x);
             if (!r.Ok)
@@ -168,15 +190,17 @@ namespace SmartChainCity.Servicos
             }
             var nonce = Json.Texto(r.dados, "nonce");
             string prova = null, erro = null;
-            yield return AssinarComCarteiraDeTeste(nonce, "Entrar na Smart Chain City.", (ok, texto) =>
+            void Assinou(bool ok, string texto)
             {
                 if (ok) prova = texto;
                 else erro = texto;
-            });
+            }
+            if (teste) yield return AssinarComCarteiraDeTeste(nonce, "Entrar na Smart Chain City.", Assinou);
+            else yield return AssinarComMetaMask(nonce, "Entrar na Smart Chain City.", Assinou);
             if (prova == null)
             {
                 Ocupado = false;
-                Mensagem = erro ?? "A carteira de teste não respondeu.";
+                Mensagem = erro ?? (teste ? "A carteira de teste não respondeu." : "A MetaMask não respondeu.");
                 yield break;
             }
             var p = Json.Ler(prova);
@@ -216,7 +240,73 @@ namespace SmartChainCity.Servicos
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void SccCarteiraTeste(string nonce, string frase);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void SccCarteiraMetaMask(string nonce, string frase);
 #endif
+
+        /// <summary>Quanto se espera a MetaMask (s): no PC, o jogador ainda tem de ir ao navegador.</summary>
+        const float EsperaMetaMask = 180f;
+
+        /// <summary>
+        /// Assina a mensagem SIWE com a MetaMask. No navegador, pela ponte (a MetaMask da página). No PC e no Editor, abre
+        /// a carteira-unity.html do site no navegador do jogador e espera a assinatura voltar pelo 127.0.0.1. Devolve (ok,
+        /// json com address, message e signature) ou (falso, mensagem).
+        /// </summary>
+        IEnumerator AssinarComMetaMask(string nonce, string frase, Action<bool, string> pronto)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            PonteWebGL.Garantir();
+            bool? ok = null;
+            string texto = null;
+            void Resposta(bool o, string t) { ok = o; texto = t; }
+            PonteWebGL.RespostaDaCarteira += Resposta;
+            SccCarteiraMetaMask(nonce, frase);
+            var limite = Time.realtimeSinceStartup + EsperaMetaMask;
+            while (ok == null && Time.realtimeSinceStartup < limite) yield return null;
+            PonteWebGL.RespostaDaCarteira -= Resposta;
+            pronto(ok == true, texto ?? "A MetaMask não respondeu.");
+#else
+            CarteiraNavegador escuta;
+            try { escuta = new CarteiraNavegador(); }
+            catch (Exception e)
+            {
+                pronto(false, "Não deu para esperar a carteira: " + e.Message);
+                yield break;
+            }
+            using (escuta)
+            {
+                UrlDaCarteira = Api.Site.TrimEnd('/') + "/docs/proposta-cidade-realista/carteira-unity.html" +
+                    $"?nonce={UnityEngine.Networking.UnityWebRequest.EscapeURL(nonce)}&frase={UnityEngine.Networking.UnityWebRequest.EscapeURL(frase)}" +
+                    $"&porta={escuta.Porta}&estado={escuta.Estado}";
+                if (AbrirNavegador) Application.OpenURL(UrlDaCarteira);
+                Mensagem = "Assine a entrada na MetaMask, na página que abriu no navegador...";
+                EsperandoNavegador = true;
+                cancelarCarteira = false;
+                var limite = Time.realtimeSinceStartup + EsperaMetaMask;
+                while (!escuta.Pronto && !cancelarCarteira && Time.realtimeSinceStartup < limite) yield return null;
+                EsperandoNavegador = false;
+                UrlDaCarteira = null;
+                var json = escuta.Resultado;
+                if (json == null)
+                {
+                    pronto(false, cancelarCarteira ? "Entrada pela MetaMask cancelada." : "A MetaMask não respondeu a tempo: tente de novo.");
+                    yield break;
+                }
+                var obj = Json.Ler(json);
+                var erro = Json.Texto(obj, "erro", null);
+                if (!string.IsNullOrEmpty(erro))
+                {
+                    pronto(false, erro);
+                    yield break;
+                }
+                pronto(true, Json.Escrever(new Dictionary<string, object>
+                {
+                    ["address"] = Json.Texto(obj, "address"),
+                    ["message"] = Json.Texto(obj, "message"),
+                    ["signature"] = Json.Texto(obj, "signature"),
+                }));
+            }
+#endif
+        }
 
         /// <summary>
         /// Assina a mensagem SIWE com a carteira de teste: no navegador, pela ponte (a chave do mapa web); no Editor, com
