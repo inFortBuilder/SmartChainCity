@@ -13,6 +13,9 @@ import { registerChat } from './room-chat.js';
  * Só entra quem o world deixa visitar o imóvel do lote (o dono ou um convidado
  * do dono atual): no \`onAuth\`, o realtime pergunta ao world com o próprio token
  * do jogador (\`GET /v1/world/cities/:city/lots/:lot/visit\`). Uma sala por lote.
+ *
+ * O cliente Unity não lê o estado (schema): pergunta `peers` e recebe os outros
+ * numa mensagem, como na sala do bairro.
  */
 export const Visitor = schema(
   {
@@ -23,6 +26,8 @@ export const Visitor = schema(
     skin: t.string().default('man'),
     /** idle, walk, run, sit, interact ou talk: escolhe a animação nos outros. */
     pose: t.string().default('idle'),
+    /** O andar da casa (0 = térreo), para a casa de vários andares do cliente Unity. */
+    level: t.uint8().default(0),
     role: t.string().default('guest'),
   },
   'Visitor',
@@ -61,6 +66,8 @@ const POSES = new Set(['idle', 'walk', 'run', 'sit', 'interact', 'talk', 'lie'])
 const SKINS = new Set(['man', 'woman']);
 /** Nome antigo do manequim feminino, de clientes que ainda não atualizaram. */
 const skinOf = (v: unknown) => (v === 'human' ? 'woman' : v);
+/** Andares (a Casa T1 tem 3: 0 a 2; folga para as maiores). */
+const MAX_LEVEL = 7;
 const MAX_VISITORS = 25; // o dono e até 20 convidados, com folga
 
 const validCity = (c: unknown) => (typeof c === 'string' && /^[a-z][a-z0-9-]{1,30}$/.test(c) ? c : null);
@@ -76,6 +83,8 @@ export class InteriorRoom extends Room {
   maxMessagesPerSecond = 40;
   private readonly moves = new RateLimiter(10, 15);
   private readonly chats = new RateLimiter(1, 3);
+  /** Pedidos de `peers` (o cliente Unity pergunta a cada 200 ms): até 8 por segundo. */
+  private readonly peerAsks = new RateLimiter(8, 10);
   private readonly accounts = new Map<string, string>();
 
   async onAuth(_client: Client, options: { city?: unknown; lot?: unknown }, context: AuthContext) {
@@ -103,7 +112,7 @@ export class InteriorRoom extends Room {
     this.state.lot = lot;
     this.setMetadata({ city, lot });
 
-    this.onMessage('move', (client, msg: { x?: unknown; z?: unknown; rot?: unknown; pose?: unknown; skin?: unknown }) => {
+    this.onMessage('move', (client, msg: { x?: unknown; z?: unknown; rot?: unknown; pose?: unknown; skin?: unknown; level?: unknown }) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !this.moves.take(client.sessionId)) return;
       const x = Number(msg?.x);
@@ -116,6 +125,18 @@ export class InteriorRoom extends Room {
       p.pose = typeof msg?.pose === 'string' && POSES.has(msg.pose) ? msg.pose : 'idle';
       const skin = skinOf(msg?.skin);
       if (typeof skin === 'string' && SKINS.has(skin)) p.skin = skin;
+      const level = Number(msg?.level ?? 0);
+      p.level = Number.isInteger(level) && level >= 0 && level <= MAX_LEVEL ? level : 0;
+    });
+
+    this.onMessage('peers', (client) => {
+      if (!this.peerAsks.take(client.sessionId)) return;
+      const list: Record<string, unknown>[] = [];
+      this.state.players.forEach((p, id) => {
+        if (id === client.sessionId) return;
+        list.push({ id, name: p.name, role: p.role, x: p.x, z: p.z, rot: p.rot, pose: p.pose, skin: p.skin, level: p.level });
+      });
+      client.send('peers', { players: list });
     });
 
     registerChat(this, {
@@ -144,6 +165,7 @@ export class InteriorRoom extends Room {
     this.state.players.delete(client.sessionId);
     this.accounts.delete(client.sessionId);
     this.moves.forget(client.sessionId);
+    this.peerAsks.forget(client.sessionId);
     this.chats.forget(client.sessionId);
   }
 }

@@ -31,7 +31,7 @@ S1–S4            S5–S8              S9–S14              S15–S22         
 
 **Estado de cada épico:** ✅ pronto · 🟡 em andamento (funciona, com partes ou valores provisórios faltando) · ⏳ a fazer · ↪ substituído. O marcador fica no começo da primeira coluna das tabelas das etapas. **O roadmap do site lê estes marcadores** ([website/src/lib/Roadmap.php](website/src/lib/Roadmap.php)): ao fechar ou abrir um épico, troque o marcador no mesmo PR e o site se atualiza sozinho. A cada entrega, atualize também a linha abaixo: o site mostra a data e o texto em cima do roadmap.
 
-**Última atualização:** 2026-12-13 — a Casa T1 por dentro no cliente Unity: três andares com escada, portas que abrem, sofás para sentar, e a geladeira, o fogão, a cama e o banheiro que valem no jogo.
+**Última atualização:** 2026-12-13 — a visita na casa do cliente Unity: o dono e os convidados se veem dentro da Casa T1, andando ou sentados em cada andar, e conversam pelo chat da casa.
 
 > **Aprovada em 2026-11-12 — Cidade realista e construtores** ([doc 13](docs/13-cidade-realista-construtores.md), [ADR-0012](docs/adr/0012-cidade-real-construtores.md)): cidade em formato real, prédios de jogadores enviados pelo SCC Builder (Convert3D sem vínculo com o EventosWeb) e unidades vendáveis, com cliente web nativo ([ADR-0009](docs/adr/0009-cliente-web-nativo.md)). Entram os épicos E0.9 (spike do cliente web nativo), E0.10 (fork SCC Builder), E1.8 (lote poligonal), E2.10–E2.11 (validação e prédios na testnet) e E3.11–E3.12 (unidades, UnitMarket e moderação).
 
@@ -154,7 +154,7 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 | ✅ E2.4 Região A1 | backend · client · tools | Grade completa, compra primária com cotação assinada, regularização, água/energia |
 | 🟡 E2.5 Imóveis | backend · contracts · client | `LandNFT`, `PropertyNFT`; T1–T3 e Residencial 3; obra, desgaste, renda; aluguel e hotel |
 | 🟡 E2.6 Impostos | backend | IPTU, PT de lote vazio, inadimplência |
-| 🟡 E2.7 Presença multiplayer | backend · client | Colyseus com salas por célula, chat moderado. 🟡 No mapa web, presença e chat por bairro. No cliente Unity (2026-12-13): o chat e os outros jogadores no mapa (alfinetes) e na rua (avatar e carro), pela mensagem `peers` do realtime |
+| 🟡 E2.7 Presença multiplayer | backend · client | Colyseus com salas por célula, chat moderado. 🟡 No mapa web, presença e chat por bairro. No cliente Unity (2026-12-13): o chat e os outros jogadores no mapa (alfinetes) e na rua (avatar e carro), pela mensagem `peers` do realtime, e a visita dentro da Casa T1 (a sala do interior, com o andar e o chat da casa) |
 | 🟡 E2.8 Painel econômico | econ · infra | Faucets × sinks em tempo real, alertas |
 | 🟡 E2.9 Antifraude v1 | backend | Limite de 3 avatares, fingerprint, rate limit |
 | 🟡 E2.10 Validação de lote no SCC Builder | backend · tools | O world manda o polígono e as regras ao Builder, cobra a outorga e guarda o prédio para o alvará ([world](services/world/README.md#prédios-de-construtores-e210)) |

@@ -348,7 +348,7 @@ namespace SmartChainCity.Cidade
                 // Do lado de fora, na porta, de frente para a rua (a volta da visita).
                 var porta = CidadePittsburg.ParaUnity(f.lugar.porta.x, CidadePittsburg.AlturaRuas + Calcada.MeioFio, f.lugar.porta.y);
                 var titulo = $"{f.imovel.rotulo} · lote {f.imovel.lote}" + (papel == "guest" ? " · convidado" : papel == "tenant" ? " · morador" : "");
-                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg);
+                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg, f.imovel.lote);
                 yield break;
             }
             Avisar(r.erroCodigo switch
