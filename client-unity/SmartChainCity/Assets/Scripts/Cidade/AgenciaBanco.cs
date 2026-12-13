@@ -100,6 +100,11 @@ namespace SmartChainCity.Cidade
             lj.materialBase = materialBase;
             lj.materialTexto = materialTexto;
             lj.avatarGlb = avatarGlb;
+            // As casas dos jogadores nos lotes (imoveis.js).
+            var im = new GameObject("Imóveis da rua").AddComponent<ImoveisRua>();
+            im.transform.SetParent(transform.parent, false);
+            im.cidade = cidade;
+            im.streetView = streetView;
         }
 
         IEnumerator Start()

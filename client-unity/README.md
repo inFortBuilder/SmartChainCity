@@ -555,7 +555,7 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- as casas por dentro (o interior da Casa T1, com a visita pela sala do interior);
+- as casas por dentro (o interior da Casa T1, com a visita pela sala do interior): as casas já aparecem nos lotes, e a porta já pergunta ao world quem pode entrar;
 - no street view: esperar o ônibus no ponto e embarcar (os pedestres da web fazem isso);
 - a compra de lote e a carteira de verdade.
 
@@ -739,6 +739,18 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 - **Diferente da web, por ora:** na faixa com semáforo o pedestre também só espera a rua livre (os carros já param no vermelho), e ninguém espera o ônibus no ponto.
 
 **Testado no Editor** em 2026-12-13: 16 pedestres em frente ao Residencial; num cruzamento com 7 faixas, em 1 minuto, 6 atravessaram e 1 desistiu depois de esperar, e os carros perto de quem atravessava estavam freando (0,6 a 2,1 m/s). O FPS do Editor nesse cruzamento foi de 19 sem pedestres e 18 com eles. O console ficou sem erros.
+
+### Casas dos jogadores nos lotes
+
+`ImoveisRua.cs` desenha as casas dos jogadores nos lotes do street view, como o `imoveis.js` do mapa web.
+
+- **De onde vem:** a lista é do world, por bairro (`GET /v1/world/cities/:code/districts/:order/properties`), com o tipo, o nível e se a casa está pronta. O bairro é o do lote mais perto do avatar. A lista é refeita a cada 60 s ou quando o avatar muda de bairro, e entram as casas a até 250 m.
+- **Modelo:** a Casa T1 vem de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git. A T2 e a T3 usam o mesmo modelo até terem o próprio. O modelo cresce 30% para o pé-direito ficar com uns 3 m. Sem o arquivo, a casa pronta não aparece. A casa em obra é um tapume laranja.
+- **No lote:** a casa fica na frente do lote, com a fachada a 4 m da divisa e de frente para a rua mais perto. Em lote pequeno, ela encolhe até ocupar 80% dele. A casa tem colisor, então o avatar não a atravessa. Um caminho de concreto de 2,4 m liga a porta à calçada e para no meio-fio.
+- **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados. A resposta aparece na tela, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
+- **Ainda não:** o interior da casa (os três andares do `interior-casa.js`, com a geladeira, o fogão, a cama e o banheiro) e a sala do interior no realtime, onde o dono e o convidado se veem.
+
+**Testado no Editor** em 2026-12-13, na Casa T1 do lote 57044 (bairro 195), uma das duas casas prontas do banco local. A casa apareceu de frente para a rua, com o caminho até a calçada. Na porta apareceu "E Entrar: Casa T1". A conta de teste, que não é dona da casa, recebeu "Este imóvel é de outra pessoa". O console ficou sem erros.
 
 ### Noite mais clara
 
