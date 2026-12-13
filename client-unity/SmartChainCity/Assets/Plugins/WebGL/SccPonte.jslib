@@ -79,6 +79,33 @@ var SccPonte = {
     }).catch(falhou);
   },
 
+  // A MetaMask da página (o siweProof do servidor.js): pede a conta, monta a mensagem SIWE com o nonce do gateway e
+  // pede a assinatura (personal_sign). Responde ao "SccPonte" como a carteira de teste: "ok|{json}" ou "erro|mensagem".
+  SccCarteiraMetaMask__deps: ['$scc'],
+  SccCarteiraMetaMask: function (noncePtr, frasePtr) {
+    var nonce = UTF8ToString(noncePtr);
+    var frase = UTF8ToString(frasePtr);
+    var VIEM = 'https://esm.sh/viem@2.21.54';
+    var importar = new Function('u', 'return import(u)');
+    var falhou = function (e) {
+      var m = String((e && (e.shortMessage || e.message)) || e);
+      if (/User rejected|denied/i.test(m)) m = 'Você recusou na carteira.';
+      scc.responder('Carteira', 'erro|' + m.split('\n')[0].slice(0, 200));
+    };
+    if (!window.ethereum) return falhou(new Error('Instale a MetaMask neste navegador para entrar com a carteira.'));
+    var endereco;
+    window.ethereum.request({ method: 'eth_requestAccounts' })
+      .then(function (contas) { return Promise.all([importar(VIEM), importar(VIEM + '/siwe')]).then(function (m) { return [contas, m]; }); })
+      .then(function (x) {
+        endereco = x[1][0].getAddress(x[0][0]);
+        var mensagem = x[1][1].createSiweMessage({ address: endereco, chainId: 97, domain: location.host, nonce: nonce, uri: location.origin, version: '1', statement: frase });
+        return window.ethereum.request({ method: 'personal_sign', params: [mensagem, endereco] }).then(function (assinatura) {
+          scc.responder('Carteira', 'ok|' + JSON.stringify({ address: endereco, message: mensagem, signature: assinatura }));
+        });
+      })
+      .catch(falhou);
+  },
+
   // Lance no leilão (o placeBid do mercado.js): confere o mínimo e o saldo, autoriza o SCITY se faltar e dá o lance.
   SccLance__deps: ['$scc'],
   SccLance: function (mercadoPtr, leilaoPtr, valorPtr) {

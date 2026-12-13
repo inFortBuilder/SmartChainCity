@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Chain City · entrar com a carteira</title>
+<!--
+  A carteira do jogo no PC (cliente Unity, Sessao.cs e CarteiraNavegador.cs): o jogo abre esta página no navegador com
+  o nonce do gateway, a porta em que ele escuta (só 127.0.0.1) e um código de estado. Aqui a MetaMask assina a
+  mensagem SIWE (o mesmo login do mapa web, servidor.js), e a página devolve a assinatura ao jogo. O jogo é que manda
+  a assinatura ao gateway: a página não fala com nenhum serviço.
+  Na máquina local também há a carteira de teste do mapa web (a mesma chave no localStorage).
+-->
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f1720; color: #e5e7eb; font: 15px/1.5 system-ui, sans-serif; }
+  main { width: min(420px, 92vw); background: #1b2430; border-radius: 14px; padding: 28px; box-shadow: 0 10px 30px #0006; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { margin: 0 0 16px; color: #aab4c3; }
+  button { width: 100%; padding: 12px; margin-top: 8px; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; color: #fff; background: #3b82f6; }
+  button.sec { background: #334155; }
+  button:disabled { opacity: .5; cursor: default; }
+  #msg { margin-top: 16px; min-height: 1.5em; }
+  .ok { color: #86efac; } .erro { color: #fca5a5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Entrar no jogo com a carteira</h1>
+  <p>O jogo no PC pediu para você assinar a entrada na Smart Chain City. A assinatura não custa nada e não move saldo.</p>
+  <button id="metamask" type="button">Assinar com a MetaMask</button>
+  <button id="teste" class="sec" type="button" hidden>Assinar com a carteira de teste</button>
+  <div id="msg"></div>
+</main>
+<script type="module">
+  const VIEM = 'https://esm.sh/viem@2.21.54';
+  const DEV_WALLET_KEY = 'scc-carteira-de-teste';
+  const q = new URLSearchParams(location.search);
+  const nonce = q.get('nonce') ?? '';
+  const frase = q.get('frase') || 'Entrar na Smart Chain City.';
+  const porta = Number(q.get('porta'));
+  const estado = q.get('estado') ?? '';
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const $ = (id) => document.getElementById(id);
+  const msg = (texto, ok) => { $('msg').textContent = texto; $('msg').className = ok ? 'ok' : 'erro'; };
+  const valido = /^[A-Za-z0-9]{8,}$/.test(nonce) && Number.isInteger(porta) && porta > 0 && porta < 65536 && /^[0-9a-f]{32}$/.test(estado);
+
+  if (!valido) {
+    msg('Este endereço veio incompleto: volte ao jogo e clique em "Entrar com a MetaMask" de novo.', false);
+    $('metamask').disabled = true;
+  }
+  if (!window.ethereum) $('metamask').textContent = 'Sem a MetaMask neste navegador';
+  if (local) $('teste').hidden = false;
+
+  /** Devolve ao jogo (só 127.0.0.1). text/plain: sem pré-voo de CORS. */
+  async function devolver(corpo) {
+    await fetch(`http://127.0.0.1:${porta}/`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ estado, ...corpo }) });
+  }
+
+  async function assinar(teste) {
+    const { createSiweMessage } = await import(`${VIEM}/siwe`);
+    let address, sign;
+    if (teste) {
+      const { generatePrivateKey, privateKeyToAccount } = await import(`${VIEM}/accounts`);
+      let key = localStorage.getItem(DEV_WALLET_KEY); // crua, como o storage do servidor.js
+      if (!key) {
+        key = generatePrivateKey();
+        localStorage.setItem(DEV_WALLET_KEY, key);
+      }
+      const conta = privateKeyToAccount(key);
+      address = conta.address;
+      sign = (message) => conta.signMessage({ message });
+    } else {
+      if (!window.ethereum) throw new Error('Instale a MetaMask neste navegador (ou abra o jogo pelo navegador).');
+      const [a] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const { getAddress } = await import(VIEM);
+      address = getAddress(a);
+      sign = (message) => window.ethereum.request({ method: 'personal_sign', params: [message, address] });
+    }
+    const message = createSiweMessage({ address, chainId: 97, domain: location.host, nonce, uri: location.origin, version: '1', statement: frase });
+    return { address, message, signature: await sign(message) };
+  }
+
+  for (const [id, teste] of [['metamask', false], ['teste', true]]) {
+    $(id).addEventListener('click', async () => {
+      if (!valido) return;
+      $('metamask').disabled = $('teste').disabled = true;
+      msg('Assinando…', true);
+      try {
+        const prova = await assinar(teste);
+        await devolver(prova);
+        msg('Pronto: volte ao jogo. Esta aba pode ser fechada.', true);
+      } catch (e) {
+        let m = String(e?.shortMessage || e?.message || e).split('\n')[0];
+        if (/User rejected|denied/i.test(m)) m = 'Você recusou na carteira.';
+        if (/Failed to fetch/i.test(m)) m = 'O jogo não respondeu: ele ainda está aberto? Volte a ele e tente de novo.';
+        msg(m, false);
+        devolver({ erro: m }).catch(() => {});
+        $('metamask').disabled = !window.ethereum;
+        $('teste').disabled = false;
+      }
+    });
+  }
+</script>
+</body>
+</html>

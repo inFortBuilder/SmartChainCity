@@ -361,6 +361,26 @@ namespace SmartChainCity.Cidade
                     GUI.enabled = true;
                     y += 44;
                 }
+                // A carteira de verdade (SIWE): no navegador, a MetaMask da página; no PC, a página do site no navegador.
+                GUI.Label(new Rect(a.x, y, a.width, 22), "Carteira", titulo);
+                y += 26;
+                if (s.EsperandoNavegador)
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 40), "Assine na página que abriu no navegador. Ela devolve a assinatura ao jogo.", mudo);
+                    y += 40;
+                    if (GUI.Button(new Rect(a.x, y, a.width, 30), "Cancelar", botao)) s.CancelarCarteira();
+                }
+                else
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 40), Application.platform == RuntimePlatform.WebGLPlayer
+                        ? "Entra com a MetaMask deste navegador. A assinatura não custa nada."
+                        : "Abre o navegador para a MetaMask assinar a entrada. A assinatura não custa nada.", mudo);
+                    y += 40;
+                    GUI.enabled = !s.Ocupado && !s.AguardandoCodigo;
+                    if (GUI.Button(new Rect(a.x, y, a.width, 30), "Entrar com a MetaMask", botaoAzul)) s.EntrarComMetaMask();
+                    GUI.enabled = true;
+                }
+                y += 44;
                 GUI.Label(new Rect(a.x, y, a.width, 22), "Entrar no jogo", titulo);
                 y += 28;
                 GUI.Label(new Rect(a.x, y, a.width, 52), "Com um código de 6 dígitos mandado para o seu e-mail. Quem decide é o servidor: nada aqui é simulado.", mudo);
@@ -439,7 +459,7 @@ namespace SmartChainCity.Cidade
             y += 36;
             if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 48), s.Mensagem, texto);
             y += 4;
-            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "O trabalho, a casa, o mercado e a fazenda ficam no celular (C). A carteira de verdade (MetaMask) chega numa próxima etapa.", mudo);
+            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "O trabalho, a casa, o mercado e a fazenda ficam no celular (C). A carteira (MetaMask) entra pelo botão \"Entrar com a MetaMask\".", mudo);
         }
 
         Texture2D fundoBarra, cheioBarra;
