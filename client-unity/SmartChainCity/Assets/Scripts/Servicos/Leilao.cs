@@ -6,6 +6,10 @@
 // - no PC e no Editor, o jogo abre a carteira-unity.html do site com a ação, a carteira de lá assina e a página devolve
 //   o resultado pelo 127.0.0.1 (CarteiraNavegador.cs), como no login.
 // "Seu" é o que a carteira com que o jogador entrou (Sessao.Carteira) pôs à venda.
+//
+// Também põe à venda pela ficha do lote (Vender): se a carteira do jogador é dona do lote na blockchain (o
+// /v1/chain/owners do chain-indexer), a preço fixo por 7 dias ou em leilão de 1, 3 ou 7 dias, com o imóvel junto (combo)
+// se ele também estiver na carteira.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -34,7 +38,7 @@ namespace SmartChainCity.Servicos
         public bool Ocupado { get; private set; }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern void SccMercado(string acao, string mercado, string id, string valor, string preco);
+        [DllImport("__Internal")] static extern void SccMercado(string acao, string dados);
 #endif
 
         /// <summary>A página aberta no navegador para a carteira assinar (no PC), enquanto espera.</summary>
@@ -57,13 +61,15 @@ namespace SmartChainCity.Servicos
         /// Depois de uma transação: o chain-indexer lê a chain a cada poucos segundos, então a lista é lida de novo
         /// algumas vezes, sem apagar a mensagem do resultado.
         /// </summary>
-        IEnumerator DepoisDaTransacao(string mensagem)
+        IEnumerator DepoisDaTransacao(string mensagem, int lote)
         {
             foreach (var espera in new[] { 2f, 4f, 6f })
             {
                 yield return new WaitForSecondsRealtime(espera);
                 while (Carregando) yield return null;
                 yield return Ler(mensagem);
+                // A ficha do lote lê a posse de novo, já com a venda ou o leilão na lista.
+                if (lote >= 0 && PosseDoLote.lote == lote && !PosseDoLote.lendo) PosseDoLote = new Posse();
             }
         }
 
@@ -117,6 +123,69 @@ namespace SmartChainCity.Servicos
             Mensagem = mensagem ?? (Leiloes.Count == 0 && AVenda.Count == 0 ? "Nada à venda nem em leilão." : null);
         }
 
+        /// <summary>O lote na carteira do jogador, na blockchain (para a ficha do lote).</summary>
+        public sealed class Posse
+        {
+            public int lote = -1;
+            public bool lendo, lido, dono;
+            /// <summary>O tokenId do lote e o do imóvel dele na carteira (ou null), e os contratos.</summary>
+            public string token, imovel, landNft, propertyNft;
+            /// <summary>A venda ou o leilão em aberto deste lote, se a carteira já o pôs no mercado.</summary>
+            public Item venda, leilao;
+        }
+
+        public Posse PosseDoLote { get; private set; } = new Posse();
+        public static readonly (int segundos, string rotulo)[] Prazos = { (86400, "1 dia"), (3 * 86400, "3 dias"), (7 * 86400, "7 dias") };
+
+        /// <summary>Lê se a carteira do jogador é dona do lote `lote` na blockchain (uma vez por lote, até Esquecer).</summary>
+        public void VerPosse(int lote)
+        {
+            var carteira = Sessao.Atual ? Sessao.Atual.Carteira : null;
+            if (string.IsNullOrEmpty(carteira) || lote < 0) return;
+            if (PosseDoLote.lote == lote && (PosseDoLote.lido || PosseDoLote.lendo)) return;
+            PosseDoLote = new Posse { lote = lote, lendo = true };
+            StartCoroutine(LerPosse(PosseDoLote, carteira));
+        }
+
+        /// <summary>Esquece a leitura da posse (para ler de novo na próxima vez).</summary>
+        public void EsquecerPosse() => PosseDoLote = new Posse();
+
+        IEnumerator LerPosse(Posse p, string carteira)
+        {
+            Api.Resposta dono = null, estado = null;
+            yield return Api.Chamar(Api.Indexer, $"/v1/chain/owners/{carteira.ToLowerInvariant()}", "GET", null, null, x => dono = x);
+            yield return Api.Chamar(Api.Indexer, "/v1/chain/status", "GET", null, null, x => estado = x);
+            if (string.IsNullOrEmpty(Mercado) || (Leiloes.Count == 0 && AVenda.Count == 0)) yield return Ler(Mensagem);
+            p.token = ((BigInteger.One << 32) | p.lote).ToString();
+            p.landNft = Json.Texto(estado?.dados, "contracts.LandNFT", null);
+            p.propertyNft = Json.Texto(estado?.dados, "contracts.PropertyNFT", null);
+            foreach (var l in Json.Lista(dono?.dados, "lots"))
+                if (Json.Texto(l, "token_id") == p.token) p.dono = true;
+            foreach (var im in Json.Lista(dono?.dados, "properties"))
+                if (Json.Texto(im, "lot_token_id") == p.token) p.imovel = Json.Texto(im, "token_id");
+            p.venda = AVenda.Find(x => x.seu && x.lote == p.lote);
+            p.leilao = Leiloes.Find(x => x.seu && x.lote == p.lote);
+            p.lendo = false;
+            p.lido = dono != null && dono.Ok;
+        }
+
+        /// <summary>
+        /// Põe o lote da posse lida à venda: a preço fixo (7 dias) ou em leilão (`prazo` em segundos), com o imóvel
+        /// junto se `combo`. `valor` em SCITY, como "120,5".
+        /// </summary>
+        public void Vender(bool leilao, string valor, int prazo, bool combo)
+        {
+            var p = PosseDoLote;
+            if (!p.dono || string.IsNullOrEmpty(p.landNft)) return;
+            var itens = $"{p.landNft}:{p.token}";
+            if (combo && !string.IsNullOrEmpty(p.imovel) && !string.IsNullOrEmpty(p.propertyNft)) itens += $",{p.propertyNft}:{p.imovel}";
+            Executar(leilao ? "leiloar" : "vender", new Dictionary<string, string>
+            {
+                ["valor"] = valor, ["itens"] = itens, ["prazo"] = prazo.ToString(),
+                ["rotulo"] = $"o lote PIT-{p.lote + 1:000000}", ["carteira"] = Sessao.Atual ? Sessao.Atual.Carteira : "",
+            });
+        }
+
         /// <summary>Dá o lance. `valor` em SCITY, como "12,5".</summary>
         public void DarLance(Item a, string valor) => Agir("lance", a, valor);
 
@@ -126,7 +195,13 @@ namespace SmartChainCity.Servicos
         /// </summary>
         public void Agir(string acao, Item it, string valor = null)
         {
-            if (Ocupado || it == null) return;
+            if (it == null) return;
+            Executar(acao, new Dictionary<string, string> { ["id"] = it.id, ["valor"] = valor ?? "", ["preco"] = it.precoWei ?? "" });
+        }
+
+        void Executar(string acao, Dictionary<string, string> dados)
+        {
+            if (Ocupado) return;
             if (string.IsNullOrEmpty(Mercado))
             {
                 Mensagem = "Sem o endereço do Mercado (o chain-indexer não respondeu).";
@@ -135,15 +210,16 @@ namespace SmartChainCity.Servicos
             Ocupado = true;
             Mensagem = "Confirme na carteira...";
 #if UNITY_WEBGL && !UNITY_EDITOR
+            dados["mercado"] = Mercado;
             PonteWebGL.Garantir();
-            SccMercado(acao, Mercado, it.id, valor ?? "", it.precoWei ?? "");
+            SccMercado(acao, Json.Escrever(dados));
 #else
-            StartCoroutine(NoNavegador(acao, it, valor));
+            StartCoroutine(NoNavegador(acao, dados));
 #endif
         }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
-        IEnumerator NoNavegador(string acao, Item it, string valor)
+        IEnumerator NoNavegador(string acao, Dictionary<string, string> dados)
         {
             CarteiraNavegador escuta;
             try { escuta = new CarteiraNavegador(); }
@@ -155,9 +231,11 @@ namespace SmartChainCity.Servicos
             using (escuta)
             {
                 string E(string v) => UnityEngine.Networking.UnityWebRequest.EscapeURL(v ?? "");
-                UrlDaAcao = Api.Site.TrimEnd('/') + "/docs/proposta-cidade-realista/carteira-unity.html" +
-                    $"?acao={E(acao)}&mercado={E(Mercado)}&id={E(it.id)}&valor={E(valor)}&preco={E(it.precoWei)}" +
-                    $"&porta={escuta.Porta}&estado={escuta.Estado}";
+                var url = new System.Text.StringBuilder(Api.Site.TrimEnd('/') + "/docs/proposta-cidade-realista/carteira-unity.html");
+                url.Append($"?acao={E(acao)}&mercado={E(Mercado)}");
+                foreach (var kv in dados) url.Append($"&{kv.Key}={E(kv.Value)}");
+                url.Append($"&porta={escuta.Porta}&estado={escuta.Estado}");
+                UrlDaAcao = url.ToString();
                 if (Sessao.AbrirNavegador) Application.OpenURL(UrlDaAcao);
                 Mensagem = "Confirme na carteira, na página que abriu no navegador...";
                 EsperandoNavegador = true;
@@ -184,7 +262,12 @@ namespace SmartChainCity.Servicos
         {
             Ocupado = false;
             Mensagem = texto;
-            if (ok) StartCoroutine(DepoisDaTransacao(texto));
+            if (ok)
+            {
+                var lote = PosseDoLote.lote;
+                PosseDoLote = new Posse();
+                StartCoroutine(DepoisDaTransacao(texto, lote));
+            }
         }
 
         // ------------------------------------------------------------ texto

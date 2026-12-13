@@ -99,6 +99,12 @@ namespace SmartChainCity.Cidade
             {
                 confirmando = false;
                 if (compra) compra.Esquecer();
+                if (leilao) leilao.EsquecerPosse();
+                vendaLeilao = false;
+                vendaPreco = "";
+                vendaPrazo = 2;
+                vendaCombo = true;
+                vendaFeita = false;
             }
             LoteEscolhido = i;
             destaque.enabled = i >= 0;
@@ -672,6 +678,7 @@ namespace SmartChainCity.Cidade
             {
                 if (!compra) compra = gameObject.AddComponent<CompraLote>();
                 compra.Ver(i, sessao);
+                if (PodeVender) leilao.VerPosse(i);
             }
             if (cidade.EhCivico(i) && civ != null)
             {
@@ -736,8 +743,17 @@ namespace SmartChainCity.Cidade
                     linhas.RemoveAll(l => l.Item1 == "Abre em");
                 }
             }
-            var alturaCompra = vende ? AlturaCompra(i) : 0;
-            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0) + alturaCompra;
+            // A blockchain manda: se a carteira é dona do lote, ele é seu, mesmo que o world ainda não tenha visto.
+            if (vende && NaCarteira(i))
+            {
+                for (var k = 0; k < linhas.Count; k++)
+                    if (linhas[k].Item1 == "Situação") linhas[k] = ("Situação", leilao.PosseDoLote.leilao != null ? "Seu (em leilão)" : "Seu (na carteira)");
+                nota = null;
+                linhas.RemoveAll(l => l.Item1 == "Abre em");
+            }
+            var alturaCompra = vende && !NaCarteira(i) ? AlturaCompra(i) : 0;
+            var alturaVenda = vende ? AlturaVenda(i) : 0;
+            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0) + alturaCompra + alturaVenda;
             var r = Painel(new Rect(w - 290, Topo, 280, altura));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 220, 22), tituloFicha, titulo);
             if (GUI.Button(new Rect(r.x + r.width - 34, r.y + 8, 24, 24), "×", botao)) Escolher(-1);
@@ -749,7 +765,122 @@ namespace SmartChainCity.Cidade
                 y += 21;
             }
             if (nota != null) GUI.Label(new Rect(r.x + 14, y + 4, r.width - 28, 40), nota, mudo);
-            if (alturaCompra > 0) Compra(new Rect(r.x + 14, r.yMax - alturaCompra - 6, r.width - 28, alturaCompra), i);
+            if (alturaCompra > 0) Compra(new Rect(r.x + 14, r.yMax - alturaCompra - alturaVenda - 6, r.width - 28, alturaCompra), i);
+            if (alturaVenda > 0) Venda(new Rect(r.x + 14, r.yMax - alturaVenda - 6, r.width - 28, alturaVenda));
+        }
+
+        // ---------------------------------------------------------------- pôr à venda no Mercado (Leilao.cs)
+
+        bool vendaLeilao, vendaCombo = true, vendaFeita;
+        string vendaPreco = "";
+        int vendaPrazo = 2;
+
+        /// <summary>Só com a carteira: o Mercado é on-chain, e quem vende é a carteira dona do lote.</summary>
+        bool PodeVender => leilao && Logado && !string.IsNullOrEmpty(sessao.Carteira);
+
+        bool NaCarteira(int i) => PodeVender && leilao.PosseDoLote.lote == i && (leilao.PosseDoLote.dono || leilao.PosseDoLote.leilao != null);
+
+        /// <summary>A altura da parte "Vender no mercado" na ficha (0: a carteira não é dona do lote).</summary>
+        float AlturaVenda(int i)
+        {
+            if (!PodeVender) return 0;
+            var p = leilao.PosseDoLote;
+            if (p.lote != i) return 0;
+            float h = 0;
+            if (p.lendo) h = 22;
+            // No leilão, o lote fica guardado no contrato: a carteira não é mais dona até o fim.
+            else if (p.leilao != null) h = 8 + 22 + 40 + 34;
+            else if (!p.dono) return 0;
+            else if (p.venda != null) h = 8 + 22 + 22 + 34;
+            else h = 8 + 22 + 32 + (vendaLeilao ? 32 : 0) + 34 + (string.IsNullOrEmpty(p.imovel) ? 0 : 26) + 40;
+            if (vendaFeita && !string.IsNullOrEmpty(leilao.Mensagem)) h += 40;
+            if (leilao.EsperandoNavegador) h += 32;
+            return h;
+        }
+
+        void Venda(Rect a)
+        {
+            var p = leilao.PosseDoLote;
+            var y = a.y;
+            if (p.lendo)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Consultando a sua carteira na blockchain…", mudo);
+                y += 22;
+            }
+            else if (p.leilao != null)
+            {
+                y += 8;
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Em leilão", titulo);
+                y += 22;
+                GUI.Label(new Rect(a.x, y, a.width, 38), $"{p.leilao.preco} · {p.leilao.situacao}.", new GUIStyle(mudo) { wordWrap = true });
+                y += 40;
+                if (GUI.Button(new Rect(a.x, y, a.width, 28), "Ver no Mercado", botao))
+                {
+                    mercadoAberto = true;
+                    abaMercado = "leilao";
+                    leilao.Atualizar();
+                }
+                y += 34;
+            }
+            else if (p.venda != null)
+            {
+                y += 8;
+                GUI.Label(new Rect(a.x, y, a.width, 20), "No mercado", titulo);
+                y += 22;
+                GUI.Label(new Rect(a.x, y, a.width, 20), $"À venda por {p.venda.preco}{(p.venda.rotulo.Contains("+") ? ", com o imóvel" : "")}.", mudo);
+                y += 22;
+                GUI.enabled = !leilao.Ocupado;
+                if (GUI.Button(new Rect(a.x, y, a.width, 28), "Cancelar a venda", botao))
+                {
+                    vendaFeita = true;
+                    leilao.Agir("cancelar", p.venda);
+                }
+                GUI.enabled = true;
+                y += 34;
+            }
+            else
+            {
+                y += 8;
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Vender no mercado", titulo);
+                y += 22;
+                var meio = (a.width - 6) / 2;
+                if (GUI.Button(new Rect(a.x, y, meio, 26), "Preço fixo", vendaLeilao ? botao : botaoAzul)) vendaLeilao = false;
+                if (GUI.Button(new Rect(a.x + meio + 6, y, meio, 26), "Leilão", vendaLeilao ? botaoAzul : botao)) vendaLeilao = true;
+                y += 32;
+                if (vendaLeilao)
+                {
+                    var terco = (a.width - 12) / 3;
+                    for (var k = 0; k < SmartChainCity.Servicos.Leilao.Prazos.Length; k++)
+                        if (GUI.Button(new Rect(a.x + k * (terco + 6), y, terco, 26), SmartChainCity.Servicos.Leilao.Prazos[k].rotulo, vendaPrazo == k ? botaoAzul : botao)) vendaPrazo = k;
+                    y += 32;
+                }
+                GUI.Label(new Rect(a.x, y + 4, 60, 20), "SCITY", mudo);
+                vendaPreco = GUI.TextField(new Rect(a.x + 48, y, a.width - 48 - 96, 28), vendaPreco, 20);
+                GUI.enabled = !leilao.Ocupado && !string.IsNullOrWhiteSpace(vendaPreco);
+                if (GUI.Button(new Rect(a.xMax - 90, y, 90, 28), vendaLeilao ? "Leiloar" : "Vender", botaoAzul))
+                {
+                    vendaFeita = true;
+                    leilao.Vender(vendaLeilao, vendaPreco.Trim(), SmartChainCity.Servicos.Leilao.Prazos[vendaPrazo].segundos, vendaCombo);
+                }
+                GUI.enabled = true;
+                y += 34;
+                if (!string.IsNullOrEmpty(p.imovel))
+                {
+                    vendaCombo = GUI.Toggle(new Rect(a.x, y, a.width, 22), vendaCombo, " Junto com o imóvel (combo)");
+                    y += 26;
+                }
+                var ajuda = vendaLeilao
+                    ? "O lote fica guardado no contrato até o fim. Lances 5% acima do maior. Sem lance, ele volta para você."
+                    : "Fica à venda por 7 dias. A taxa de 2,5% sai do preço. O lote só passa ao comprador na venda.";
+                GUI.Label(new Rect(a.x, y, a.width, 38), ajuda, new GUIStyle(mudo) { wordWrap = true, fontSize = 11 });
+                y += 40;
+            }
+            if (vendaFeita && !string.IsNullOrEmpty(leilao.Mensagem))
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 38), leilao.Mensagem, new GUIStyle(texto) { wordWrap = true, fontSize = 12 });
+                y += 40;
+            }
+            if (leilao.EsperandoNavegador && GUI.Button(new Rect(a.x, y, a.width, 26), "Cancelar a espera", botao)) leilao.Cancelar();
         }
 
         // ---------------------------------------------------------------- a compra do lote (CompraLote.cs)
