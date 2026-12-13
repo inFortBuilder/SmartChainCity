@@ -547,8 +547,7 @@ O console ficou com 0 erros.
 - a aplicação de 10 THALER e o resgate antes do vencimento devolveram só o principal;
 - os saldos e o extrato bateram (24,20 THALER e 999 SCITY).
 
-**Próximas etapas:**
-- a fazenda no mapa (com a região rural).
+**Próximas etapas:** nenhuma por ora; as seguintes estão no ROADMAP.
 
 ### A carteira de verdade (MetaMask)
 
@@ -776,7 +775,18 @@ O estado é o mesmo do app Mercado (`Mercado.cs`). O Mercado aparece no app Mapa
 
 ### App Fazenda: lavoura e criação
 
-O app Fazenda (broto verde) no celular usa as rotas da fazenda do game-core (`Fazenda.cs` e `CelularFazenda.cs`). A fazenda ainda não tem lugar no mapa: ela aparece quando a região rural (A3) abrir.
+O app Fazenda (broto verde) no celular usa as rotas da fazenda do game-core (`Fazenda.cs` e `CelularFazenda.cs`). A fazenda fica no mapa, no sítio da área rural do jogador (veja "A fazenda no mapa", abaixo).
+
+### A fazenda no mapa
+
+A fazenda (o slot da Prefeitura, no game-core) fica no sítio da área rural (região A3) que o jogador tem no world. Quem tem mais de um sítio tem a fazenda no primeiro (o de número menor). O lugar é só do cliente: o game-core não guarda onde a fazenda fica (`FazendaMapa.cs`).
+
+- **Os sítios:** vêm do world (`GET /v1/world/me/lots`, os lotes que são da área rural), lidos ao entrar e a cada 60 s; depois de comprar um lote na ficha, lidos de novo na hora.
+- **No sítio:** a casa da fazenda à esquerda da porteira e os 4 canteiros à direita, com a cor do estado de cada um: grama (sem arar), terra (arado), fileiras verdes (crescendo) e douradas (pronto para colher). Com as estruturas compradas, aparecem o galinheiro, o comedouro, a chocadeira, o chiqueiro (cercado, com lama) e o pasto (cercado, com bebedouro). Tudo é feito em código com o material base da região, sem modelo comprado, e refeito quando o estado muda.
+- **A placa:** "FAZENDA" no sítio da fazenda, "VENDE-SE" no sítio à venda e só a área no sítio vendido (`RegiaoCidade.cs`).
+- **A ficha do sítio:** no sítio da fazenda, "Sua fazenda" com o nível, os canteiros prontos e crescendo e a estação, e o botão "Ir à fazenda" (entra na rua na porteira e abre o app Fazenda, que só existe na rua). Sem a fazenda comprada, o botão leva ao sítio e abre o app para comprar. Num segundo sítio, a ficha diz onde a fazenda fica, com "Ver a fazenda".
+- **O app Fazenda:** mostra o sítio da fazenda com "Ver no mapa" (volta ao mapa com a ficha aberta). Sem sítio, diz para comprar um (as placas VENDE-SE em volta da cidade).
+- **Testado** no Editor com o sítio e a fazenda preenchidos só no cliente (comprar um sítio e a fazenda mexe no banco de teste): a fazenda com os 4 estados e as estruturas, a placa, a ficha, "Ir à fazenda" e "Ver no mapa". Sem sítio, a conta de teste fica sem fazenda no mapa.
 
 - **Sem fazenda**: o que o slot da Prefeitura traz e a compra (`POST /v1/farm`, 10.000 THALER).
 - **Lavoura**: a estação (e o quanto ela muda a colheita), o nível com as colheitas que faltam e o botão de subir (`POST /v1/farm/level`) e os 4 canteiros. Cada canteiro mostra o próximo passo: arar (o agricultor ara com o próprio avatar, por 1 de energia; os outros contratam por 10 THALER; os dois precisam da enxada), escolher a semente das culturas do nível, esperar e colher para a despensa.

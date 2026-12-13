@@ -323,6 +323,29 @@ namespace SmartChainCity.Cidade
         }
 
         readonly List<Sitio0> sitios = new List<Sitio0>();
+        readonly Dictionary<int, int> sitioDoLote = new Dictionary<int, int>();
+
+        /// <summary>Os cantos (na web; a frente é cantos[0] → cantos[1], na estrada) e a porteira do sítio do lote.</summary>
+        public bool SitioDoLote(int lote, out Vector2[] cantos, out Vector2 portao)
+        {
+            cantos = null;
+            portao = default;
+            if (!sitioDoLote.TryGetValue(lote, out var k)) return false;
+            cantos = sitios[k].c;
+            portao = sitios[k].portao;
+            return true;
+        }
+
+        /// <summary>A altura do chão desenhado no ponto da web (o Terrain, ou o relevo calculado).</summary>
+        public float AlturaDoChao(float x, float z) => Chao(x, z);
+
+        /// <summary>Refaz a placa do sítio do lote (a fazenda mudou de lugar, por exemplo).</summary>
+        public void RefazerPlaca(int lote)
+        {
+            if (!sitioDoLote.TryGetValue(lote, out var k) || !placas.TryGetValue(k, out var go)) return;
+            Destroy(go);
+            placas.Remove(k);
+        }
         readonly List<(Vector2 a, Vector2 b)> segmentos = new List<(Vector2, Vector2)>();
         readonly List<List<Vector2>> estradas = new List<List<Vector2>>();
         readonly Dictionary<long, List<int>> hashSitios = new Dictionary<long, List<int>>(), hashSegs = new Dictionary<long, List<int>>();
@@ -381,6 +404,7 @@ namespace SmartChainCity.Cidade
                 // Uns de lavoura, outros de pasto (sorteio fixo pelo lote).
                 s.lavoura = (s.lote * 2654435761u >> 16) % 100 < 60;
                 sitios.Add(s);
+                sitioDoLote[s.lote] = sitios.Count - 1;
                 float x0 = Mathf.Min(s.c[0].x, Mathf.Min(s.c[1].x, Mathf.Min(s.c[2].x, s.c[3].x))), x1 = Mathf.Max(s.c[0].x, Mathf.Max(s.c[1].x, Mathf.Max(s.c[2].x, s.c[3].x)));
                 float z0 = Mathf.Min(s.c[0].y, Mathf.Min(s.c[1].y, Mathf.Min(s.c[2].y, s.c[3].y))), z1 = Mathf.Max(s.c[0].y, Mathf.Max(s.c[1].y, Mathf.Max(s.c[2].y, s.c[3].y)));
                 Por(hashSitios, x0 - 50, z0 - 50, x1 + 50, z1 + 50, sitios.Count - 1);
@@ -539,7 +563,10 @@ namespace SmartChainCity.Cidade
             instPlaca.Add(Matrix4x4.TRS(c + Vector3.up * 1.75f, q, new Vector3(2.1f, 0.95f, 0.06f)));
         }
 
-        /// <summary>O texto da placa ("VENDE-SE · Área rural · X ha"), um objeto por sítio perto da câmera.</summary>
+        /// <summary>
+        /// O texto da placa, um objeto por sítio perto da câmera: "FAZENDA" no sítio da fazenda do jogador (FazendaMapa),
+        /// "VENDE-SE" no sítio à venda e só a área no vendido.
+        /// </summary>
         void Placa(int k, Sitio0 s)
         {
             if (placas.ContainsKey(k) || !materialTexto) return;
@@ -558,7 +585,9 @@ namespace SmartChainCity.Cidade
             t.anchor = TextAnchor.MiddleCenter;
             t.alignment = TextAlignment.Center;
             t.color = new Color(0.15f, 0.1f, 0.05f);
-            t.text = $"VENDE-SE\nÁrea rural · {(s.area / 10000f):0.0} ha";
+            var ha = $"{(s.area / 10000f):0.0} ha";
+            var fazenda = FazendaMapa.Atual && FazendaMapa.Atual.Lote == s.lote;
+            t.text = fazenda ? $"FAZENDA\n{ha}" : cidade && !cidade.Vazio(s.lote) ? $"Área rural\n{ha}" : $"VENDE-SE\nÁrea rural · {ha}";
             var m = new Material(materialTexto) { mainTexture = fonte.material.mainTexture };
             go.GetComponent<MeshRenderer>().sharedMaterial = m;
             placas[k] = go;
