@@ -105,6 +105,7 @@ namespace SmartChainCity.Cidade
             im.transform.SetParent(transform.parent, false);
             im.cidade = cidade;
             im.streetView = streetView;
+            im.materialBase = materialBase;
         }
 
         IEnumerator Start()

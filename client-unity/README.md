@@ -555,7 +555,7 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- as casas por dentro (o interior da Casa T1, com a visita pela sala do interior): as casas já aparecem nos lotes, e a porta já pergunta ao world quem pode entrar;
+- a visita pela sala do interior (o dono e o convidado se veem dentro da casa): as casas já aparecem nos lotes, com o interior da Casa T1;
 - no street view: esperar o ônibus no ponto e embarcar (os pedestres da web fazem isso);
 - a compra de lote e a carteira de verdade.
 
@@ -747,8 +747,31 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 - **De onde vem:** a lista é do world, por bairro (`GET /v1/world/cities/:code/districts/:order/properties`), com o tipo, o nível e se a casa está pronta. O bairro é o do lote mais perto do avatar. A lista é refeita a cada 60 s ou quando o avatar muda de bairro, e entram as casas a até 250 m.
 - **Modelo:** a Casa T1 vem de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git. A T2 e a T3 usam o mesmo modelo até terem o próprio. O modelo cresce 30% para o pé-direito ficar com uns 3 m. Sem o arquivo, a casa pronta não aparece. A casa em obra é um tapume laranja.
 - **No lote:** a casa fica na frente do lote, com a fachada a 4 m da divisa e de frente para a rua mais perto. Em lote pequeno, ela encolhe até ocupar 80% dele. A casa tem colisor, então o avatar não a atravessa. Um caminho de concreto de 2,4 m liga a porta à calçada e para no meio-fio.
-- **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados. A resposta aparece na tela, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
-- **Ainda não:** o interior da casa (os três andares do `interior-casa.js`, com a geladeira, o fogão, a cama e o banheiro) e a sala do interior no realtime, onde o dono e o convidado se veem.
+- **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados, e o avatar vai para dentro da casa. Para quem não pode entrar, aparece o motivo, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
+- **Ainda não:** a sala do interior no realtime, onde o dono e o convidado se veem dentro da casa.
+
+### A casa por dentro
+
+`InteriorCasa.cs` monta o interior da Casa T1 como o `interior-casa.js` do mapa web: a mesma planta, com a mesma escala da casca (1,3). Fica longe da cidade, como o salão do banco e o Residencial. Ao sair, o avatar volta para a porta, de frente para a rua.
+
+- **Planta:** o térreo tem a sala de estar, a entrada com a escada, o lavabo e a garagem. O 1º andar tem a sala de TV, o hall e a cozinha com a mesa de jantar. O 2º andar tem a suíte, o banheiro e o escritório com a cama de solteiro. A escada é em U, com 14 degraus por lance.
+- **Colisão:** colisores nas paredes, nos móveis e nos degraus, no lugar da grade por andar da web. As portas de dentro começam fechadas e seguram o avatar. O E abre e fecha a porta, mas não fecha com o avatar no vão.
+- **Sentar:** o E senta nos sofás, nas poltronas e nas cadeiras da mesa e do escritório. Andar ou clicar para andar levanta.
+- **Pontos de uso:** usam as regras do game-core pelos modelos do celular (`Mercado.cs` e `Moradia.cs`).
+  - A geladeira come da despensa e o fogão cozinha, com os três alimentos que têm mais unidades.
+  - A cama de casal tem dormir 8 h e cochilar 4 h. A de solteiro só tem o cochilo.
+  - O banheiro, a pia e o lavabo têm as atividades de higiene.
+  - Só o dono e o morador usam a casa. O convidado vê "só o dono e o morador usam a casa".
+- **Na tela:** no alto aparecem o nome da casa e o andar. Embaixo aparece o aviso do ponto mais perto, como "Abrir a porta", "Sentar no sofá" ou "Sair da casa".
+- **Diferente da web, por ora:** as janelas e o portão da garagem não abrem, e não dá para deitar na cama (o sono escurece a tela, como no Residencial). A câmera fica perto do avatar nos cômodos pequenos.
+
+**Testado no Editor** em 2026-12-13 na Casa T1 do lote 57044. Para o teste, entrei por um script do Editor, sem a visita do world, porque a conta de teste não é dona nem convidada de nenhuma das duas casas do banco local.
+- O avatar subiu a pé os dois lances da escada até o 2º andar.
+- A porta fechada do escritório parou o avatar antes da parede. Depois do E, a porta abriu e ele passou.
+- O avatar sentou na poltrona da sala, e o clique para andar o levantou.
+- Como convidado, a cama mostrou "só o dono e o morador usam a casa". Como dono, a geladeira mostrou a despensa vazia e o banheiro mostrou a higiene e as quatro atividades. Nenhum botão de ação foi apertado.
+- "Sair da casa" levou o avatar de volta à porta, do lado de fora.
+- O console ficou sem erros.
 
 **Testado no Editor** em 2026-12-13, na Casa T1 do lote 57044 (bairro 195), uma das duas casas prontas do banco local. A casa apareceu de frente para a rua, com o caminho até a calçada. Na porta apareceu "E Entrar: Casa T1". A conta de teste, que não é dona da casa, recebeu "Este imóvel é de outra pessoa". O console ficou sem erros.
 
