@@ -74,7 +74,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
 - `HudCidade.cs` tem:
   - a barra do topo com a logo da Smart Chain City (`Assets/Resources/Marca/logo-scc.png`, a mesma `logo-3d` do site), a cidade e o resumo; no street view, a logo também abre a barra;
   - o painel **Camadas** (Ruas, Água, Uso do solo, Ferrovias, Terreno e Lotes) e o **Ir ao Centro Administrativo**;
-  - a **ficha do lote** ao clicar (situação, bairro, zona, área, gabarito, coeficiente, recuo, área construível e preço), com o lote contornado em branco.
+  - a **ficha do lote** ao clicar (situação, bairro, zona, área, gabarito, coeficiente, recuo, área construível e preço), com o lote contornado em branco. A situação e o preço vêm do world na hora, e o lote à venda tem o botão de comprar (veja "A compra de lote", abaixo).
 - `StreetViewCidade.cs`: como no mapa web, arraste o **boneco** (o quadrado branco no canto de baixo) até a rua onde quer entrar. Solto fora do asfalto, ele vai para a rua mais perto (até 25 pixels da tela convertidos em metros, nunca menos de 40 m: com o mapa longe, um pixel vale vários metros). Um clique no boneco, sem arrastar, liga o modo antigo (clicar numa rua). **Voltar ao mapa** (ou Esc) devolve o mapa.
   - Os controles são os da web: WASD ou as setas, Shift corre, Espaço pula, o clique no chão anda até o ponto, arrastar gira a câmera e a roda aproxima.
   - O avatar é o `Jogador.cs` do Quarteirão (1,5 m/s andando e 4,2 m/s correndo), que agora também anda até um ponto clicado.
@@ -555,7 +555,23 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- a compra de lote e a carteira de verdade.
+- a carteira de verdade (MetaMask no navegador, WalletConnect no PC).
+
+### A compra de lote
+
+`CompraLote.cs` leva a compra de lote do mapa web (`servidor.js`) para a ficha do lote no mapa do Unity.
+
+- **A situação de agora:** a ficha pergunta ao world como o lote está (`GET /v1/world/cities/:code/lots/:id`). Pode estar à venda, reservado (compra em andamento), vendido, num bairro ainda fechado ou ser seu. O preço em SCITY também vem do world. O mapa só tem os lotes de quando foi gerado.
+- **Comprar:** num lote à venda, com o jogador logado, a ficha mostra o saldo de SCITY e o botão "Comprar por X SCITY". O botão pede uma confirmação com o preço, e só "Confirmar" faz o `POST .../lots/:id/buy`. O world reserva o lote, cobra o SCITY no ledger e passa a posse. Sem saldo, ele recusa e desfaz a reserva.
+- **Venda de lançamento:** se a cidade tiver um lançamento (`GET .../sale`), a compra só vale na vez do jogador na fila e até o limite por carteira. A ficha mostra a fase e a posição, e tem o botão "Entrar na fila" (`POST .../sale/queue`).
+- **Por ora:** a cor do lote no mapa continua a de quando o mapa foi gerado. Um lote comprado só muda na ficha.
+
+**Testado no Editor** em 2026-12-13, com a conta de teste local:
+- O lote PIT-057045, de outro jogador, apareceu como "Vendido", sem botão.
+- O lote PIT-083227 apareceu à venda por 210,24 SCITY, o preço do world. A confirmação apareceu, e "Cancelar" a fechou.
+- Com "Confirmar", a ficha mostrou "PIT-083227 é seu por 210,24 SCITY" e "Este lote é seu". O SCITY foi de 11.949,00 para 11.738,76.
+- O console ficou sem erros.
+- A venda de lançamento não foi testada, porque a cidade local não tem uma.
 
 ### Residencial e Hotel da cidade
 

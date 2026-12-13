@@ -95,6 +95,11 @@ namespace SmartChainCity.Cidade
 
         public void Escolher(int i)
         {
+            if (i != LoteEscolhido)
+            {
+                confirmando = false;
+                if (compra) compra.Esquecer();
+            }
             LoteEscolhido = i;
             destaque.enabled = i >= 0;
             if (i < 0) return;
@@ -617,6 +622,13 @@ namespace SmartChainCity.Cidade
             var linhas = new List<(string, string)>();
             string tituloFicha, nota = null;
             var civ = cidade.CivicoInfo;
+            // O lote como está agora no world (a venda e o preço); o mapa só tem a foto de quando foi gerado.
+            var vende = !cidade.EhCivico(i);
+            if (vende)
+            {
+                if (!compra) compra = gameObject.AddComponent<CompraLote>();
+                compra.Ver(i, sessao);
+            }
             if (cidade.EhCivico(i) && civ != null)
             {
                 tituloFicha = civ.nome;
@@ -665,7 +677,23 @@ namespace SmartChainCity.Cidade
                 if (livre && !aberto)
                     nota = $"Cada bairro abre quando os já abertos passam de {Mathf.RoundToInt(cidade.LotesInfo.liberacao.limiar * 100)}% vendidos, do centro para fora.";
             }
-            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0);
+            if (vende && compra.Lote == i && compra.Lido)
+            {
+                var situacao = compra.Meu ? "Seu" : compra.Status == "sold" ? "Vendido" : compra.Status == "reserved" ? "Reservado (compra em andamento)"
+                    : !compra.BairroAberto ? "Bairro ainda fechado" : "À venda";
+                for (var k = 0; k < linhas.Count; k++)
+                {
+                    if (linhas[k].Item1 == "Situação") linhas[k] = ("Situação", situacao);
+                    if (linhas[k].Item1 == "Preço" && !string.IsNullOrEmpty(compra.PrecoScity)) linhas[k] = ("Preço", $"{CompraLote.Scity(compra.PrecoScity)} SCITY");
+                }
+                if (compra.Status != "vacant")
+                {
+                    nota = null;
+                    linhas.RemoveAll(l => l.Item1 == "Abre em");
+                }
+            }
+            var alturaCompra = vende ? AlturaCompra(i) : 0;
+            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0) + alturaCompra;
             var r = Painel(new Rect(w - 290, Topo, 280, altura));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 220, 22), tituloFicha, titulo);
             if (GUI.Button(new Rect(r.x + r.width - 34, r.y + 8, 24, 24), "×", botao)) Escolher(-1);
@@ -677,6 +705,96 @@ namespace SmartChainCity.Cidade
                 y += 21;
             }
             if (nota != null) GUI.Label(new Rect(r.x + 14, y + 4, r.width - 28, 40), nota, mudo);
+            if (alturaCompra > 0) Compra(new Rect(r.x + 14, r.yMax - alturaCompra - 6, r.width - 28, alturaCompra), i);
+        }
+
+        // ---------------------------------------------------------------- a compra do lote (CompraLote.cs)
+
+        CompraLote compra;
+        bool confirmando;
+
+        bool Logado => sessao && sessao.Logado;
+
+        /// <summary>A altura da parte da compra na ficha (0: nada a mostrar).</summary>
+        float AlturaCompra(int i)
+        {
+            if (!compra || compra.Lote != i) return 0;
+            float h = 0;
+            if (!compra.Lido) h += compra.Lendo ? 22 : 0;
+            else if (compra.Meu) h += 22;
+            else if (compra.AVenda)
+            {
+                if (!Logado) h += 22;
+                else if (compra.Lancamento && !compra.MinhaVez) h += 44 + (PodeEntrarNaFila ? 34 : 0);
+                else h += confirmando ? 40 + 34 : 22 + 34;
+            }
+            if (!string.IsNullOrEmpty(compra.Mensagem)) h += 40;
+            return h;
+        }
+
+        bool PodeEntrarNaFila => compra.Fase != "soon" && (compra.Fila == null || compra.Fila == "expired") && compra.Comprados < compra.Limite;
+
+        void Compra(Rect a, int i)
+        {
+            var y = a.y;
+            if (!compra.Lido)
+            {
+                if (compra.Lendo) GUI.Label(new Rect(a.x, y, a.width, 20), "Consultando o lote no world…", mudo);
+            }
+            else if (compra.Meu)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Este lote é seu.", new GUIStyle(texto) { fontStyle = FontStyle.Bold, normal = { textColor = new Color(0.55f, 0.9f, 0.6f) } });
+                y += 22;
+            }
+            else if (compra.AVenda)
+            {
+                var preco = CompraLote.Scity(compra.PrecoScity);
+                if (!Logado)
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 20), "Entre no jogo para comprar este lote.", mudo);
+                    y += 22;
+                }
+                else if (compra.Lancamento && !compra.MinhaVez)
+                {
+                    var fila = compra.Fase == "soon" ? "A venda de lançamento ainda não abriu."
+                        : compra.Comprados >= compra.Limite ? $"Você já comprou o limite do lançamento ({compra.Limite})."
+                        : compra.Fila == "waiting" ? $"Venda de lançamento: você é o {compra.Posicao}º da fila."
+                        : "Venda de lançamento: para comprar, entre na fila.";
+                    GUI.Label(new Rect(a.x, y, a.width, 40), fila, new GUIStyle(mudo) { wordWrap = true });
+                    y += 44;
+                    if (PodeEntrarNaFila)
+                    {
+                        GUI.enabled = !compra.Comprando;
+                        if (GUI.Button(new Rect(a.x, y, a.width, 28), compra.Comprando ? "Entrando…" : "Entrar na fila", botaoAzul)) StartCoroutine(compra.EntrarNaFila(sessao));
+                        GUI.enabled = true;
+                        y += 34;
+                    }
+                }
+                else if (!confirmando)
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 20), $"Seu saldo: {sessao.Scity.ToString("N2", Br)} SCITY", mudo);
+                    y += 22;
+                    GUI.enabled = !compra.Comprando;
+                    if (GUI.Button(new Rect(a.x, y, a.width, 28), compra.Comprando ? "Comprando…" : $"Comprar por {preco} SCITY", botaoAzul)) confirmando = true;
+                    GUI.enabled = true;
+                    y += 34;
+                }
+                else
+                {
+                    GUI.Label(new Rect(a.x, y, a.width, 38), $"Confirma? {preco} SCITY saem da sua conta para a Prefeitura, e o lote passa a ser seu.", new GUIStyle(texto) { wordWrap = true, fontSize = 12 });
+                    y += 40;
+                    var meio = (a.width - 8) / 2;
+                    if (GUI.Button(new Rect(a.x, y, meio, 28), "Confirmar", botaoAzul))
+                    {
+                        confirmando = false;
+                        StartCoroutine(compra.Comprar(sessao));
+                    }
+                    if (GUI.Button(new Rect(a.x + meio + 8, y, meio, 28), "Cancelar", botao)) confirmando = false;
+                    y += 34;
+                }
+            }
+            if (!string.IsNullOrEmpty(compra.Mensagem))
+                GUI.Label(new Rect(a.x, y, a.width, 38), compra.Mensagem, new GUIStyle(texto) { wordWrap = true, fontSize = 12, normal = { textColor = compra.MensagemOk ? new Color(0.55f, 0.9f, 0.6f) : new Color(1f, 0.6f, 0.55f) } });
         }
 
         // O boneco do mapa web: arrasta do canto até a rua onde quer entrar no street view. Um clique sem arrastar liga o
