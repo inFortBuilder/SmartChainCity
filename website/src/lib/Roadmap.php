@@ -84,6 +84,24 @@ final class Roadmap
         return $s;
     }
 
+    /**
+     * A linha "**Última atualização:** AAAA-MM-DD — texto" do ROADMAP.md: a última entrega, para a home mostrar em
+     * cima do roadmap. Sem a linha (ou no roteiro fixo), null.
+     *
+     * @return ?array{date:string, text:string}
+     */
+    public static function updated(?string $md = null): ?array
+    {
+        if ($md === null) {
+            $file = (string) cfg('roadmap_file');
+            $md = is_file($file) ? (string) file_get_contents($file) : '';
+        }
+        if (!preg_match('/^\*\*Última atualização:\*\*\s*(\d{4}-\d{2}-\d{2})\s*[—–-]\s*(.+)$/mu', $md, $m)) {
+            return null;
+        }
+        return ['date' => $m[1], 'text' => rtrim(self::plain($m[2]), '.')];
+    }
+
     /** Tira o markdown do nome: links, código e negrito. */
     private static function plain(string $s): string
     {

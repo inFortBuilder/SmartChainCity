@@ -198,6 +198,28 @@ describe('sala do bairro', () => {
     await c.leave();
   });
 
+  it('peers: a lista dos outros da sala, numa mensagem só (para o cliente Unity)', async () => {
+    const a = await join('pittsburg', 3, { name: 'Ana', x: 10, z: 20 });
+    const b = await join('pittsburg', 3, { name: 'Bia' });
+    await waitFor(() => players(a).size === 2);
+    a.send('move', { x: 50, z: 60, rot: 0.25, mode: 'street', speed: 1.2, skin: 'woman' });
+    await waitFor(() => players(b).get(a.sessionId)?.x === 50);
+    const got = messages(b, 'peers');
+    b.send('peers');
+    await waitFor(() => got.length === 1);
+    const list = got[0]!.players as Record<string, unknown>[];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: a.sessionId, name: 'Ana', x: 50, z: 60, mode: 'street', skin: 'woman', vehicle: '' });
+    expect(list[0]!.rot as number).toBeCloseTo(0.25);
+    expect(list[0]!.speed as number).toBeCloseTo(1.2);
+    // Rajada: passa do limite e o resto é ignorado (sem derrubar o cliente).
+    for (let i = 0; i < 20; i++) b.send('peers');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(got.length).toBeLessThan(15);
+    await a.leave();
+    await b.leave();
+  });
+
   it('chat: passa moderado, link é recusado, rápido demais também', async () => {
     const a = await join('pittsburg', 3, { name: 'Ana' });
     const b = await join('pittsburg', 3, { name: 'Bia' });

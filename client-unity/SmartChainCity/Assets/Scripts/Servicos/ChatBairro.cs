@@ -8,7 +8,9 @@
 // 2. WebSocket em ws://{realtime}/{processId}/{roomId}?sessionId=...&_authToken=...
 // 3. O servidor manda JOIN_ROOM (10); o cliente confirma com o byte 10.
 // 4. Mensagens: ROOM_DATA (13) + o tipo (texto no formato do MessagePack) + o corpo em MessagePack. O estado da sala
-//    (14 e 15, os jogadores) não é lido aqui: os alfinetes e os avatares dos outros ficam para a etapa seguinte.
+//    (14 e 15, em schema do Colyseus) não é lido: o cliente pergunta "peers" e recebe os outros numa mensagem.
+// 5. Presença: a cada 200 ms manda "move" (onde está: o alvo do mapa, o avatar na rua ou o carro que dirige) quando
+//    mudou, ou a cada 2 s, e pergunta "peers". OutrosJogadores mostra quem vem.
 //
 // O chat exige login (o realtime confere o token). Mensagens: "chat" {from, name, text, at}, "chat_error" {reason} e
 // "event" (avisos da Prefeitura).
@@ -42,19 +44,37 @@ namespace SmartChainCity.Servicos
         /// <summary>Chegou mensagem nova (o HUD rola para o fim).</summary>
         public event Action Novidade;
 
+        /// <summary>A lista dos outros da sala ("peers"); vazia ao sair.</summary>
+        public event Action<List<object>> Pares;
+
         const int MaxLinhas = 80;
         const byte JoinRoom = 10, Erro = 11, LeaveRoom = 12, RoomData = 13, Mascara = 31;
 
         SocketWeb socket;
         string sessionId;
         bool entrou, entrando;
-        float proximaChecagem;
+        float proximaChecagem, proximaPresenca, ultimoMove;
+        string ultimoEnvio;
+        CarroJogador carro;
+
+        void Start()
+        {
+            var o = gameObject.AddComponent<OutrosJogadores>();
+            o.chat = this;
+            o.streetView = streetView;
+            o.cameraMapa = cameraMapa;
+        }
 
         void OnDestroy() => Sair();
 
         void Update()
         {
             socket?.Despachar();
+            if (Conectado && Time.unscaledTime >= proximaPresenca)
+            {
+                proximaPresenca = Time.unscaledTime + 0.2f;
+                Presenca();
+            }
             if (Time.unscaledTime < proximaChecagem) return;
             proximaChecagem = Time.unscaledTime + 1f;
             var sessao = Sessao.Atual;
@@ -131,7 +151,9 @@ namespace SmartChainCity.Servicos
 
         public void Sair()
         {
+            if (entrou) Pares?.Invoke(new List<object>());
             entrou = false;
+            ultimoEnvio = null;
             socket?.Dispose();
             socket = null;
         }
@@ -200,6 +222,10 @@ namespace SmartChainCity.Servicos
                         _ => $"Mensagem recusada ({motivo}).",
                     });
                     break;
+                case "peers":
+                    var lista = Json.Lista(corpo, "players");
+                    Pares?.Invoke(lista as List<object> ?? new List<object>(lista));
+                    break;
                 case "event":
                     var titulo = Json.Texto(corpo, "title", Json.Texto(corpo, "kind", "Aviso"));
                     Adicionar(new Linha { nome = "Prefeitura", texto = titulo, hora = DateTime.Now.ToString("HH:mm"), sistema = true });
@@ -216,6 +242,66 @@ namespace SmartChainCity.Servicos
                 ms.WriteByte(RoomData);
                 MsgPack.Texto(ms, "chat");
                 MsgPack.Escrever(ms, new Dictionary<string, object> { ["text"] = texto });
+                socket.Enviar(ms.ToArray());
+            }
+        }
+
+        /// <summary>Manda onde está (se mudou, ou a cada 2 s) e pergunta quem mais está na sala.</summary>
+        void Presenca()
+        {
+            if (!carro) carro = FindAnyObjectByType<CarroJogador>();
+            var corpo = new Dictionary<string, object>();
+            float x, z, rot = 0, vel = 0;
+            string modo;
+            if (carro && carro.Dirigindo && carro.Carro)
+            {
+                var w = CidadePittsburg.ParaWeb(carro.Carro.position);
+                x = w.x; z = w.y; modo = "drive";
+                rot = -carro.Carro.eulerAngles.y * Mathf.Deg2Rad;
+                vel = Mathf.Abs(carro.Velocidade);
+                corpo["vehicle"] = carro.Atual?.modelo ?? "hatch";
+            }
+            else if (streetView && streetView.Ativo && streetView.jogador)
+            {
+                var j = streetView.jogador;
+                var w = CidadePittsburg.ParaWeb(j.transform.position);
+                x = w.x; z = w.y; modo = "street";
+                rot = -j.transform.eulerAngles.y * Mathf.Deg2Rad;
+                vel = j.Velocidade;
+                if (carro && carro.Estacionado && carro.Carro && carro.Atual != null)
+                {
+                    var c = CidadePittsburg.ParaWeb(carro.Carro.position);
+                    corpo["car"] = new Dictionary<string, object> { ["x"] = Math.Round(c.x, 2), ["z"] = Math.Round(c.y, 2), ["rot"] = Math.Round(-carro.Carro.eulerAngles.y * Mathf.Deg2Rad, 3), ["model"] = carro.Atual.modelo };
+                }
+            }
+            else
+            {
+                var w = CidadePittsburg.ParaWeb(cameraMapa ? cameraMapa.alvo : Vector3.zero);
+                x = w.x; z = w.y; modo = "map";
+            }
+            corpo["x"] = Math.Round(x, 2);
+            corpo["z"] = Math.Round(z, 2);
+            corpo["rot"] = Math.Round(Mathf.Repeat(rot + Mathf.PI, Mathf.PI * 2) - Mathf.PI, 3);
+            corpo["mode"] = modo;
+            corpo["speed"] = Math.Round(vel, 2);
+            corpo["skin"] = "man";
+            var chave = Json.Escrever(corpo);
+            if (chave != ultimoEnvio || Time.unscaledTime - ultimoMove > 2f)
+            {
+                EnviarSala("move", corpo);
+                ultimoEnvio = chave;
+                ultimoMove = Time.unscaledTime;
+            }
+            EnviarSala("peers", null);
+        }
+
+        void EnviarSala(string tipo, object corpo)
+        {
+            using (var ms = new MemoryStream())
+            {
+                ms.WriteByte(RoomData);
+                MsgPack.Texto(ms, tipo);
+                if (corpo != null) MsgPack.Escrever(ms, corpo);
                 socket.Enviar(ms.ToArray());
             }
         }

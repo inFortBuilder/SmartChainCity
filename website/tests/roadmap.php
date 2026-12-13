@@ -22,4 +22,9 @@ foreach ($stages as $i => $s) {
     }
     printf("%s %-40s %-7s %d/%d\n", $s['code'], $s['title'], $s['status'], $s['done'], $s['total']);
 }
+$up = Roadmap::updated($md);
+if (!$up || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $up['date']) || $up['text'] === '') {
+    $fail('falta a linha "**Última atualização:** AAAA-MM-DD — texto" no ROADMAP.md');
+}
+printf("atualizado em %s: %s\n", $up['date'], $up['text']);
 echo "ok\n";

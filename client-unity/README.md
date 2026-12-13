@@ -203,6 +203,11 @@ Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Asset
   - **Cliente:** um cliente mínimo do protocolo do Colyseus 0.18, sem o SDK. Faz o `matchmake/joinOrCreate/district` com o token, abre o WebSocket com `sessionId` e `_authToken`, confirma o `JOIN_ROOM` e troca `chat` em MessagePack (`MsgPack.cs`).
   - **Sala:** é a do bairro do lote para onde a câmera olha, ou do mais perto até 40 m; troca de sala ao mudar de bairro.
   - **Mensagens:** as suas ficam em verde; chegam também os avisos da Prefeitura (`event`) e as recusas da moderação (`chat_error`).
+- **Outros jogadores** (`OutrosJogadores.cs`, o `multiplayer.js`), na mesma sala do chat:
+  - **Presença:** a cada 200 ms o cliente manda `move` quando mudou (ou a cada 2 s): o alvo da câmera no mapa, o avatar na rua (com a velocidade e o carro estacionado) ou o carro que dirige. E pergunta `peers`: o realtime responde com os outros da sala numa mensagem só, sem precisar decodificar o estado do Colyseus.
+  - **No mapa:** um alfinete azul com o nome, do tamanho certo para a distância da câmera.
+  - **Na rua:** quem anda vira o avatar (parado, andando ou correndo pela velocidade); quem dirige vira o carro do modelo dele, com o nome em cima; o carro estacionado fica onde o dono deixou. Só aparecem os que estão a até 400 m. O movimento é suavizado até a última posição.
+  - O avatar feminino ainda não está nos StreamingAssets: todos usam o masculino.
   - **WebSocket** (`SocketWeb.cs`): o `ClientWebSocket` do .NET no Editor e no PC; no navegador, o do próprio navegador, pela ponte `Plugins/WebGL/SccPonte.jslib`.
 - **Mercado** (`Leilao.cs`, o `mercado.js`), no botão "Mercado":
   - **Listas:** as abas Leilões e À venda, lidas do chain-indexer, com o lance mínimo já preenchido e o "Ver no mapa".
@@ -546,7 +551,6 @@ O console ficou com 0 erros.
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - a fazenda no mapa (com a região rural);
-- os outros jogadores no mapa e na rua (o estado da sala);
 - comprar, vender, encerrar e cancelar no Mercado;
 - a carteira no PC (WalletConnect).
 
@@ -719,6 +723,10 @@ A **reprodução** (`POST /v1/farm/breed`) mostra o melhor casal de cada espéci
 **Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem fazenda com o catálogo real (10 culturas, 7 máquinas, 5 estruturas e 5 animais) e as três abas com uma fazenda de exemplo preenchida só no cliente (os canteiros nos quatro estados, a escolha da semente com a confirmação, o rebanho e a loja). O console ficou sem erros.
 
 A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto, com a confirmação, e o de porcos descansando. O corpo do pedido (`ids`, `avatar_id`, `food`) foi conferido, mas sem chamar o servidor.
+
+### Outros jogadores no mapa e na rua
+
+**Testado no Editor** em 2026-12-13, com dois jogadores de teste na sala do bairro 1 (um script com o SDK do Colyseus): a Bot Ana andando em círculo apareceu como avatar animado, com o nome, e o Bot Caio dirigindo um sedan apareceu como o carro azul, com o nome; no mapa, os dois viraram alfinetes. No sentido contrário, um observador na sala viu o Padeiro do Unity em `street`, na posição certa, e o rumo virou −1,57 rad quando o avatar olhou para o lado. O console ficou sem erros.
 
 ### Noite mais clara
 
