@@ -21,6 +21,8 @@ namespace SmartChainCity.Servicos
     public class Sessao : MonoBehaviour
     {
         const string ChaveToken = "scc-sessao-token", ChaveEmail = "scc-sessao-email", ChaveValidade = "scc-sessao-validade";
+        // O endereço da carteira com que entrou (público), para o Mercado saber o que é seu depois de reabrir o jogo.
+        const string ChaveCarteiraSessao = "scc-sessao-carteira";
 
         public static Sessao Atual { get; private set; }
 
@@ -57,6 +59,8 @@ namespace SmartChainCity.Servicos
             {
                 Token = PlayerPrefs.GetString(ChaveToken, null);
                 Email = PlayerPrefs.GetString(ChaveEmail, null);
+                var carteira = PlayerPrefs.GetString(ChaveCarteiraSessao, "");
+                Carteira = string.IsNullOrEmpty(carteira) ? null : carteira;
             }
         }
 
@@ -127,6 +131,7 @@ namespace SmartChainCity.Servicos
             Atualizado = null;
             PlayerPrefs.DeleteKey(ChaveToken);
             PlayerPrefs.DeleteKey(ChaveValidade);
+            PlayerPrefs.DeleteKey(ChaveCarteiraSessao);
             PlayerPrefs.Save();
             Mensagem = null;
             Mudou?.Invoke();
@@ -232,6 +237,8 @@ namespace SmartChainCity.Servicos
             PlayerPrefs.SetString(ChaveToken, Token);
             PlayerPrefs.SetString(ChaveEmail, Email);
             PlayerPrefs.SetString(ChaveValidade, validade.ToString());
+            if (string.IsNullOrEmpty(Carteira)) PlayerPrefs.DeleteKey(ChaveCarteiraSessao);
+            else PlayerPrefs.SetString(ChaveCarteiraSessao, Carteira);
             PlayerPrefs.Save();
             AguardandoCodigo = false;
             Mensagem = null;

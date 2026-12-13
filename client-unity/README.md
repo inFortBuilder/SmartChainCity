@@ -211,8 +211,7 @@ Nativo em C#, para servir à web, ao PC e ao console. Os scripts ficam em `Asset
   - **WebSocket** (`SocketWeb.cs`): o `ClientWebSocket` do .NET no Editor e no PC; no navegador, o do próprio navegador, pela ponte `Plugins/WebGL/SccPonte.jslib`.
 - **Mercado** (`Leilao.cs`, o `mercado.js`), no botão "Mercado":
   - **Listas:** as abas Leilões e À venda, lidas do chain-indexer, com o lance mínimo já preenchido e o "Ver no mapa".
-  - **Lance:** no navegador, a ponte usa a carteira do mapa web (o `carteira.js`, com a MetaMask ou a carteira de teste no anvil). Ela confere o mínimo e o saldo, autoriza o SCITY e dá o lance (`bid`).
-  - **No PC e no Editor:** só a lista, por enquanto.
+  - **Ações:** comprar, cancelar a venda, dar lance, encerrar e cancelar o leilão, pela carteira (veja "As ações do Mercado").
 - **Endereços:** os mesmos do mapa web (gateway 8000, economy 8010, game-core 8020, world 8030, indexer 8040, realtime 8050). No navegador, `?gateway=`, `?indexer=`... trocam cada um (`Api.cs`).
 
 **Testado no Editor** em 2026-11-30, contra os serviços locais:
@@ -549,10 +548,8 @@ O console ficou com 0 erros.
 - os saldos e o extrato bateram (24,20 THALER e 999 SCITY).
 
 **Próximas etapas:**
-- o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
 - a fazenda no mapa (com a região rural);
-- comprar, vender, encerrar e cancelar no Mercado;
-- a carteira no PC (WalletConnect).
+- pôr à venda pela ficha do lote (preço fixo ou leilão), como no mapa web.
 
 ### A carteira de verdade (MetaMask)
 
@@ -577,6 +574,37 @@ O botão "Entrar com a MetaMask" do painel Jogo entra com a carteira (SIWE), com
 - Com "Confirmar", a ficha mostrou "PIT-083227 é seu por 210,24 SCITY" e "Este lote é seu". O SCITY foi de 11.949,00 para 11.738,76.
 - O console ficou sem erros.
 - A venda de lançamento não foi testada, porque a cidade local não tem uma.
+
+### As ações do Mercado
+
+O painel Mercado (`Leilao.cs`) faz as ações do mapa web (`mercado.js`). São transações da carteira no contrato Marketplace, e o jogador paga o gás. As regras ficam num módulo do site, `docs/proposta-cidade-realista/mercado-acoes.js`: o mesmo código para o navegador e para o PC.
+
+| Onde | Botão | Ação no contrato |
+|---|---|---|
+| À venda, item de outro jogador | Comprar | confere o saldo, autoriza o SCITY se faltar e chama `buy` com o preço visto como teto |
+| À venda, item seu | Cancelar | `cancel` |
+| Leilões, de outro jogador | Dar lance (ou Cobrir, se você lidera) | confere o lance mínimo e o saldo, autoriza o SCITY e chama `bid` |
+| Leilões, seu, sem lance | Cancelar | `cancelAuction` |
+| Leilões, terminado | Encerrar | `settle`: o vencedor recebe e o vendedor é pago |
+
+"Seu" é o que a carteira com que o jogador entrou pôs à venda.
+
+- **No navegador (build Web):** a ponte `SccMercado` (`SccPonte.jslib`) importa o módulo, e a carteira da página assina: a MetaMask ou, na máquina local, a carteira de teste no anvil.
+- **No PC e no Editor:** o jogo abre a `carteira-unity.html` com a ação (`?acao=`). A página mostra o que vai ser feito, e "Confirmar na carteira" assina. O resultado volta ao jogo pelo 127.0.0.1, como no login. O jogo espera até 5 minutos, e "Cancelar a espera" desiste.
+- **Antes de mandar:** a página simula a chamada no contrato. Se ela não passa (o leilão terminou, a venda caiu, o lance ficou abaixo do mínimo), nada é enviado e a mensagem diz o motivo.
+- **Depois:** a mensagem do resultado fica no painel, e a lista é lida de novo algumas vezes, porque o chain-indexer leva uns segundos para ver a transação. Depois de uma transação feita, a página não libera o botão de novo, mesmo que o jogo já não esteja esperando: assim não repete a compra nem o lance. A posse do lote muda no jogo pelo `chain.sync` do world.
+- **A carteira da sessão:** o endereço com que o jogador entrou fica guardado junto com a sessão, para o Mercado saber o que é seu depois de reabrir o jogo.
+
+**Testado no Editor** em 2026-12-13, numa chain local (anvil, com o `DeployLocal`) e no chain-indexer local. Para o teste, a carteira foi falsa: uma MetaMask de mentira injetada na página, que repassa tudo ao anvil com a conta padrão nº 3 dele.
+- O login pela página com essa "MetaMask" entrou como 0x90F7…b906. A carteira continuou na sessão depois de reiniciar o Play mode.
+- **Comprar:** a venda nº 2 (PIT-083303) por 50 SCITY. A página autorizou o SCITY e comprou, e o lote passou para a carteira, que foi de 500 para 450 SCITY.
+- **Cancelar a venda:** a carteira pôs o lote à venda. O painel mostrou "Cancelar" no lugar de "Comprar", e a venda saiu da lista.
+- **Lance:** 20 SCITY no leilão nº 1 (PIT-083302). O painel passou a mostrar "1 lance" e "Cobrir".
+- **Encerrar:** com o relógio do anvil adiantado um dia, os leilões mostraram "terminou" e "Encerrar". O lote foi para a carteira.
+- **Cancelar o leilão:** a carteira leiloou esse lote, e o painel mostrou "Cancelar". O leilão saiu da lista.
+- **Erro:** um lance no leilão terminado voltou "O leilão já terminou.", sem mandar a transação.
+- O console ficou sem erros.
+- **Ainda não testado:** a MetaMask de verdade e o build Web (`SccMercado`).
 
 ### Residencial e Hotel da cidade
 

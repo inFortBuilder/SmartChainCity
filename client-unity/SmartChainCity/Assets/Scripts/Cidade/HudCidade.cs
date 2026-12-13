@@ -597,6 +597,11 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(r.x + 14, y, r.width - 28, 46), leilao.Mensagem, texto);
                 y += 48;
             }
+            if (leilao.EsperandoNavegador)
+            {
+                if (GUI.Button(new Rect(r.x + 14, y, r.width - 28, 26), "Cancelar a espera", botao)) leilao.Cancelar();
+                y += 32;
+            }
             var lista = abaMercado == "leilao" ? leilao.Leiloes : leilao.AVenda;
             var caixa = new Rect(r.x + 14, y, r.width - 28, r.yMax - y - 10);
             var alturaItem = abaMercado == "leilao" ? 96f : 72f;
@@ -612,16 +617,35 @@ namespace SmartChainCity.Cidade
                 {
                     GUI.Label(new Rect(c.x + 8, c.y + 44, c.width - 16, 18), it.situacao, mudo);
                     if (it.lote >= 0 && GUI.Button(new Rect(c.x + 8, c.y + 64, 90, 24), "Ver no mapa", botao)) VerLote(it.lote);
-                    if (!it.terminou)
+                    var acao = new Rect(c.x + 104, c.y + 64, c.width - 112, 24);
+                    GUI.enabled = !leilao.Ocupado;
+                    // Como no mercado.js: terminou, qualquer um encerra; o seu, sem lance, se cancela; o dos outros, lance.
+                    if (it.terminou)
+                    {
+                        if (GUI.Button(acao, "Encerrar", botaoAzul)) leilao.Agir("encerrar", it);
+                    }
+                    else if (it.seu)
+                    {
+                        if (it.lances == 0) { if (GUI.Button(acao, "Cancelar", botao)) leilao.Agir("cancelar-leilao", it); }
+                        else GUI.Label(acao, "Seu leilão", mudo);
+                    }
+                    else
                     {
                         if (!lances.TryGetValue(it.id, out var v)) v = it.minimo;
                         lances[it.id] = GUI.TextField(new Rect(c.x + 104, c.y + 64, 80, 24), v ?? "", 20);
-                        GUI.enabled = !leilao.Ocupado;
-                        if (GUI.Button(new Rect(c.x + 190, c.y + 64, c.width - 198, 24), "Dar lance", botaoAzul)) leilao.DarLance(it, lances[it.id]);
-                        GUI.enabled = true;
+                        if (GUI.Button(new Rect(c.x + 190, c.y + 64, c.width - 198, 24), it.lidera ? "Cobrir" : "Dar lance", botaoAzul)) leilao.DarLance(it, lances[it.id]);
                     }
+                    GUI.enabled = true;
                 }
-                else if (it.lote >= 0 && GUI.Button(new Rect(c.x + 8, c.y + 44, 90, 20), "Ver no mapa", botao)) VerLote(it.lote);
+                else
+                {
+                    if (it.lote >= 0 && GUI.Button(new Rect(c.x + 8, c.y + 44, 90, 20), "Ver no mapa", botao)) VerLote(it.lote);
+                    GUI.enabled = !leilao.Ocupado;
+                    var acao = new Rect(c.xMax - 98, c.y + 42, 90, 22);
+                    if (it.seu) { if (GUI.Button(acao, "Cancelar", botao)) leilao.Agir("cancelar", it); }
+                    else if (GUI.Button(acao, "Comprar", botaoAzul)) leilao.Agir("comprar", it);
+                    GUI.enabled = true;
+                }
                 iy += alturaItem;
             }
             GUI.EndScrollView();

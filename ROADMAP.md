@@ -31,7 +31,7 @@ S1–S4            S5–S8              S9–S14              S15–S22         
 
 **Estado de cada épico:** ✅ pronto · 🟡 em andamento (funciona, com partes ou valores provisórios faltando) · ⏳ a fazer · ↪ substituído. O marcador fica no começo da primeira coluna das tabelas das etapas. **O roadmap do site lê estes marcadores** ([website/src/lib/Roadmap.php](website/src/lib/Roadmap.php)): ao fechar ou abrir um épico, troque o marcador no mesmo PR e o site se atualiza sozinho. A cada entrega, atualize também a linha abaixo: o site mostra a data e o texto em cima do roadmap.
 
-**Última atualização:** 2026-12-13 — o login com a MetaMask no cliente Unity: no navegador, pela própria página; no PC, por uma página do site que devolve a assinatura ao jogo, sem WalletConnect.
+**Última atualização:** 2026-12-13 — o Mercado no cliente Unity compra, cancela a venda, dá lance, encerra e cancela o leilão pela carteira, testado numa chain local.
 
 > **Aprovada em 2026-11-12 — Cidade realista e construtores** ([doc 13](docs/13-cidade-realista-construtores.md), [ADR-0012](docs/adr/0012-cidade-real-construtores.md)): cidade em formato real, prédios de jogadores enviados pelo SCC Builder (Convert3D sem vínculo com o EventosWeb) e unidades vendáveis, com cliente web nativo ([ADR-0009](docs/adr/0009-cliente-web-nativo.md)). Entram os épicos E0.9 (spike do cliente web nativo), E0.10 (fork SCC Builder), E1.8 (lote poligonal), E2.10–E2.11 (validação e prédios na testnet) e E3.11–E3.12 (unidades, UnitMarket e moderação).
 

@@ -10,6 +10,10 @@
   mensagem SIWE (o mesmo login do mapa web, servidor.js), e a página devolve a assinatura ao jogo. O jogo é que manda
   a assinatura ao gateway: a página não fala com nenhum serviço.
   Na máquina local também há a carteira de teste do mapa web (a mesma chave no localStorage).
+
+  Com ?acao= (comprar, cancelar, lance, encerrar, cancelar-leilao), a página faz uma ação do Mercado em vez do login:
+  mostra o que vai ser feito, e a carteira (a MetaMask ou, na máquina local, a de teste no anvil) assina a transação
+  pelo mercado-acoes.js, o mesmo módulo que a ponte do build Web usa. O resultado volta ao jogo do mesmo jeito.
 -->
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f1720; color: #e5e7eb; font: 15px/1.5 system-ui, sans-serif; }
@@ -25,10 +29,18 @@
 </head>
 <body>
 <main>
-  <h1>Entrar no jogo com a carteira</h1>
-  <p>O jogo no PC pediu para você assinar a entrada na Smart Chain City. A assinatura não custa nada e não move saldo.</p>
-  <button id="metamask" type="button">Assinar com a MetaMask</button>
-  <button id="teste" class="sec" type="button" hidden>Assinar com a carteira de teste</button>
+  <section id="login">
+    <h1>Entrar no jogo com a carteira</h1>
+    <p>O jogo no PC pediu para você assinar a entrada na Smart Chain City. A assinatura não custa nada e não move saldo.</p>
+    <button id="metamask" type="button">Assinar com a MetaMask</button>
+    <button id="teste" class="sec" type="button" hidden>Assinar com a carteira de teste</button>
+  </section>
+  <section id="tx" hidden>
+    <h1>Mercado: confirmar na carteira</h1>
+    <p id="oque"></p>
+    <p>É uma transação da sua carteira no contrato do Mercado: ela pode mover SCITY e itens, e você paga o gás.</p>
+    <button id="confirmar" type="button">Confirmar na carteira</button>
+  </section>
   <div id="msg"></div>
 </main>
 <script type="module">
@@ -44,7 +56,46 @@
   const msg = (texto, ok) => { $('msg').textContent = texto; $('msg').className = ok ? 'ok' : 'erro'; };
   const valido = /^[A-Za-z0-9]{8,}$/.test(nonce) && Number.isInteger(porta) && porta > 0 && porta < 65536 && /^[0-9a-f]{32}$/.test(estado);
 
-  if (!valido) {
+  // ----- ações do Mercado (?acao=)
+  const acao = q.get('acao');
+  if (acao) {
+    document.title = 'Smart Chain City · Mercado';
+    $('login').hidden = true;
+    $('tx').hidden = false;
+    const dados = { mercado: q.get('mercado'), id: q.get('id'), valor: q.get('valor'), preco: q.get('preco') };
+    const portaOk = Number.isInteger(porta) && porta > 0 && porta < 65536 && /^[0-9a-f]{32}$/.test(estado);
+    import('./mercado-acoes.js').then((m) => {
+      const texto = m.descrever(acao, dados);
+      if (!texto || !portaOk) {
+        msg('Este endereço veio incompleto: volte ao jogo e tente de novo.', false);
+        $('confirmar').disabled = true;
+        return;
+      }
+      $('oque').textContent = texto;
+      $('confirmar').addEventListener('click', async () => {
+        $('confirmar').disabled = true;
+        let feito;
+        try {
+          feito = await m.executar(acao, dados, (passo) => msg(passo, true));
+        } catch (e) {
+          const erro = m.erro(e);
+          msg(erro, false);
+          devolver({ erro }).catch(() => {});
+          $('confirmar').disabled = false;
+          return;
+        }
+        // A transação já foi: o botão não volta, para não repetir a compra ou o lance.
+        try {
+          await devolver({ ok: true, mensagem: feito });
+          msg(feito + ' Volte ao jogo. Esta aba pode ser fechada.', true);
+        } catch {
+          msg(feito + ' O jogo já não estava esperando: clique em "Atualizar" no Mercado.', true);
+        }
+      });
+    }).catch((e) => msg('A página do Mercado não carregou: ' + (e?.message || e), false));
+  }
+
+  if (!acao && !valido) {
     msg('Este endereço veio incompleto: volte ao jogo e clique em "Entrar com a MetaMask" de novo.', false);
     $('metamask').disabled = true;
   }
@@ -80,7 +131,7 @@
     return { address, message, signature: await sign(message) };
   }
 
-  for (const [id, teste] of [['metamask', false], ['teste', true]]) {
+  for (const [id, teste] of acao ? [] : [['metamask', false], ['teste', true]]) {
     $(id).addEventListener('click', async () => {
       if (!valido) return;
       $('metamask').disabled = $('teste').disabled = true;

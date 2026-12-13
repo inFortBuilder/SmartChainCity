@@ -1,9 +1,11 @@
-// O Mercado (aba Leilões), como no mapa web (mercado.js): os leilões abertos vêm do chain-indexer, e o lance é uma
-// transação da carteira do jogador no contrato Marketplace (ele paga o gás). No navegador, a ponte
-// (Plugins/WebGL/SccPonte.jslib) usa a carteira do mapa web: a MetaMask ou, na máquina local, a carteira de teste no
-// anvil. No PC, por enquanto, só a lista: a assinatura fica para a etapa da carteira (WalletConnect).
-//
-// Também lista o que está à venda a preço fixo (só a lista; a compra é a mesma transação, na etapa seguinte).
+// O Mercado, como no mapa web (mercado.js): as vendas a preço fixo e os leilões vêm do chain-indexer, e comprar,
+// cancelar a venda, dar lance, encerrar e cancelar o leilão são transações da carteira do jogador no contrato
+// Marketplace (ele paga o gás), pelas regras do mercado-acoes.js do site:
+// - no navegador, a ponte (Plugins/WebGL/SccPonte.jslib, SccMercado) importa o módulo e usa a carteira da página (a
+//   MetaMask ou, na máquina local, a carteira de teste no anvil);
+// - no PC e no Editor, o jogo abre a carteira-unity.html do site com a ação, a carteira de lá assina e a página devolve
+//   o resultado pelo 127.0.0.1 (CarteiraNavegador.cs), como no login.
+// "Seu" é o que a carteira com que o jogador entrou (Sessao.Carteira) pôs à venda.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -19,8 +21,8 @@ namespace SmartChainCity.Servicos
     {
         public sealed class Item
         {
-            public string id, rotulo, preco, situacao, minimo;
-            public int lote = -1;
+            public string id, rotulo, preco, situacao, minimo, precoWei, vendedor;
+            public int lote = -1, lances;
             public bool terminou, seu, lidera;
         }
 
@@ -32,21 +34,40 @@ namespace SmartChainCity.Servicos
         public bool Ocupado { get; private set; }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern void SccLance(string mercado, string leilao, string valor);
-        public static bool PodeAssinar => true;
-#else
-        public static bool PodeAssinar => false;
+        [DllImport("__Internal")] static extern void SccMercado(string acao, string mercado, string id, string valor, string preco);
 #endif
+
+        /// <summary>A página aberta no navegador para a carteira assinar (no PC), enquanto espera.</summary>
+        public string UrlDaAcao { get; private set; }
+        public bool EsperandoNavegador { get; private set; }
+        bool cancelar;
+        /// <summary>Desiste de esperar a carteira no navegador (no PC).</summary>
+        public void Cancelar() => cancelar = true;
+        const float EsperaNavegador = 300f;
 
         void OnEnable() => PonteWebGL.RespostaDoLance += Respondeu;
         void OnDisable() => PonteWebGL.RespostaDoLance -= Respondeu;
 
         public void Atualizar()
         {
-            if (!Carregando) StartCoroutine(Ler());
+            if (!Carregando) StartCoroutine(Ler(null));
         }
 
-        IEnumerator Ler()
+        /// <summary>
+        /// Depois de uma transação: o chain-indexer lê a chain a cada poucos segundos, então a lista é lida de novo
+        /// algumas vezes, sem apagar a mensagem do resultado.
+        /// </summary>
+        IEnumerator DepoisDaTransacao(string mensagem)
+        {
+            foreach (var espera in new[] { 2f, 4f, 6f })
+            {
+                yield return new WaitForSecondsRealtime(espera);
+                while (Carregando) yield return null;
+                yield return Ler(mensagem);
+            }
+        }
+
+        IEnumerator Ler(string mensagem)
         {
             Carregando = true;
             Api.Resposta listagens = null, leiloes = null;
@@ -62,6 +83,8 @@ namespace SmartChainCity.Servicos
             }
             Mercado = Json.Texto(listagens?.dados, "marketplace", Mercado);
             Leiloes.Clear();
+            var eu = Sessao.Atual ? Sessao.Atual.Carteira : null;
+            bool Meu(object x) => !string.IsNullOrEmpty(eu) && string.Equals(Json.Texto(x, "seller"), eu, StringComparison.OrdinalIgnoreCase);
             foreach (var a in Json.Lista(leiloes.dados, "auctions"))
             {
                 var maior = Json.Texto(a, "highest_bid_wei", null);
@@ -74,6 +97,10 @@ namespace SmartChainCity.Servicos
                     preco = string.IsNullOrEmpty(maior) ? $"a partir de {Scity(Json.Texto(a, "start_price_wei", "0"))} SCITY" : $"{Scity(maior)} SCITY",
                     minimo = Scity(Json.Texto(a, "minimum_bid_wei", "0")).Replace(".", ""),
                     terminou = Json.Em(a, "ended") is bool t && t,
+                    vendedor = Json.Texto(a, "seller"),
+                    seu = Meu(a),
+                    lances = bids,
+                    lidera = !string.IsNullOrEmpty(eu) && string.Equals(Json.Texto(a, "highest_bidder"), eu, StringComparison.OrdinalIgnoreCase),
                     situacao = $"{bids} lance{(bids == 1 ? "" : "s")} · {(Json.Em(a, "ended") is bool e && e ? "terminou" : "termina em " + Falta(Json.Texto(a, "ends_at")))}",
                 });
             }
@@ -83,37 +110,81 @@ namespace SmartChainCity.Servicos
                 {
                     id = Json.Texto(l, "listing_id"), rotulo = Rotulo(Json.Lista(l, "items"), out var lote), lote = lote,
                     preco = $"{Scity(Json.Texto(l, "price_wei", "0"))} SCITY",
+                    precoWei = Json.Texto(l, "price_wei", "0"),
+                    vendedor = Json.Texto(l, "seller"),
+                    seu = Meu(l),
                 });
-            Mensagem = Leiloes.Count == 0 ? "Nenhum leilão aberto." : null;
+            Mensagem = mensagem ?? (Leiloes.Count == 0 && AVenda.Count == 0 ? "Nada à venda nem em leilão." : null);
         }
 
-        /// <summary>Dá o lance (no navegador, pela carteira). `valor` em SCITY, como "12,5".</summary>
-        public void DarLance(Item a, string valor)
+        /// <summary>Dá o lance. `valor` em SCITY, como "12,5".</summary>
+        public void DarLance(Item a, string valor) => Agir("lance", a, valor);
+
+        /// <summary>
+        /// Uma ação do Mercado no item: "comprar" e "cancelar" (a venda), "lance", "encerrar" e "cancelar-leilao". No
+        /// navegador, pela carteira da página; no PC, pela página do site no navegador do jogador.
+        /// </summary>
+        public void Agir(string acao, Item it, string valor = null)
         {
-            if (Ocupado) return;
-            if (!PodeAssinar)
-            {
-                Mensagem = "Para dar lance, abra o jogo no navegador: a carteira (MetaMask ou a de teste) assina a transação.";
-                return;
-            }
+            if (Ocupado || it == null) return;
             if (string.IsNullOrEmpty(Mercado))
             {
                 Mensagem = "Sem o endereço do Mercado (o chain-indexer não respondeu).";
                 return;
             }
             Ocupado = true;
-            Mensagem = "Confirme o lance na carteira...";
+            Mensagem = "Confirme na carteira...";
 #if UNITY_WEBGL && !UNITY_EDITOR
             PonteWebGL.Garantir();
-            SccLance(Mercado, a.id, valor);
+            SccMercado(acao, Mercado, it.id, valor ?? "", it.precoWei ?? "");
+#else
+            StartCoroutine(NoNavegador(acao, it, valor));
 #endif
         }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+        IEnumerator NoNavegador(string acao, Item it, string valor)
+        {
+            CarteiraNavegador escuta;
+            try { escuta = new CarteiraNavegador(); }
+            catch (Exception e)
+            {
+                Respondeu(false, "Não deu para esperar a carteira: " + e.Message);
+                yield break;
+            }
+            using (escuta)
+            {
+                string E(string v) => UnityEngine.Networking.UnityWebRequest.EscapeURL(v ?? "");
+                UrlDaAcao = Api.Site.TrimEnd('/') + "/docs/proposta-cidade-realista/carteira-unity.html" +
+                    $"?acao={E(acao)}&mercado={E(Mercado)}&id={E(it.id)}&valor={E(valor)}&preco={E(it.precoWei)}" +
+                    $"&porta={escuta.Porta}&estado={escuta.Estado}";
+                if (Sessao.AbrirNavegador) Application.OpenURL(UrlDaAcao);
+                Mensagem = "Confirme na carteira, na página que abriu no navegador...";
+                EsperandoNavegador = true;
+                cancelar = false;
+                var limite = Time.realtimeSinceStartup + EsperaNavegador;
+                while (!escuta.Pronto && !cancelar && Time.realtimeSinceStartup < limite) yield return null;
+                EsperandoNavegador = false;
+                UrlDaAcao = null;
+                var json = escuta.Resultado;
+                if (json == null)
+                {
+                    Respondeu(false, cancelar ? "Cancelado: nada foi assinado por aqui." : "A carteira não respondeu a tempo: tente de novo.");
+                    yield break;
+                }
+                var obj = Json.Ler(json);
+                var erro = Json.Texto(obj, "erro", null);
+                if (!string.IsNullOrEmpty(erro)) Respondeu(false, erro);
+                else Respondeu(true, Json.Texto(obj, "mensagem", "Feito."));
+            }
+        }
+#endif
 
         void Respondeu(bool ok, string texto)
         {
             Ocupado = false;
             Mensagem = texto;
-            if (ok) Atualizar();
+            if (ok) StartCoroutine(DepoisDaTransacao(texto));
         }
 
         // ------------------------------------------------------------ texto
