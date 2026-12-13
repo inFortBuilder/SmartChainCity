@@ -459,7 +459,7 @@ namespace SmartChainCity.Cidade
             y += 36;
             if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 48), s.Mensagem, texto);
             y += 4;
-            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "O trabalho, a casa, o mercado e a fazenda ficam no celular (C). A carteira (MetaMask) entra pelo botão "Entrar com a MetaMask".", mudo);
+            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "O trabalho, a casa, o mercado e a fazenda ficam no celular (C). A carteira (MetaMask) entra pelo botão \"Entrar com a MetaMask\".", mudo);
         }
 
         Texture2D fundoBarra, cheioBarra;
