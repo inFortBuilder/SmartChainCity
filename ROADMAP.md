@@ -29,6 +29,8 @@ S1–S4            S5–S8              S9–S14              S15–S22         
 | 4 — Lançamento | S23–S26 | `M4-lancamento` | TGE do SCITY, venda de lotes da A1, evento no Spatial |
 | 5 — Live Ops | S27+ | `M5-liveops-*` | Expansões só quando a cobertura em dólar ficar ≥ 1 por 8 semanas |
 
+**Estado de cada épico:** ✅ pronto · 🟡 em andamento (funciona, com partes ou valores provisórios faltando) · ⏳ a fazer · ↪ substituído. O marcador fica no começo da primeira coluna das tabelas das etapas. **O roadmap do site lê estes marcadores** ([website/src/lib/Roadmap.php](website/src/lib/Roadmap.php)): ao fechar ou abrir um épico, troque o marcador no mesmo PR e o site se atualiza sozinho.
+
 > **Aprovada em 2026-11-12 — Cidade realista e construtores** ([doc 13](docs/13-cidade-realista-construtores.md), [ADR-0012](docs/adr/0012-cidade-real-construtores.md)): cidade em formato real, prédios de jogadores enviados pelo SCC Builder (Convert3D sem vínculo com o EventosWeb) e unidades vendáveis, com cliente web nativo ([ADR-0009](docs/adr/0009-cliente-web-nativo.md)). Entram os épicos E0.9 (spike do cliente web nativo), E0.10 (fork SCC Builder), E1.8 (lote poligonal), E2.10–E2.11 (validação e prédios na testnet) e E3.11–E3.12 (unidades, UnitMarket e moderação).
 
 ## Situação e sequência (2026-11-20)
@@ -88,14 +90,16 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 
 | Épico | Trilha | Entregas | Pronto quando |
 |-------|--------|----------|---------------|
-| E0.1 Repositório e padrões | infra | Monorepo com as pastas deste repo, CI de lint/teste, proteção da `main`, templates de issue/PR | PR de exemplo passa no CI e é aprovado por revisão |
-| E0.2 Segurança do legado | infra · legal | Trocar todas as credenciais de `C:\SmartChainCity\chaves` e afins; cofre de segredos; remoção das cópias locais | Checklist do [doc 10 §1](docs/10-seguranca-compliance.md) concluído |
-| E0.3 Recuperar ativos | client · art | Projeto-fonte Unity do build 0.0.23 localizado e importado; arte catalogada em `art/` (via LFS) | Projeto abre no Unity 6 sem erros bloqueantes |
-| E0.4 Decisões pendentes | econ · produto | Os 9 conflitos e 8 lacunas do [doc 11](docs/11-decisoes-pendentes.md) resolvidos e registrados em ADRs | Todos os itens com ADR `Aceito` |
-| E0.5 Simulador econômico | econ | `tools/econ-sim`: agentes por raridade, faucets/sinks, 365 dias, 3 cenários de preço | Payback entre 40 e 78 dias, cobertura em dólar ≥ 1 e pool P2E sem esgotar nos cenários ([ADR-0010](docs/adr/0010-criterio-economia-cobertura.md)) |
-| E0.6 Protótipo técnico WebGL | client | 1 região com streaming de células via Addressables | Download inicial ≤ 25 MB e 60 FPS em notebook médio |
-| E0.7 Pipeline de cidade real (PoC) | tools | `tools/osm-to-grid` gera JSON de células a partir de um recorte do OSM | 1 região gerada e carregada no protótipo |
-| E0.8 Parecer jurídico | legal | Parecer sobre token, Lucky Box, contratos de investidores e LGPD | Documento recebido e riscos classificados |
+| ✅ E0.1 Repositório e padrões | infra | Monorepo com as pastas deste repo, CI de lint/teste, proteção da `main`, templates de issue/PR | PR de exemplo passa no CI e é aprovado por revisão |
+| ⏳ E0.2 Segurança do legado | infra · legal | Trocar todas as credenciais de `C:\SmartChainCity\chaves` e afins; cofre de segredos; remoção das cópias locais | Checklist do [doc 10 §1](docs/10-seguranca-compliance.md) concluído |
+| ↪ E0.3 Recuperar ativos | client · art | Projeto-fonte Unity do build 0.0.23 localizado e importado; arte catalogada em `art/` (via LFS) | Projeto abre no Unity 6 sem erros bloqueantes |
+| 🟡 E0.4 Decisões pendentes | econ · produto | Os 9 conflitos e 8 lacunas do [doc 11](docs/11-decisoes-pendentes.md) resolvidos e registrados em ADRs | Todos os itens com ADR `Aceito` |
+| ✅ E0.5 Simulador econômico | econ | `tools/econ-sim`: agentes por raridade, faucets/sinks, 365 dias, 3 cenários de preço | Payback entre 40 e 78 dias, cobertura em dólar ≥ 1 e pool P2E sem esgotar nos cenários ([ADR-0010](docs/adr/0010-criterio-economia-cobertura.md)) |
+| ↪ E0.6 Protótipo técnico WebGL | client | 1 região com streaming de células via Addressables | Download inicial ≤ 25 MB e 60 FPS em notebook médio |
+| ↪ E0.7 Pipeline de cidade real (PoC) | tools | `tools/osm-to-grid` gera JSON de células a partir de um recorte do OSM | 1 região gerada e carregada no protótipo |
+| ⏳ E0.8 Parecer jurídico | legal | Parecer sobre token, Lucky Box, contratos de investidores e LGPD | Documento recebido e riscos classificados |
+| ✅ E0.9 Spike do cliente web nativo | client | Cidade em Three.js com streaming, sem Unity ([ADR-0009](docs/adr/0009-cliente-web-nativo.md), [spike](docs/desenvolvimento/spike-e0.9-cliente-web.md)) | 60 FPS em notebook médio |
+| ✅ E0.10 Fork SCC Builder | tools | [SCC Builder](tools/scc-builder/README.md) sem vínculo com o EventosWeb, com JWT da SCC e o preset `scc` | Builder valida o lote com o token do jogador |
 
 **Dependências:** E0.3 → E0.6 → E0.7 · E0.4 → E0.5.
 
@@ -119,13 +123,14 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 
 | Épico | Trilha | Entregas | Pronto quando |
 |-------|--------|----------|---------------|
-| E1.1 Contas e login | backend · client | Login por e-mail + SIWE; JWT; `GET /v1/me` | Login funcionando na cena `Login` do WebGL |
-| E1.2 Catálogo no Strapi 5 | cms | `cms-strapi` migrado; tipos `rarity`, `job`, `job_task`, `food`, `activity`, `property_type`, `property_level`; webhook de publicação | Game Core lê o catálogo publicado pelo cache |
-| E1.3 Avatar e atributos | backend · client | Entidade `avatar`, decaimento de atributos, HUD | Atributos mudam no servidor e aparecem no HUD |
-| E1.4 Turno de trabalho | backend | `POST /work` e `POST /claim`, job agendado, sorteio com seed (commit-reveal) | Turno de 6 h executa sem o cliente aberto |
-| E1.5 Ledger THALER | backend | Contabilidade em dupla entrada, extrato, idempotência | Teste de propriedade: soma das entradas = 0 em 10 mil transações aleatórias |
-| E1.6 Célula jogável | client · art | 1 célula com lotes, 1 casa T1, câmera isométrica | Célula carrega por Addressables com dados de `/world/cells` |
-| E1.7 Observabilidade | infra | Logs estruturados, métricas, Sentry, ambiente `dev` | Painel mostra requisições e erros por serviço |
+| ✅ E1.1 Contas e login | backend · client | Login por e-mail + SIWE; JWT; `GET /v1/me` | Login funcionando na cena `Login` do WebGL |
+| ✅ E1.2 Catálogo no Strapi 5 | cms | `cms-strapi` migrado; tipos `rarity`, `job`, `job_task`, `food`, `activity`, `property_type`, `property_level`; webhook de publicação | Game Core lê o catálogo publicado pelo cache |
+| ✅ E1.3 Avatar e atributos | backend · client | Entidade `avatar`, decaimento de atributos, HUD | Atributos mudam no servidor e aparecem no HUD |
+| ✅ E1.4 Turno de trabalho | backend | `POST /work` e `POST /claim`, job agendado, sorteio com seed (commit-reveal) | Turno de 6 h executa sem o cliente aberto |
+| ✅ E1.5 Ledger THALER | backend | Contabilidade em dupla entrada, extrato, idempotência | Teste de propriedade: soma das entradas = 0 em 10 mil transações aleatórias |
+| ✅ E1.6 Célula jogável | client · art | 1 célula com lotes, 1 casa T1, câmera isométrica | Célula carrega por Addressables com dados de `/world/cells` |
+| ✅ E1.7 Observabilidade | infra | Logs estruturados, métricas, Sentry, ambiente `dev` | Painel mostra requisições e erros por serviço |
+| ✅ E1.8 Lote poligonal | backend · tools | O polígono de cada lote no banco do world, gravado na importação da cidade ([doc 13](docs/13-cidade-realista-construtores.md)) | O world valida o prédio contra o próprio polígono |
 
 > **Situação em 2026-11-12:** o critério de saída foi demonstrado localmente. No mapa de Pittsburg (cliente web, [ADR-0009](docs/adr/0009-cliente-web-nativo.md)), o jogador entra com a carteira, trabalha um turno e coleta THALER no ledger, tudo pelo servidor. Prontos: E1.1 (login SIWE e, desde 2026-11-13, por código no e-mail, que no MVP local sai no log do gateway; a conta pode ligar carteira e e-mail e entrar por qualquer um), E1.3, E1.4, E1.5 e E1.6, com os lotes no serviço world e a compra paga em SCITY pelo ledger (a geometria segue em arquivos estáticos por bairro). E1.2 pronto no catálogo: Strapi 5 com profissões, atividades, alimentos, raridades, multiplicadores e tipos de imóvel publicados; o game-core lê as profissões e os alimentos sem deploy. Os números que o GDD não tem (efeito exato das atividades, preço dos alimentos, renda dos imóveis) esperam o game designer.
 >
@@ -141,15 +146,17 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 
 | Épico | Trilha | Entregas |
 |-------|--------|----------|
-| E2.1 Lucky Box (testnet) | contracts · client | `AvatarNFT` + `LuckyBox` com Chainlink VRF; tela de abertura; probabilidades públicas |
-| E2.2 Profissões do MVP | backend · cms · art | 12 profissões com minigame (11 comuns + Cozinheiro); cards de arte |
-| E2.3 Alimentação e saúde | backend · client | Mercado do jogo (🟡 comer e despensa pagos pelo ledger, preço provisório), hospital (🟡 compulsório com taxa), farmácia e doenças (🟡 dor de barriga, gripe e dor de cabeça na farmácia; febre, enxaqueca e virose tiram saúde e só o hospital trata) |
-| E2.4 Região A1 | backend · client · tools | Grade completa, compra primária com cotação assinada, regularização, água/energia |
-| E2.5 Imóveis | backend · contracts · client | `LandNFT`, `PropertyNFT`; T1–T3 e Residencial 3; obra, desgaste, renda; aluguel e hotel |
-| E2.6 Impostos | backend | IPTU, PT de lote vazio, inadimplência |
-| E2.7 Presença multiplayer | backend · client | Colyseus com salas por célula, chat moderado |
-| E2.8 Painel econômico | econ · infra | Faucets × sinks em tempo real, alertas |
-| E2.9 Antifraude v1 | backend | Limite de 3 avatares, fingerprint, rate limit |
+| 🟡 E2.1 Lucky Box (testnet) | contracts · client | `AvatarNFT` + `LuckyBox` com Chainlink VRF; tela de abertura; probabilidades públicas |
+| 🟡 E2.2 Profissões do MVP | backend · cms · art | 12 profissões com minigame (11 comuns + Cozinheiro); cards de arte |
+| 🟡 E2.3 Alimentação e saúde | backend · client | Mercado do jogo (🟡 comer e despensa pagos pelo ledger, preço provisório), hospital (🟡 compulsório com taxa), farmácia e doenças (🟡 dor de barriga, gripe e dor de cabeça na farmácia; febre, enxaqueca e virose tiram saúde e só o hospital trata) |
+| ✅ E2.4 Região A1 | backend · client · tools | Grade completa, compra primária com cotação assinada, regularização, água/energia |
+| 🟡 E2.5 Imóveis | backend · contracts · client | `LandNFT`, `PropertyNFT`; T1–T3 e Residencial 3; obra, desgaste, renda; aluguel e hotel |
+| 🟡 E2.6 Impostos | backend | IPTU, PT de lote vazio, inadimplência |
+| 🟡 E2.7 Presença multiplayer | backend · client | Colyseus com salas por célula, chat moderado |
+| 🟡 E2.8 Painel econômico | econ · infra | Faucets × sinks em tempo real, alertas |
+| 🟡 E2.9 Antifraude v1 | backend | Limite de 3 avatares, fingerprint, rate limit |
+| 🟡 E2.10 Validação de lote no SCC Builder | backend · tools | O world manda o polígono e as regras ao Builder, cobra a outorga e guarda o prédio para o alvará ([world](services/world/README.md#prédios-de-construtores-e210)) |
+| ✅ E2.11 Prédios de jogadores na blockchain | contracts · backend | `BuildingNFT`: o prédio aprovado vira NFT na carteira do construtor, testado no anvil |
 
 **Pronto quando:** 200–500 jogadores convidados por 2 semanas; 7 dias sem perda de saldo; retenção D7 ≥ 20%; FPS e download dentro do [orçamento](docs/08-metaverso-webgl.md#2-orçamento-de-desempenho-webgl).
 
@@ -159,16 +166,18 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 
 | Épico | Trilha | Entregas |
 |-------|--------|----------|
-| E3.1 Pets e Pet Shop | backend · client · art | Gatos e cães, atributos, morte por abandono, serviços. 🟡 Desde 2026-11-21: no game-core e no mapa. Adoção, alimentação, água e felicidade de 0 a 5, morte por fome, passeio, ração, banho, tosa e hotel pagos pelo ledger, e o nível do pet no turno (até 1,25×, teto conjunto de 2,5×). O Pet Sitter como serviço de jogador também (2026-11-22): diária com 90% para o sitter, até 3 pets por vez e +20% no turno de quem cuida. Falta a arte |
-| E3.2 Educação e troca de profissão | backend | Escola de 4 dias, níveis de educação. ✅ Desde 2026-11-21, no game-core e no mapa: aula do dia (+educação, graus nos marcos 33/66/100) e troca de profissão na mesma raridade, com 4 dias de escola sem trabalhar e +felicidade nos 2 primeiros, pagas pelo ledger (premissas de preço e ganho a calibrar no simulador) |
-| E3.3 Lazer e negócios de jogador | backend · client | Academia, galeria, parque, campeonato de futebol de botão. ✅ Desde 2026-11-21: parque (skate, basquete) e academia e galeria como negócios de jogador. O dono constrói pela ficha do lote, e a entrada vai 90% para ele. O campeonato mensal de futebol de botão também: times de 6, inscrição no escrow, sorteio auditável e 75% para os 3 primeiros (50/35/15), com 25% queimados |
-| E3.4 Fazenda (A3) | backend · client · art | Plantio, estações, pecuária, maquinário, riscos. ✅ Desde 2026-11-21, no game-core e no mapa: slot da Prefeitura com 4 canteiros, estações de 7 dias, aragem com enxada, plantio por nível, riscos e proteções do GDD, colheita para a despensa e níveis 1–3. A pecuária também: galinheiro, chiqueiro e pasto, alimentação com o grão da despensa, ovos e leite, abate, reprodução, chocadeira e os riscos diários do GDD. Falta o lugar no mapa quando a região A3 abrir |
-| E3.5 Veículos e corridas | backend · contracts · client | Carros, autoescola, IPVA, oficina, corridas diárias. ✅ Desde 2026-11-21, no game-core e no mapa: autoescola (3 h parado), agência (compra, aluguel de 3 dias a 5% e recompra pela depreciação), vida útil de 6 meses e IPVA semestral, que suspende o carro quando atrasa. As corridas diárias também (até 3 por piloto, prêmio do pool P2E, semente no resultado), com pane, oficina do jogo (1/3/7 dias) e revisão. Ficam para depois a oficina como negócio de jogador, o seguro e o motorista particular; o VehicleNFT fica para a fase 2 (doc 07) |
-| E3.6 Marketplace | contracts · backend · client | Listagem, leilão, combo lote + imóvel, royalties. 🟡 Desde 2026-11-21: contrato com listagem, combo, taxa e royalties, e listagens no chain-indexer. A tela no mapa também: painel Mercado, compra, venda pela ficha do lote (com o imóvel em combo) e cancelamento. O leilão com prazo também, no contrato, no indexer e no mapa. No site também (2026-11-22): `/marketplace` mostra os anúncios on-chain do indexer, compra, vende (preço fixo ou leilão), dá lance e encerra leilão pela carteira |
-| E3.7 GameVault | contracts · backend | Depósito e saque por voucher EIP-712, limites, circuit breaker. ✅ No anvil desde 2026-11-21: depósito com permit, saque por voucher com teto de 24 h, KYC e carência, teto diário do contrato conferido antes de assinar, desistência do voucher e a tela no mapa (depositar, resgatar e desistir pela carteira). Fora do MVP: proxy UUPS atrás de timelock e signer no KMS, antes da mainnet |
-| E3.8 Auditoria externa | contracts · legal | Auditoria dos contratos e correção dos achados. 🟡 Preparação desde 2026-11-22: `GameVault` e `Marketplace` com proxy UUPS atrás do `TimelockController` (doc 07 §5). Os testes de invariantes, o Slither e a cobertura no CI (100% das linhas nos contratos principais) e o [pacote do auditor](docs/auditoria/README.md) também. O script de deploy da BSC também (`DeployMainnet.s.sol`, papéis finais conferidos na cadeia). Falta a auditoria em si, que é de terceiros |
-| E3.9 Teste de carga | infra | 10 mil simultâneos no Realtime; 1 mil req/s na API. 🟡 Desde 2026-11-22, local ([teste de carga](docs/desenvolvimento/teste-de-carga.md)). A API passou a 1 mil e 1,5 mil req/s (p95 de 15 a 20 ms, 0 erro). O Realtime recebeu as 10 mil conexões em 3 processos divididos por bairro (0 queda), e o movimento chegou em p95 de 130 ms com 5 mil. A divisão por bairro também (2026-11-22): o cliente escolhe o processo e cada um sobe com SHARD=i/n. Falta a rodada com o gerador em outra máquina |
-| E3.10 Eventos semanais + GamePass | backend · cms | Eventos por profissão; temporada 1. 🟡 Desde 2026-11-21, no game-core e no mapa: evento semanal por grupo de profissões (×1,2 no turno, com o calendário) e GamePass da temporada 1 (níveis 1–5 em SCITY, menos dano no turno e distintivos). Desde 2026-11-22, eventos e temporadas no Strapi (tipos `event-group` e `season`, com seed e webhook) e itens sazonais com efeito: ganho a mais no turno ou menos dano, só durante a temporada, com tetos ([game-core](services/game-core/README.md#eventos-semanais-e-gamepass-e310)). Os eventos de data marcada também (2026-11-29, [game-core](services/game-core/README.md#eventos-semanais-e-gamepass-e310)): Natal ×1,1 para todas as profissões e Carnaval ×1,15 para Comida e Lazer, no Strapi (`dated-event`), multiplicando o evento da semana até ×1,5, e no painel do mapa. A loja da temporada também (2026-11-29): itens em SCITY fora dos níveis do GamePass, uma vez por temporada, com os mesmos tetos, e os de evento à venda só no evento (gorro no Natal, confete no Carnaval) |
+| 🟡 E3.1 Pets e Pet Shop | backend · client · art | Gatos e cães, atributos, morte por abandono, serviços. 🟡 Desde 2026-11-21: no game-core e no mapa. Adoção, alimentação, água e felicidade de 0 a 5, morte por fome, passeio, ração, banho, tosa e hotel pagos pelo ledger, e o nível do pet no turno (até 1,25×, teto conjunto de 2,5×). O Pet Sitter como serviço de jogador também (2026-11-22): diária com 90% para o sitter, até 3 pets por vez e +20% no turno de quem cuida. Falta a arte |
+| ✅ E3.2 Educação e troca de profissão | backend | Escola de 4 dias, níveis de educação. ✅ Desde 2026-11-21, no game-core e no mapa: aula do dia (+educação, graus nos marcos 33/66/100) e troca de profissão na mesma raridade, com 4 dias de escola sem trabalhar e +felicidade nos 2 primeiros, pagas pelo ledger (premissas de preço e ganho a calibrar no simulador) |
+| ✅ E3.3 Lazer e negócios de jogador | backend · client | Academia, galeria, parque, campeonato de futebol de botão. ✅ Desde 2026-11-21: parque (skate, basquete) e academia e galeria como negócios de jogador. O dono constrói pela ficha do lote, e a entrada vai 90% para ele. O campeonato mensal de futebol de botão também: times de 6, inscrição no escrow, sorteio auditável e 75% para os 3 primeiros (50/35/15), com 25% queimados |
+| ✅ E3.4 Fazenda (A3) | backend · client · art | Plantio, estações, pecuária, maquinário, riscos. ✅ Desde 2026-11-21, no game-core e no mapa: slot da Prefeitura com 4 canteiros, estações de 7 dias, aragem com enxada, plantio por nível, riscos e proteções do GDD, colheita para a despensa e níveis 1–3. A pecuária também: galinheiro, chiqueiro e pasto, alimentação com o grão da despensa, ovos e leite, abate, reprodução, chocadeira e os riscos diários do GDD. Falta o lugar no mapa quando a região A3 abrir |
+| ✅ E3.5 Veículos e corridas | backend · contracts · client | Carros, autoescola, IPVA, oficina, corridas diárias. ✅ Desde 2026-11-21, no game-core e no mapa: autoescola (3 h parado), agência (compra, aluguel de 3 dias a 5% e recompra pela depreciação), vida útil de 6 meses e IPVA semestral, que suspende o carro quando atrasa. As corridas diárias também (até 3 por piloto, prêmio do pool P2E, semente no resultado), com pane, oficina do jogo (1/3/7 dias) e revisão. Ficam para depois a oficina como negócio de jogador, o seguro e o motorista particular; o VehicleNFT fica para a fase 2 (doc 07) |
+| 🟡 E3.6 Marketplace | contracts · backend · client | Listagem, leilão, combo lote + imóvel, royalties. 🟡 Desde 2026-11-21: contrato com listagem, combo, taxa e royalties, e listagens no chain-indexer. A tela no mapa também: painel Mercado, compra, venda pela ficha do lote (com o imóvel em combo) e cancelamento. O leilão com prazo também, no contrato, no indexer e no mapa. No site também (2026-11-22): `/marketplace` mostra os anúncios on-chain do indexer, compra, vende (preço fixo ou leilão), dá lance e encerra leilão pela carteira |
+| ✅ E3.7 GameVault | contracts · backend | Depósito e saque por voucher EIP-712, limites, circuit breaker. ✅ No anvil desde 2026-11-21: depósito com permit, saque por voucher com teto de 24 h, KYC e carência, teto diário do contrato conferido antes de assinar, desistência do voucher e a tela no mapa (depositar, resgatar e desistir pela carteira). Fora do MVP: proxy UUPS atrás de timelock e signer no KMS, antes da mainnet |
+| 🟡 E3.8 Auditoria externa | contracts · legal | Auditoria dos contratos e correção dos achados. 🟡 Preparação desde 2026-11-22: `GameVault` e `Marketplace` com proxy UUPS atrás do `TimelockController` (doc 07 §5). Os testes de invariantes, o Slither e a cobertura no CI (100% das linhas nos contratos principais) e o [pacote do auditor](docs/auditoria/README.md) também. O script de deploy da BSC também (`DeployMainnet.s.sol`, papéis finais conferidos na cadeia). Falta a auditoria em si, que é de terceiros |
+| 🟡 E3.9 Teste de carga | infra | 10 mil simultâneos no Realtime; 1 mil req/s na API. 🟡 Desde 2026-11-22, local ([teste de carga](docs/desenvolvimento/teste-de-carga.md)). A API passou a 1 mil e 1,5 mil req/s (p95 de 15 a 20 ms, 0 erro). O Realtime recebeu as 10 mil conexões em 3 processos divididos por bairro (0 queda), e o movimento chegou em p95 de 130 ms com 5 mil. A divisão por bairro também (2026-11-22): o cliente escolhe o processo e cada um sobe com SHARD=i/n. Falta a rodada com o gerador em outra máquina |
+| 🟡 E3.10 Eventos semanais + GamePass | backend · cms | Eventos por profissão; temporada 1. 🟡 Desde 2026-11-21, no game-core e no mapa: evento semanal por grupo de profissões (×1,2 no turno, com o calendário) e GamePass da temporada 1 (níveis 1–5 em SCITY, menos dano no turno e distintivos). Desde 2026-11-22, eventos e temporadas no Strapi (tipos `event-group` e `season`, com seed e webhook) e itens sazonais com efeito: ganho a mais no turno ou menos dano, só durante a temporada, com tetos ([game-core](services/game-core/README.md#eventos-semanais-e-gamepass-e310)). Os eventos de data marcada também (2026-11-29, [game-core](services/game-core/README.md#eventos-semanais-e-gamepass-e310)): Natal ×1,1 para todas as profissões e Carnaval ×1,15 para Comida e Lazer, no Strapi (`dated-event`), multiplicando o evento da semana até ×1,5, e no painel do mapa. A loja da temporada também (2026-11-29): itens em SCITY fora dos níveis do GamePass, uma vez por temporada, com os mesmos tetos, e os de evento à venda só no evento (gorro no Natal, confete no Carnaval) |
+| 🟡 E3.11 Unidades e UnitMarket | backend · contracts | Venda primária, revenda com royalty e aluguel das unidades dos prédios no jogo; `UnitNFT` e `UnitMarket` prontos, à espera da auditoria ([world](services/world/README.md#unidades-venda-revenda-e-aluguel-e311-doc-13-4)) |
+| 🟡 E3.12 Moderação de UGC | backend | Moderação no alvará (aprovar ou recusar o prédio). Faltam a denúncia, a remoção com reembolso parcial e os termos de UGC |
 
 **Pronto quando:** auditoria sem achados críticos ou altos em aberto; teste de carga aprovado; termos de uso e privacidade publicados.
 
@@ -178,12 +187,12 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 
 | Épico | Trilha | Entregas |
 |-------|--------|----------|
-| E4.1 Deploy na mainnet | contracts · infra | Contratos verificados, multisig, timelock, signer no KMS. 🟡 O script está pronto (2026-11-22, [contracts](contracts/README.md#deploy-na-bsc-mainnet-e-testnet)). Faltam os Safes, a chave no KMS, a assinatura do VRF e a auditoria |
-| E4.2 TGE do SCITY | contracts · econ | Vesting configurado, LP travado ≥ 12 meses, endereços publicados. 🟡 Contratos e script prontos (2026-11-22, [contracts](contracts/README.md#tge-vesting-e-lp-travado-e42)). O `TgeDistributor` faz o TGE numa transação: `VestingWallet` por alocação do doc 04, P2E no `RewardsPool` e `TokenLock` do LP com mínimo de 365 dias. Faltam os Safes de cada alocação, a auditoria, o par na DEX e publicar os endereços (E4.5) |
-| E4.3 Venda de lotes da A1 | backend · client | Venda primária com fila e limites por carteira. ✅ Desde 2026-11-22, no world e no mapa ([world](services/world/README.md#venda-de-lançamento-fila-e-limite-por-carteira-e43)). A operação agenda o lançamento. A fila abre antes, com posição sorteada para quem chega cedo, e as entradas vão em lotes por minuto. Na vez, há 10 min para comprar, até N lotes por carteira (carteira ligada obrigatória). Depois do lançamento, a venda fica livre |
-| E4.4 Espaços Spatial | metaverse | Stand de Vendas, Prefeitura Virtual e Showroom ([doc 08 §5](docs/08-metaverso-webgl.md#5-espaços-spatial-a-partir-de-spatial-virtualcamp)) |
-| E4.5 Landing e comunidade | site · art | Site em PHP/JS já criado em [`website/`](website/README.md) (ver [trilha-site](docs/desenvolvimento/trilha-site.md)); publicar com dados reais, Discord, documentação pública e FAQ. 🟡 Desde 2026-11-22: números reais na home (`GET /v1/public/stats` no gateway, juntando game-core e world), [FAQ](website/public/faq.php), página de contratos oficiais lida dos arquivos de deploy (endereços publicados do E4.2) e aviso de incidente no topo do site ([website](website/README.md)). Faltam os links reais (Discord e redes), o trailer, termos e privacidade (dependem do parecer, E0.8), o domínio e a publicação |
-| E4.6 Plano de incidentes | infra · legal | Runbooks, contatos, comunicação pronta. 🟡 Desde 2026-11-22: [plano](docs/incidentes/README.md) com severidade, papéis, primeiros 15 minutos, ressarcimento pelo ledger e treino. Runbooks de 8 casos, modelos de aviso e pós-incidente. Travas do economy (saque e câmbio sem deploy, com aviso no mapa e alerta) e lotes do Safe para pausar tudo e trocar o signer pelo timelock, ensaiados num anvil com chain id 97. Faltam os contatos reais no cofre da equipe, os Safes da mainnet e o primeiro treino na testnet |
+| 🟡 E4.1 Deploy na mainnet | contracts · infra | Contratos verificados, multisig, timelock, signer no KMS. 🟡 O script está pronto (2026-11-22, [contracts](contracts/README.md#deploy-na-bsc-mainnet-e-testnet)). Faltam os Safes, a chave no KMS, a assinatura do VRF e a auditoria |
+| 🟡 E4.2 TGE do SCITY | contracts · econ | Vesting configurado, LP travado ≥ 12 meses, endereços publicados. 🟡 Contratos e script prontos (2026-11-22, [contracts](contracts/README.md#tge-vesting-e-lp-travado-e42)). O `TgeDistributor` faz o TGE numa transação: `VestingWallet` por alocação do doc 04, P2E no `RewardsPool` e `TokenLock` do LP com mínimo de 365 dias. Faltam os Safes de cada alocação, a auditoria, o par na DEX e publicar os endereços (E4.5) |
+| ✅ E4.3 Venda de lotes da A1 | backend · client | Venda primária com fila e limites por carteira. ✅ Desde 2026-11-22, no world e no mapa ([world](services/world/README.md#venda-de-lançamento-fila-e-limite-por-carteira-e43)). A operação agenda o lançamento. A fila abre antes, com posição sorteada para quem chega cedo, e as entradas vão em lotes por minuto. Na vez, há 10 min para comprar, até N lotes por carteira (carteira ligada obrigatória). Depois do lançamento, a venda fica livre |
+| ⏳ E4.4 Espaços Spatial | metaverse | Stand de Vendas, Prefeitura Virtual e Showroom ([doc 08 §5](docs/08-metaverso-webgl.md#5-espaços-spatial-a-partir-de-spatial-virtualcamp)) |
+| 🟡 E4.5 Landing e comunidade | site · art | Site em PHP/JS já criado em [`website/`](website/README.md) (ver [trilha-site](docs/desenvolvimento/trilha-site.md)); publicar com dados reais, Discord, documentação pública e FAQ. 🟡 Desde 2026-11-22: números reais na home (`GET /v1/public/stats` no gateway, juntando game-core e world), [FAQ](website/public/faq.php), página de contratos oficiais lida dos arquivos de deploy (endereços publicados do E4.2) e aviso de incidente no topo do site ([website](website/README.md)). Faltam os links reais (Discord e redes), o trailer, termos e privacidade (dependem do parecer, E0.8), o domínio e a publicação |
+| 🟡 E4.6 Plano de incidentes | infra · legal | Runbooks, contatos, comunicação pronta. 🟡 Desde 2026-11-22: [plano](docs/incidentes/README.md) com severidade, papéis, primeiros 15 minutos, ressarcimento pelo ledger e treino. Runbooks de 8 casos, modelos de aviso e pós-incidente. Travas do economy (saque e câmbio sem deploy, com aviso no mapa e alerta) e lotes do Safe para pausar tudo e trocar o signer pelo timelock, ensaiados num anvil com chain id 97. Faltam os contatos reais no cofre da equipe, os Safes da mainnet e o primeiro treino na testnet |
 
 ---
 
@@ -193,12 +202,12 @@ Liberada em ondas; cada onda só abre quando o painel econômico estiver saudáv
 
 | Onda | Conteúdo |
 |------|----------|
-| 5.1 | Abertura do anel A2; franquias e lojas para jogadores; food trucks |
-| 5.2 | Mineração, postos, cadeia de combustível, caminhões e trens |
-| 5.3 | Energia por fonte (solar, eólica, hidráulica, atômica); usinas de jogadores |
-| 5.4 | Staking; transporte aéreo; concessão do transporte público |
-| 5.5 | Marcas reais, Arena de Eventos no Spatial, avatar 3D completo |
-| 5.6 | Mobile otimizado, inglês e espanhol, governança da Prefeitura |
+| ⏳ 5.1 | Abertura do anel A2; franquias e lojas para jogadores; food trucks |
+| ⏳ 5.2 | Mineração, postos, cadeia de combustível, caminhões e trens |
+| ⏳ 5.3 | Energia por fonte (solar, eólica, hidráulica, atômica); usinas de jogadores |
+| ⏳ 5.4 | Staking; transporte aéreo; concessão do transporte público |
+| ⏳ 5.5 | Marcas reais, Arena de Eventos no Spatial, avatar 3D completo |
+| ⏳ 5.6 | Mobile otimizado, inglês e espanhol, governança da Prefeitura |
 
 ---
 

@@ -33,6 +33,7 @@ jobs:
               - 'contracts/**'
             website:
               - 'website/**'
+              - 'ROADMAP.md'
             econ_sim:
               - 'tools/econ-sim/**'
             cms:
@@ -130,6 +131,8 @@ jobs:
           extensions: mbstring
       - name: Verificar sintaxe PHP
         run: find website -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Roadmap da home lido do ROADMAP.md
+        run: php website/tests/roadmap.php
       - name: Smoke test das páginas e APIs
         run: |
           php -S 127.0.0.1:8080 -t website/public website/public/router.php > /tmp/php.log 2>&1 &
