@@ -125,7 +125,34 @@ namespace SmartChainCity.Cidade
                 new GUIStyle(mudo) { fontSize = 11, wordWrap = true });
             if (BotaoFazenda(new Rect(c.x + 10, c.yMax - 38, c.width - 20, 28), "slot", "Comprar a fazenda", f.PrecoSlot, true)) Fazer(f.ComprarSlot(sessao));
             y += c.height + 10;
-            GUI.Label(new Rect(a.x, y, a.width, 46), "A fazenda ganha lugar no mapa quando a região rural (A3) abrir. Até lá, tudo se faz por aqui.", new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
+            y = LugarDaFazenda(a, y);
+            return y + 4;
+        }
+
+        /// <summary>
+        /// Onde a fazenda fica no mapa: no sítio da área rural do jogador (FazendaMapa.cs), com "Ver no mapa"; sem sítio,
+        /// o aviso para comprar um.
+        /// </summary>
+        float LugarDaFazenda(Rect a, float y)
+        {
+            var fm = FazendaMapa.Atual;
+            if (fm && fm.Lote >= 0)
+            {
+                GUI.Label(new Rect(a.x, y, a.width - 110, 30), $"No mapa: sítio {cidade.Codigo(fm.Lote)}, na área rural.", new GUIStyle(mudo) { fontSize = 11, wordWrap = true });
+                if (GUI.Button(new Rect(a.xMax - 104, y, 104, 26), "Ver no mapa", botao))
+                {
+                    var hud = FindAnyObjectByType<HudCidade>();
+                    if (hud)
+                    {
+                        // Volta ao mapa (o celular só existe na rua) e mostra o sítio, com a ficha aberta.
+                        Fechar();
+                        if (streetView) streetView.Sair();
+                        hud.MostrarLote(fm.Lote);
+                    }
+                }
+                return y + 36;
+            }
+            GUI.Label(new Rect(a.x, y, a.width, 46), "A fazenda fica no seu sítio da área rural. Compre um no mapa (as placas VENDE-SE em volta da cidade): a fazenda aparece lá.", new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
             return y + 50;
         }
 
@@ -152,6 +179,7 @@ namespace SmartChainCity.Cidade
                 else if (BotaoFazenda(new Rect(c.x + 10, c.y + 64, c.width - 20, 22), "nivel", $"Subir para o nível {f.Nivel + 1}", f.PrecoSubir, true)) Fazer(f.SubirNivel(sessao));
             }
             y += c.height + 10;
+            y = LugarDaFazenda(a, y);
 
             var enxada = f.MinhasMaquinas.Contains("enxada");
             var agricultor = sessao.TemAvatar && f.Agricultores.Contains(sessao.ProfissaoCodigo ?? "");

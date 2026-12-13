@@ -7,6 +7,7 @@
 // - no street view, a barra com "Voltar ao mapa" e os comandos.
 //
 // Feito em IMGUI (OnGUI), sem prefab: a cena se monta inteira pelo menu do Editor.
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -58,6 +59,12 @@ namespace SmartChainCity.Cidade
             CameraMapa.PainelEm = PainelEm;
             // ?email= na URL já preenche o e-mail do login (um link de convite, por exemplo).
             campoEmail = SmartChainCity.Servicos.Api.Parametro("email") ?? "";
+            // A fazenda no mapa: no sítio da área rural do jogador (FazendaMapa.cs).
+            fazendaMapa = gameObject.AddComponent<FazendaMapa>();
+            fazendaMapa.cidade = cidade;
+            fazendaMapa.sessao = sessao;
+            fazendaMapa.regiao = FindAnyObjectByType<RegiaoCidade>();
+            fazendaMapa.celular = FindAnyObjectByType<Celular>(FindObjectsInactive.Include);
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -659,6 +666,9 @@ namespace SmartChainCity.Cidade
 
         GUIStyle cartao, preco;
 
+        /// <summary>Leva a câmera do mapa até o lote e abre a ficha dele (o app Fazenda usa para "Ver no mapa").</summary>
+        public void MostrarLote(int lote) => VerLote(lote);
+
         void VerLote(int lote)
         {
             cameraMapa.IrPara(cidade.CentroDoLote(lote), 250f);
@@ -753,7 +763,9 @@ namespace SmartChainCity.Cidade
             }
             var alturaCompra = vende && !NaCarteira(i) ? AlturaCompra(i) : 0;
             var alturaVenda = vende ? AlturaVenda(i) : 0;
-            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0) + alturaCompra + alturaVenda;
+            var alturaFazenda = cidade.EhRural(i) ? AlturaFazenda(i) : 0;
+            if (alturaFazenda > 0) nota = null;
+            var altura = 50 + linhas.Count * 21 + (nota != null ? 44 : 0) + alturaCompra + alturaVenda + alturaFazenda;
             var r = Painel(new Rect(w - 290, Topo, 280, altura));
             GUI.Label(new Rect(r.x + 14, r.y + 10, 220, 22), tituloFicha, titulo);
             if (GUI.Button(new Rect(r.x + r.width - 34, r.y + 8, 24, 24), "×", botao)) Escolher(-1);
@@ -765,8 +777,82 @@ namespace SmartChainCity.Cidade
                 y += 21;
             }
             if (nota != null) GUI.Label(new Rect(r.x + 14, y + 4, r.width - 28, 40), nota, mudo);
-            if (alturaCompra > 0) Compra(new Rect(r.x + 14, r.yMax - alturaCompra - alturaVenda - 6, r.width - 28, alturaCompra), i);
+            if (alturaCompra > 0) Compra(new Rect(r.x + 14, r.yMax - alturaCompra - alturaFazenda - alturaVenda - 6, r.width - 28, alturaCompra), i);
             if (alturaVenda > 0) Venda(new Rect(r.x + 14, r.yMax - alturaVenda - 6, r.width - 28, alturaVenda));
+            if (alturaFazenda > 0) FazendaNoSitio(new Rect(r.x + 14, r.yMax - alturaVenda - alturaFazenda - 6, r.width - 28, alturaFazenda), i);
+        }
+
+        // ---------------------------------------------------------------- a fazenda no sítio (FazendaMapa.cs)
+
+        FazendaMapa fazendaMapa;
+
+        /// <summary>
+        /// O celular só existe na rua: entra no street view na porteira do sítio e abre o app Fazenda.
+        /// </summary>
+        IEnumerator IrAFazenda(int lote)
+        {
+            var regiao = fazendaMapa.regiao;
+            if (!streetView || !regiao || !regiao.SitioDoLote(lote, out var cantos, out var portao)) yield break;
+            // Um pouco para dentro da porteira, olhando o sítio.
+            var dentro = ((cantos[2] + cantos[3]) / 2 - (cantos[0] + cantos[1]) / 2).normalized;
+            var p = portao + dentro * 6f;
+            Escolher(-1);
+            streetView.Entrar(CidadePittsburg.ParaUnity(p.x, CidadePittsburg.AlturaRuas, p.y));
+            yield return null;
+            if (streetView.Ativo && fazendaMapa.celular) fazendaMapa.celular.AbrirApp("fazenda");
+        }
+
+        /// <summary>A altura da parte da fazenda na ficha do sítio (0: o sítio não é do jogador).</summary>
+        float AlturaFazenda(int i)
+        {
+            if (!fazendaMapa || !Logado || !fazendaMapa.Sitios.Contains(i)) return 0;
+            return 8 + 22 + 40 + 34;
+        }
+
+        void FazendaNoSitio(Rect a, int i)
+        {
+            var fm = fazendaMapa;
+            var y = a.y + 8;
+            string titulo0, linha, botaoTexto;
+            int irPara = -1;
+            if (fm.Lote != i)
+            {
+                titulo0 = "Seu sítio";
+                linha = $"A sua fazenda fica no sítio {cidade.Codigo(fm.Lote)}, o primeiro que você comprou.";
+                botaoTexto = "Ver a fazenda";
+                irPara = fm.Lote;
+            }
+            else if (fm.TemFazenda)
+            {
+                var f = fm.Modelo;
+                int prontos = 0, crescendo = 0;
+                foreach (var c in f.Canteiros)
+                {
+                    var e = FazendaMapa.EstadoDoCanteiro(c);
+                    if (e == "pronto") prontos++;
+                    else if (e == "crescendo") crescendo++;
+                }
+                titulo0 = "Sua fazenda";
+                linha = $"Nível {f.Nivel} · {prontos} canteiro{(prontos == 1 ? "" : "s")} pronto{(prontos == 1 ? "" : "s")} para colher, {crescendo} crescendo · {f.Estacao}.";
+                botaoTexto = "Ir à fazenda";
+            }
+            else
+            {
+                titulo0 = "Seu sítio";
+                linha = fm.Modelo != null && fm.Modelo.Lido
+                    ? "Compre a fazenda no app Fazenda: ela fica aqui, com os 4 canteiros e a criação."
+                    : "Abra o app Fazenda: a fazenda fica neste sítio.";
+                botaoTexto = "Ir ao sítio e abrir o app";
+            }
+            GUI.Label(new Rect(a.x, y, a.width, 20), titulo0, titulo);
+            y += 22;
+            GUI.Label(new Rect(a.x, y, a.width, 38), linha, new GUIStyle(mudo) { wordWrap = true });
+            y += 40;
+            if (GUI.Button(new Rect(a.x, y, a.width, 28), botaoTexto, irPara >= 0 ? botao : botaoAzul))
+            {
+                if (irPara >= 0) VerLote(irPara);
+                else StartCoroutine(IrAFazenda(i));
+            }
         }
 
         // ---------------------------------------------------------------- pôr à venda no Mercado (Leilao.cs)
@@ -907,6 +993,13 @@ namespace SmartChainCity.Cidade
             return h;
         }
 
+        /// <summary>Compra o lote; um sítio da área rural comprado pode virar o lugar da fazenda.</summary>
+        IEnumerator ComprarLote()
+        {
+            yield return compra.Comprar(sessao);
+            if (fazendaMapa) fazendaMapa.Atualizar();
+        }
+
         bool PodeEntrarNaFila => compra.Fase != "soon" && (compra.Fila == null || compra.Fila == "expired") && compra.Comprados < compra.Limite;
 
         void Compra(Rect a, int i)
@@ -962,7 +1055,7 @@ namespace SmartChainCity.Cidade
                     if (GUI.Button(new Rect(a.x, y, meio, 28), "Confirmar", botaoAzul))
                     {
                         confirmando = false;
-                        StartCoroutine(compra.Comprar(sessao));
+                        StartCoroutine(ComprarLote());
                     }
                     if (GUI.Button(new Rect(a.x + meio + 8, y, meio, 28), "Cancelar", botao)) confirmando = false;
                     y += 34;
