@@ -7,7 +7,9 @@
 // - Loja: as máquinas e as estruturas, com o que já tem.
 // Tudo que cobra ou não volta atrás pede dois toques: o primeiro mostra o valor, o segundo confirma.
 //
-// PREMISSAS: o visual dos outros apps (modo escuro do iOS, como o app Mercado). A reprodução dos animais fica no mapa web.
+// - Reprodução: o melhor casal de cada espécie (aves: galinha e galo), com 1 milho ou trigo da despensa.
+//
+// PREMISSAS: o visual dos outros apps (modo escuro do iOS, como o app Mercado).
 using System.Collections;
 using System.Linq;
 using SmartChainCity.Servicos;
@@ -94,7 +96,7 @@ namespace SmartChainCity.Cidade
             var precisa = preco.HasValue || confirmar;
             var nome = !pode ? (preco.HasValue && !curto ? $"{rotulo} · {Fazenda.Br(preco.Value)}" : rotulo)
                 : !saldo ? (curto ? "Sem saldo" : $"Sem saldo · {Fazenda.Br(preco.Value)}")
-                : armado ? (preco.HasValue ? (curto ? "Confirmar" : $"Confirmar · {Fazenda.Br(preco.Value)}") : $"Confirmar: {rotulo.ToLowerInvariant()}")
+                : armado ? (preco.HasValue ? (curto ? "Confirmar" : $"Confirmar · {Fazenda.Br(preco.Value)}") : curto ? "Confirmar" : $"Confirmar: {rotulo.ToLowerInvariant()}")
                 : preco.HasValue && !curto ? $"{rotulo} · {Fazenda.Br(preco.Value)}" : rotulo;
             var clicou = GUI.Button(r, nome, ok ? botao : botaoCinza);
             GUI.enabled = antes;
@@ -277,6 +279,24 @@ namespace SmartChainCity.Cidade
                 y += ca.height + 8;
             }
 
+            var casais = f.Casais(System.DateTime.UtcNow);
+            if (casais.Count > 0)
+            {
+                var cr = new Rect(a.x, y, a.width, 30 + casais.Count * 46);
+                GUI.Box(cr, GUIContent.none, cartao);
+                GUI.Label(new Rect(cr.x + 14, cr.y + 8, cr.width - 28, 20), "Reprodução", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
+                var cy = cr.y + 32;
+                foreach (var k in casais)
+                {
+                    var info = k.esperaAte is System.DateTime e ? $"descansa até {e.ToLocalTime():dd/MM HH:mm}" : comida == null ? "precisa de milho ou trigo" : $"gasta 1 {Fazenda.NomeCultura(comida).ToLowerInvariant()}";
+                    GUI.Label(new Rect(cr.x + 14, cy, cr.width - 130, 18), k.rotulo, new GUIStyle(texto) { fontSize = 12 });
+                    GUI.Label(new Rect(cr.x + 14, cy + 18, cr.width - 130, 16), info, new GUIStyle(mudo) { fontSize = 10 });
+                    if (BotaoFazenda(new Rect(cr.xMax - 106, cy + 2, 96, 28), "cruzar" + k.especie, "Cruzar", null, k.esperaAte == null && comida != null && sessao.TemAvatar, true, true)) Fazer(f.Reproduzir(sessao, k, comida));
+                    cy += 46;
+                }
+                y += cr.height + 10;
+            }
+
             GUI.Label(new Rect(a.x, y, a.width, 20), "Comprar animais", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
             y += 26;
             foreach (var r in f.Racas)
@@ -299,7 +319,7 @@ namespace SmartChainCity.Cidade
                     y += 30;
                 }
             }
-            GUI.Label(new Rect(a.x, y, a.width, 30), "Os animais comem milho ou trigo da despensa (plante na Lavoura). A reprodução fica no mapa web por enquanto.", new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
+            GUI.Label(new Rect(a.x, y, a.width, 30), "Os animais comem milho ou trigo da despensa (plante na Lavoura). Cada filhote precisa de lugar na estrutura da espécie.", new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
             return y + 34;
         }
 
