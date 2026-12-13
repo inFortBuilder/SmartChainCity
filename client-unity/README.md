@@ -555,7 +555,6 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- no street view: esperar o ônibus no ponto e embarcar (os pedestres da web fazem isso);
 - a compra de lote e a carteira de verdade.
 
 ### Residencial e Hotel da cidade
@@ -735,9 +734,15 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 - **Corpo:** o manequim da UAL com a cor da roupa sorteada, sem sombra (só o avatar faz sombra).
 - **Quantos:** seguem o FPS. Abaixo de 45 tira 4 (até ficar 4); acima de 55 põe 2 (até 24).
 - **Travessia:** na ponta de uma faixa de pedestre, metade atravessa. Espera no meio-fio até não haver carro andando a menos de 12 m (desiste depois de 8 s) e cruza até a outra calçada. Enquanto atravessa, os carros do `Transito` param para ele (`Pedestres.NaRua` entra nos obstáculos).
-- **Diferente da web, por ora:** na faixa com semáforo o pedestre também só espera a rua livre (os carros já param no vermelho), e ninguém espera o ônibus no ponto.
+- **Ponto de ônibus:** quem passa a menos de 2,5 m da frente de um ponto tem 40% de chance de esperar nele. Cada um fica num lugar da frente do abrigo, longe de quem já espera, e olha para a rua. Quando um ônibus da linha para no ponto com a porta da frente a menos de 10 m, quem espera anda até a porta e entra. Quem espera 45 s sem ônibus volta a andar.
+- **Diferente da web, por ora:** na faixa com semáforo, o pedestre também só espera a rua ficar livre (os carros já param no vermelho).
 
 **Testado no Editor** em 2026-12-13: 16 pedestres em frente ao Residencial; num cruzamento com 7 faixas, em 1 minuto, 6 atravessaram e 1 desistiu depois de esperar, e os carros perto de quem atravessava estavam freando (0,6 a 2,1 m/s). O FPS do Editor nesse cruzamento foi de 19 sem pedestres e 18 com eles. O console ficou sem erros.
+
+**O ponto de ônibus, testado no Editor** em 2026-12-13 no Ponto 01 da Linha 1, com um script do Editor que levava pedestres para perto do ponto:
+- Os pedestres esperaram na frente do abrigo, de frente para a rua.
+- Quando um ônibus parou no ponto, andaram até a porta da frente e entraram. Em uns 10 minutos, 13 embarcaram, e 16 cansaram de esperar e voltaram a andar.
+- O console ficou sem erros.
 
 ### Casas dos jogadores nos lotes
 

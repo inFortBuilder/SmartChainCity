@@ -11,11 +11,14 @@
 // - Na ponta de uma faixa de pedestre, metade atravessa: espera no meio-fio até não haver carro andando a menos de 12 m
 //   da faixa (desiste depois de 8 s) e cruza em linha reta até a outra calçada. Enquanto atravessa, os carros do
 //   Transito param para ele (NaRua).
+// - Passando por um ponto de ônibus (LinhasOnibus.cs), 40% vão esperar nele: cada um num lugar da frente do abrigo,
+//   de frente para a rua, até 45 s. Quando um ônibus da linha para no ponto com a porta da frente a menos de 10 m,
+//   andam até a porta e entram (saem da cena). Quem cansa de esperar volta a andar.
 //
 // PREMISSAS (as da web): até 24 pedestres, 1,1 a 1,5 m/s, raio de 12 a 35 m, somem a 45 m, FPS alvo de 45 a 55; metade
-// atravessa na faixa, rua livre de carros a 12 m, espera de até 8 s. Diferente da web, por ora: na faixa com semáforo o
-// pedestre também só espera a rua livre (os carros param no vermelho de qualquer jeito), e ninguém espera o ônibus no
-// ponto. Só há o manequim masculino nos StreamingAssets.
+// atravessa na faixa, rua livre de carros a 12 m, espera de até 8 s; 40% esperam no ponto (alcance de 2,5 m), até 45 s,
+// e embarcam com a porta a menos de 10 m. Diferente da web, por ora: na faixa com semáforo o pedestre também só espera
+// a rua livre (os carros param no vermelho de qualquer jeito). Só há o manequim masculino nos StreamingAssets.
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -28,12 +31,16 @@ namespace SmartChainCity.Cidade
         public StreetViewCidade streetView;
         public RuaViva rua;
         public Transito transito;
+        public LinhasOnibus linhas;
         public string avatarGlb = "Avatar/avatar-man.glb";
 
         public const int Max = 24, Min = 4, Inicio = 12;
         public const float Perto = 12f, Nasce = 35f, Some = 45f, Olhar = 0.9f, Espaco = 0.9f;
         public const float FpsBaixo = 45f, FpsAlto = 55f, ChanceParar = 0.04f, ChanceConversa = 0.3f;
         public const float ChanceAtravessar = 0.5f, AlcancePonta = 1.2f, CarroPerto = 12f, EsperaMax = 8f;
+        public const float ChanceEmbarcar = 0.4f, AlcancePonto = 2.5f, EsperaPonto = 45f, PortaPerto = 10f;
+        /// <summary>A frente do abrigo, onde se espera (m do centro do ponto, para a rua), e a largura da fila (m).</summary>
+        public const float FrentePonto = 1.0f, FilaPonto = 2.8f;
         static readonly float[] Velocidade = { 1.1f, 1.5f };
         static readonly Color[] Roupas =
         {
@@ -52,6 +59,14 @@ namespace SmartChainCity.Cidade
             public float esperou;
         }
 
+        sealed class Embarque
+        {
+            public int ponto;
+            public Vector2 lugar, porta;
+            public float rumo, esperou;
+            public int fase; // 0 indo ao lugar, 1 esperando, 2 indo à porta
+        }
+
         sealed class Pedestre
         {
             public GameObject go;
@@ -63,7 +78,9 @@ namespace SmartChainCity.Cidade
             public int lado;
             public bool conversando;
             public Travessia travessia;
+            public Embarque embarque;
             public string tentou, ultimaFaixa;
+            public int tentouPonto = -1;
         }
 
         sealed class Ponta
@@ -89,6 +106,11 @@ namespace SmartChainCity.Cidade
         public int NoMeioFio { get { var n = 0; foreach (var p in gente) if (p.travessia != null && p.travessia.esperando) n++; return n; } }
         public int Atravessaram { get; private set; }
         public int Desistiram { get; private set; }
+        /// <summary>Esperando no ponto de ônibus agora.</summary>
+        public int NoPonto { get { var n = 0; foreach (var p in gente) if (p.embarque != null && p.embarque.fase == 1) n++; return n; } }
+        public int IndoAoPonto { get { var n = 0; foreach (var p in gente) if (p.embarque != null && p.embarque.fase == 0) n++; return n; } }
+        public int Embarcaram { get; private set; }
+        public int CansaramDoPonto { get; private set; }
 
         /// <summary>Para testes: fixa o alvo (o FPS volta a mexer depois de 2 s).</summary>
         public void FixarAlvo(int n) => alvo = Mathf.Clamp(n, 0, Max);
@@ -98,6 +120,7 @@ namespace SmartChainCity.Cidade
             if (!rua) rua = FindAnyObjectByType<RuaViva>();
             if (!streetView) streetView = FindAnyObjectByType<StreetViewCidade>();
             if (!transito) transito = FindAnyObjectByType<Transito>();
+            if (!linhas) linhas = FindAnyObjectByType<LinhasOnibus>();
         }
 
         void OnDestroy() => NaRua.Clear();
@@ -126,8 +149,12 @@ namespace SmartChainCity.Cidade
             for (var i = gente.Count - 1; i >= 0; i--)
             {
                 var p = gente[i];
-                var foraDaCalcada = p.travessia == null && g.At(p.pos.x, p.pos.y) != 2;
-                if ((p.pos - eu).magnitude > Some || foraDaCalcada || gente.Count > alvo) Guardar(i);
+                var foraDaCalcada = p.travessia == null && p.embarque == null && g.At(p.pos.x, p.pos.y) != 2;
+                if ((p.pos - eu).magnitude > Some || foraDaCalcada || gente.Count > alvo || p.embarque?.fase == 3)
+                {
+                    if (p.embarque?.fase == 3) Embarcaram++;
+                    Guardar(i);
+                }
             }
             if (gente.Count < alvo && !criando) StartCoroutine(Nascer(g, eu));
 
@@ -153,6 +180,11 @@ namespace SmartChainCity.Cidade
 
         void Andar(Pedestre p, Calcada.Grade g, Vector2 eu, float dt)
         {
+            if (p.embarque != null)
+            {
+                Esperar(p, dt);
+                return;
+            }
             if (p.travessia != null)
             {
                 var t = p.travessia;
@@ -205,6 +237,11 @@ namespace SmartChainCity.Cidade
                 p.espera = 2 + Random.value * 4;
                 p.conversando = Random.value < ChanceConversa;
                 Tocar(p, p.conversando ? "Idle_Talking_Loop" : "Idle_Loop");
+                return;
+            }
+            if (ComecarEmbarque(p))
+            {
+                Tocar(p, "Walk_Loop");
                 return;
             }
             if (ComecarTravessia(p))
@@ -271,6 +308,100 @@ namespace SmartChainCity.Cidade
         /// As pontas das faixas: as duas calçadas de cada lado (meia largura da rua + 0,7 m do centro), só as que caem na
         /// calçada.
         /// </summary>
+        // ------------------------------------------------------------ o ponto de ônibus
+
+        /// <summary>Perto de um ponto de ônibus, decide uma vez se vai esperar nele (40%).</summary>
+        bool ComecarEmbarque(Pedestre p)
+        {
+            if (!linhas || !linhas.Pronto) return false;
+            PontoOnibus perto = null;
+            foreach (var o in linhas.Pontos)
+                if ((LugarNoPonto(o) - p.pos).magnitude < AlcancePonto) { perto = o; break; }
+            if (perto == null)
+            {
+                p.tentouPonto = -1;
+                return false;
+            }
+            if (perto.indice == p.tentouPonto) return false;
+            p.tentouPonto = perto.indice;
+            if (Random.value >= ChanceEmbarcar) return false;
+            // Cada um num lugar da frente do abrigo, de frente para a rua: o mais longe de quem já espera ali (8 sorteios).
+            var paraRua = CidadePittsburg.ParaWeb(perto.transform.position + perto.transform.forward) - CidadePittsburg.ParaWeb(perto.transform.position);
+            var aoLado = new Vector2(-paraRua.y, paraRua.x);
+            var centro = LugarNoPonto(perto);
+            var lugar = centro;
+            var folga = -1f;
+            for (var k = 0; k < 8; k++)
+            {
+                var c = centro + aoLado * ((Random.value - 0.5f) * FilaPonto);
+                var d = float.MaxValue;
+                foreach (var o in gente)
+                    if (o != p && o.embarque != null && o.embarque.ponto == perto.indice) d = Mathf.Min(d, (o.embarque.lugar - c).magnitude);
+                if (d > folga) { folga = d; lugar = c; }
+            }
+            p.embarque = new Embarque { ponto = perto.indice, lugar = lugar, rumo = Mathf.Atan2(paraRua.x, paraRua.y) };
+            return true;
+        }
+
+        /// <summary>Onde se espera no ponto (web): a frente do abrigo, do lado da rua.</summary>
+        public static Vector2 LugarNoPonto(PontoOnibus o) => CidadePittsburg.ParaWeb(o.transform.position + o.transform.forward * FrentePonto);
+
+        void Esperar(Pedestre p, float dt)
+        {
+            var e = p.embarque;
+            if (e.fase == 0)
+            {
+                if (Ir(p, e.lugar, dt))
+                {
+                    e.fase = 1;
+                    p.rumo = e.rumo;
+                    Tocar(p, "Idle_Loop");
+                }
+                return;
+            }
+            if (e.fase == 1)
+            {
+                e.esperou += dt;
+                var bus = OnibusNoPonto(e.ponto, p.pos);
+                if (bus != null)
+                {
+                    e.fase = 2;
+                    e.porta = CidadePittsburg.ParaWeb(bus.portas.Entrada(0));
+                    Tocar(p, "Walk_Loop");
+                }
+                else if (e.esperou > EsperaPonto)
+                {
+                    p.embarque = null;
+                    CansaramDoPonto++;
+                    Tocar(p, "Walk_Loop");
+                }
+                return;
+            }
+            if (e.fase == 2 && Ir(p, e.porta, dt)) e.fase = 3; // entrou: sai da cena no Update
+        }
+
+        /// <summary>O ônibus parado neste ponto com a porta da frente a menos de 10 m, ou null.</summary>
+        LinhasOnibus.Onibus OnibusNoPonto(int ponto, Vector2 pos)
+        {
+            foreach (var o in linhas.Rodando)
+            {
+                if (!o.vivo || o.parado != ponto || !o.portas || !o.go || !o.go.activeInHierarchy) continue;
+                if ((CidadePittsburg.ParaWeb(o.portas.Entrada(0)) - pos).magnitude < PortaPerto) return o;
+            }
+            return null;
+        }
+
+        /// <summary>Anda reto até `alvo`; true ao chegar.</summary>
+        static bool Ir(Pedestre p, Vector2 alvo, float dt)
+        {
+            var falta = alvo - p.pos;
+            var d = falta.magnitude;
+            if (d < 0.25f) return true;
+            p.rumo = Mathf.Atan2(falta.x, falta.y);
+            p.pos += falta / d * Mathf.Min(d, p.velocidade * dt);
+            return false;
+        }
+
         void AcharPontas(Calcada.Grade g)
         {
             pontas.Clear();
@@ -376,6 +507,8 @@ namespace SmartChainCity.Cidade
             p.espera = 0;
             p.conversando = false;
             p.travessia = null;
+            p.embarque = null;
+            p.tentouPonto = -1;
             p.tentou = p.ultimaFaixa = null;
             p.y = CidadePittsburg.AlturaRuas + Calcada.MeioFio;
             p.clipe = null;
