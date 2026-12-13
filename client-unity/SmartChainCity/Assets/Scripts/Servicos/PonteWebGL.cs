@@ -1,5 +1,5 @@
 // O objeto que recebe as respostas do navegador (Plugins/WebGL/SccPonte.jslib), pelo SendMessage do Unity: os
-// eventos do WebSocket do chat e o resultado do lance no leilão (assinado pela carteira do navegador). Só existe no
+// eventos do WebSocket do chat e o resultado das ações do Mercado (assinado pela carteira do navegador). Só existe no
 // build Web; no Editor e no PC, nada passa por aqui.
 using System;
 using UnityEngine;

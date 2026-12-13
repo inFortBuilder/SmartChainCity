@@ -1,5 +1,5 @@
-// Ponte do Unity (build Web) com o navegador: o WebSocket do chat do bairro (o .NET não tem socket no WebGL) e o
-// lance no leilão, assinado pela carteira do navegador. A carteira é a mesma do mapa web: o módulo carteira.js
+// Ponte do Unity (build Web) com o navegador: o WebSocket do chat do bairro (o .NET não tem socket no WebGL), o login
+// com a carteira e as ações do Mercado, assinadas pela carteira do navegador. A carteira é a mesma do mapa web: o módulo carteira.js
 // (MetaMask ou, na máquina local, a carteira de teste no anvil), importado do mesmo servidor. As respostas voltam ao
 // objeto "SccPonte" (PonteWebGL.cs) pelo SendMessage.
 var SccPonte = {
@@ -106,50 +106,22 @@ var SccPonte = {
       .catch(falhou);
   },
 
-  // Lance no leilão (o placeBid do mercado.js): confere o mínimo e o saldo, autoriza o SCITY se faltar e dá o lance.
-  SccLance__deps: ['$scc'],
-  SccLance: function (mercadoPtr, leilaoPtr, valorPtr) {
-    var mercado = UTF8ToString(mercadoPtr);
-    var leilao = BigInt(UTF8ToString(leilaoPtr));
-    var texto = UTF8ToString(valorPtr).trim().replace(',', '.');
-    var abi = [
-      'function currency() view returns (address)',
-      'function minimumBid(uint256 auctionId) view returns (uint256)',
-      'function balanceOf(address) view returns (uint256)',
-      'function allowance(address owner, address spender) view returns (uint256)',
-      'function approve(address spender, uint256 amount) returns (bool)',
-      'function bid(uint256 auctionId, uint256 amount)',
-    ];
-    var E14 = BigInt('100000000000000'), E18 = BigInt('1000000000000000000');
-    var scity = function (wei) { return (Number(wei / E14) / 10000).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); };
+  // As ações do Mercado (comprar, cancelar a venda, lance, encerrar e cancelar o leilão), pelo mercado-acoes.js do site:
+  // as mesmas regras do mercado.js. Responde como o lance ("Lance": "ok|mensagem" ou "erro|mensagem").
+  SccMercado__deps: ['$scc'],
+  SccMercado: function (acaoPtr, mercadoPtr, idPtr, valorPtr, precoPtr) {
+    var acao = UTF8ToString(acaoPtr);
+    var dados = { mercado: UTF8ToString(mercadoPtr), id: UTF8ToString(idPtr), valor: UTF8ToString(valorPtr), preco: UTF8ToString(precoPtr) };
     var importar = new Function('u', 'return import(u)');
-    var c, w, moeda, valor;
-    var feito = function (m) { scc.responder('Lance', 'ok|' + m); };
-    var falhou = function (e) {
-      var m = String((e && (e.shortMessage || e.message)) || e);
-      if (/User rejected|denied/i.test(m)) m = 'Você recusou na carteira.';
-      scc.responder('Lance', 'erro|' + m.split('\n')[0].slice(0, 200));
-    };
-    if (!/^\d+(\.\d{1,18})?$/.test(texto)) return falhou(new Error('Valor do lance inválido.'));
-    var partes = texto.split('.');
-    valor = BigInt(partes[0]) * E18 + BigInt((partes[1] || '').padEnd(18, '0'));
     var params = new URLSearchParams(location.search);
-    var modulo = params.get('carteira') || new URL('../../../docs/proposta-cidade-realista/carteira.js', location.href).href;
-    importar(modulo)
-      .then(function (m) { c = m; return c.connectWallet(); })
-      .then(function (x) { w = x; return c.readContract(w, mercado, abi, 'currency'); })
-      .then(function (x) { moeda = x; return c.readContract(w, mercado, abi, 'minimumBid', [leilao]); })
-      .then(function (minimo) {
-        if (valor < minimo) throw new Error('Lance mínimo agora: ' + scity(minimo) + ' SCITY.');
-        return c.readContract(w, moeda, abi, 'balanceOf', [w.address]);
-      })
-      .then(function (saldo) {
-        if (saldo < valor) throw new Error('Saldo de SCITY insuficiente na carteira.');
-        return c.readContract(w, moeda, abi, 'allowance', [w.address, mercado]);
-      })
-      .then(function (autorizado) { if (autorizado < valor) return c.sendTx(w, moeda, abi, 'approve', [mercado, valor]); })
-      .then(function () { return c.sendTx(w, mercado, abi, 'bid', [leilao, valor]); })
-      .then(function () { feito('Lance de ' + scity(valor) + ' SCITY: você lidera. Se alguém cobrir, o SCITY volta para a sua carteira.'); }, falhou);
+    var modulo = params.get('mercado-acoes') || new URL('../../../docs/proposta-cidade-realista/mercado-acoes.js', location.href).href;
+    importar(modulo).then(function (m) {
+      return m.executar(acao, dados).then(
+        function (feito) { scc.responder('Lance', 'ok|' + feito); },
+        function (e) { scc.responder('Lance', 'erro|' + m.erro(e)); });
+    }).catch(function (e) {
+      scc.responder('Lance', 'erro|' + String((e && e.message) || e).split('\n')[0].slice(0, 200));
+    });
   },
 };
 
