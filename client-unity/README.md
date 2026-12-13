@@ -545,7 +545,7 @@ O console ficou com 0 erros.
 
 **Próximas etapas:**
 - o login pela carteira de verdade (MetaMask no navegador, WalletConnect no PC);
-- a fazenda no mapa (com a região rural) e a reprodução dos animais no app Fazenda;
+- a fazenda no mapa (com a região rural);
 - os outros jogadores no mapa e na rua (o estado da sala);
 - comprar, vender, encerrar e cancelar no Mercado;
 - a carteira no PC (WalletConnect).
@@ -710,13 +710,15 @@ O app Fazenda (broto verde) no celular usa as rotas da fazenda do game-core (`Fa
 
 - **Sem fazenda**: o que o slot da Prefeitura traz e a compra (`POST /v1/farm`, 10.000 THALER).
 - **Lavoura**: a estação (e o quanto ela muda a colheita), o nível com as colheitas que faltam e o botão de subir (`POST /v1/farm/level`) e os 4 canteiros. Cada canteiro mostra o próximo passo: arar (o agricultor ara com o próprio avatar, por 1 de energia; os outros contratam por 10 THALER; os dois precisam da enxada), escolher a semente das culturas do nível, esperar e colher para a despensa.
-- **Criação**: o galinheiro (limpo ou sujo) com a limpeza, a coleta dos ovos e do leite, a chocadeira, os animais (alimentar com o milho ou o trigo da despensa, abater) e a compra de animais, com a estrutura que cada um precisa.
+- **Criação**: o galinheiro (limpo ou sujo) com a limpeza, a coleta dos ovos e do leite, a chocadeira, os animais (alimentar com o milho ou o trigo da despensa, abater), a reprodução e a compra de animais, com a estrutura que cada um precisa.
 - **Loja**: as máquinas e as estruturas, com o preço e o que a fazenda já tem.
 - **Dois toques** em tudo que cobra ou não volta atrás: o primeiro mostra o valor, o segundo confirma. A cobrança tem a chave da operação no servidor, e as mensagens de erro vêm dele.
 
-A reprodução dos animais fica no mapa web por enquanto. Os preços, tempos e riscos são provisórios, à espera do game designer.
+A **reprodução** (`POST /v1/farm/breed`) mostra o melhor casal de cada espécie entre os adultos: galinha e galo nas aves, dois porcos, dois do gado. O cruzamento gasta 1 milho ou trigo da despensa e o casal descansa 3 dias; o cartão mostra até quando. Os preços, tempos e riscos são provisórios, à espera do game designer.
 
 **Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem fazenda com o catálogo real (10 culturas, 7 máquinas, 5 estruturas e 5 animais) e as três abas com uma fazenda de exemplo preenchida só no cliente (os canteiros nos quatro estados, a escolha da semente com a confirmação, o rebanho e a loja). O console ficou sem erros.
+
+A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto, com a confirmação, e o de porcos descansando. O corpo do pedido (`ids`, `avatar_id`, `food`) foi conferido, mas sem chamar o servidor.
 
 ### Noite mais clara
 

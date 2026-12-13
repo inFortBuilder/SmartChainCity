@@ -3,7 +3,7 @@
 //   animais) e, com a fazenda comprada, os 4 canteiros, a estação, o nível e o rebanho;
 // - GET /v1/avatars: a despensa do avatar (o milho e o trigo que os animais comem, os ovos da chocadeira);
 // - lavoura: POST /v1/farm (o slot), /machines, /plots/:i/plow, /plots/:i/plant, /plots/:i/harvest e /level;
-// - criação: POST /v1/farm/structures, /animals, /animals/:id/feed, /collect, /animals/:id/slaughter, /coop/clean e /hatch.
+// - criação: POST /v1/farm/structures, /animals, /animals/:id/feed, /collect, /animals/:id/slaughter, /coop/clean, /hatch e /breed.
 // Toda cobrança tem a chave da operação no servidor: tentar de novo não cobra outra vez. A regra é do servidor; aqui só
 // se mostra e se pede.
 using System;
@@ -17,7 +17,7 @@ namespace SmartChainCity.Cidade
     public sealed class Fazenda
     {
         public sealed class Cultura { public string codigo, tipo; public int nivel; public double dias; }
-        public sealed class Item { public string codigo, rotulo; public decimal preco; public string[] precisa = new string[0]; }
+        public sealed class Item { public string codigo, rotulo; public decimal preco; public string especie; public string[] precisa = new string[0]; }
 
         public sealed class Canteiro
         {
@@ -33,7 +33,7 @@ namespace SmartChainCity.Cidade
             public string id, raca, rotulo;
             public bool adulto, comeuHoje, ouro;
             public int refeicoes, nivel, guardado;
-            public DateTime? morreEm;
+            public DateTime? morreEm, cruzaEm;
         }
 
         public bool Ocupado { get; private set; }
@@ -152,6 +152,48 @@ namespace SmartChainCity.Cidade
         public IEnumerator Chocar(Sessao s) =>
             Pedir(s, "/v1/farm/hatch", Corpo("avatar_id", s.AvatarId), d => Json.Em(d, "golden") is true ? "Nasceu uma galinha dos ovos de ouro!" : "Nasceu um pinto.");
 
+        public IEnumerator Reproduzir(Sessao s, Casal c, string comida)
+        {
+            var corpo = Corpo("avatar_id", s.AvatarId);
+            corpo["ids"] = new List<object> { c.a.id, c.b.id };
+            corpo["food"] = comida;
+            return Pedir(s, "/v1/farm/breed", corpo, d => $"Nasceu: {Racas.Find(r => r.codigo == Json.Texto(d, "baby"))?.rotulo ?? "um filhote"}. O casal descansa 3 dias.");
+        }
+
+        /// <summary>Um casal que pode reproduzir: aves com um galo e uma galinha; porcos e gado, dois da mesma espécie.</summary>
+        public sealed class Casal { public string especie, rotulo; public Animal a, b; public DateTime? esperaAte; }
+
+        public string Especie(Animal a) => Racas.Find(r => r.codigo == a.raca)?.especie ?? a.raca;
+
+        /// <summary>
+        /// O melhor casal de cada espécie, entre os adultos: primeiro os que já podem (sem espera de 3 dias), senão o que
+        /// fica livre antes. A regra é do servidor; aqui só se escolhe o par para mostrar.
+        /// </summary>
+        public List<Casal> Casais(DateTime agora)
+        {
+            var lista = new List<Casal>();
+            DateTime Livre(Animal x) => x.cruzaEm is DateTime d && d > agora ? d : DateTime.MinValue;
+            foreach (var g in Animais.Where(x => x.adulto).GroupBy(Especie))
+            {
+                var ord = g.OrderBy(Livre).ToList();
+                Animal a, b;
+                if (g.Key == "ave")
+                {
+                    a = ord.FirstOrDefault(x => x.raca == "galinha");
+                    b = ord.FirstOrDefault(x => x.raca == "galo");
+                }
+                else
+                {
+                    a = ord.ElementAtOrDefault(0);
+                    b = ord.ElementAtOrDefault(1);
+                }
+                if (a == null || b == null) continue;
+                var espera = Livre(a) > Livre(b) ? Livre(a) : Livre(b);
+                lista.Add(new Casal { especie = g.Key, a = a, b = b, rotulo = $"{a.rotulo} + {b.rotulo}", esperaAte = espera > agora ? espera : (DateTime?)null });
+            }
+            return lista;
+        }
+
         // ------------------------------------------------------------
 
         static Dictionary<string, object> Corpo(string k, object v) => new Dictionary<string, object> { [k] = v };
@@ -197,7 +239,7 @@ namespace SmartChainCity.Cidade
             foreach (var m in Json.Lista(d, "structures")) Estruturas.Add(new Item { codigo = Json.Texto(m, "code"), rotulo = Json.Texto(m, "label"), preco = Moradia.Thaler(Json.Texto(m, "price", "0")) });
             Racas.Clear();
             foreach (var m in Json.Lista(d, "breeds"))
-                Racas.Add(new Item { codigo = Json.Texto(m, "code"), rotulo = Json.Texto(m, "label"), preco = Moradia.Thaler(Json.Texto(m, "price", "0")), precisa = Json.Lista(m, "needs").Select(Convert.ToString).ToArray() });
+                Racas.Add(new Item { codigo = Json.Texto(m, "code"), rotulo = Json.Texto(m, "label"), preco = Moradia.Thaler(Json.Texto(m, "price", "0")), especie = Json.Texto(m, "species", null), precisa = Json.Lista(m, "needs").Select(Convert.ToString).ToArray() });
             var racao = Json.Lista(d, "feed_foods").Select(Convert.ToString).ToList();
             if (racao.Count > 0) { Racao.Clear(); Racao.AddRange(racao); }
 
@@ -254,6 +296,7 @@ namespace SmartChainCity.Cidade
                         ouro = Json.Em(a, "golden") is true,
                         guardado = (int)Json.Numero(a, "stock"),
                         morreEm = Moradia.Data(Json.Texto(a, "dies_at", null)),
+                        cruzaEm = Moradia.Data(Json.Texto(a, "can_breed_at", null)),
                     });
                 foreach (var x in Json.Lista(l, "log").Take(5)) Diario.Add(Json.Texto(x, "text"));
             }
