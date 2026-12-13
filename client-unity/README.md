@@ -555,7 +555,6 @@ O console ficou com 0 erros.
 - a carteira no PC (WalletConnect).
 
 **Ainda não veio da web:**
-- a visita pela sala do interior (o dono e o convidado se veem dentro da casa): as casas já aparecem nos lotes, com o interior da Casa T1;
 - no street view: esperar o ônibus no ponto e embarcar (os pedestres da web fazem isso);
 - a compra de lote e a carteira de verdade.
 
@@ -748,7 +747,7 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 - **Modelo:** a Casa T1 vem de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git. A T2 e a T3 usam o mesmo modelo até terem o próprio. O modelo cresce 30% para o pé-direito ficar com uns 3 m. Sem o arquivo, a casa pronta não aparece. A casa em obra é um tapume laranja.
 - **No lote:** a casa fica na frente do lote, com a fachada a 4 m da divisa e de frente para a rua mais perto. Em lote pequeno, ela encolhe até ocupar 80% dele. A casa tem colisor, então o avatar não a atravessa. Um caminho de concreto de 2,4 m liga a porta à calçada e para no meio-fio.
 - **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados, e o avatar vai para dentro da casa. Para quem não pode entrar, aparece o motivo, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
-- **Ainda não:** a sala do interior no realtime, onde o dono e o convidado se veem dentro da casa.
+- **Dentro:** veja "A casa por dentro" e "A visita", abaixo.
 
 ### A casa por dentro
 
@@ -772,6 +771,24 @@ A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto,
 - Como convidado, a cama mostrou "só o dono e o morador usam a casa". Como dono, a geladeira mostrou a despensa vazia e o banheiro mostrou a higiene e as quatro atividades. Nenhum botão de ação foi apertado.
 - "Sair da casa" levou o avatar de volta à porta, do lado de fora.
 - O console ficou sem erros.
+
+### A visita (a sala do interior)
+
+`SalaInterior.cs` liga a casa à sala `interior` do realtime, uma por lote, como o `interior-mp.js` da web. Ela usa o mesmo cliente mínimo do Colyseus do chat do bairro.
+
+- **Quem entra:** o dono, o morador e os convidados. O realtime pergunta ao world com o token do jogador. Sem convite, o painel avisa "Sem convite para a sala desta casa: os outros não aparecem".
+- **O que vai e vem:** a cada 150 ms, o avatar manda onde está, no espaço do modelo da casa, com o andar (`level`), o rumo e a pose (`idle`, `walk`, `run` ou `sit`). Depois pergunta `peers` e recebe os outros.
+- **Os outros:** aparecem com o avatar e o nome em cima, e o dono leva "(dono)". Cada um anda, para ou fica sentado no próprio andar. Na escada, o avatar fica no degrau.
+- **Painel "Aqui dentro":** mostra quantos estão na casa, quem está com você, as últimas falas e o campo do chat (Enter envia). O chat tem a mesma moderação do bairro.
+- **No realtime:** a sala ganhou o campo `level` (o andar, de 0 a 7) e a mensagem `peers`, como a do bairro. O mapa web, que lê o estado da sala, continua igual.
+
+**Testado no Editor** em 2026-12-13 na Casa T1 do lote 57044, com um bot que entrou na sala como o dono. O bot usou um token local assinado no teste, e o Unity usou outro token do dono, pelo mesmo caminho.
+- Com o token da conta de teste, que não é convidada, a sala recusou, e o painel mostrou o aviso.
+- Com o token do dono, o painel mostrou "Aqui dentro: 2 pessoas" e "Com você: Bot Dona (dono)".
+- O bot apareceu andando na sala de estar e depois sentado no sofá, de frente para a mesa de centro.
+- O chat foi nos dois sentidos: o Unity recebeu "Oi! Bem-vindo à casa." e o bot recebeu "Oi, Dona! Casa linda.".
+- Quando o bot saiu, o painel voltou a "1 pessoa".
+- O console ficou sem erros. No realtime, o vitest passou 24 testes (2 pulados, como antes).
 
 **Testado no Editor** em 2026-12-13, na Casa T1 do lote 57044 (bairro 195), uma das duas casas prontas do banco local. A casa apareceu de frente para a rua, com o caminho até a calçada. Na porta apareceu "E Entrar: Casa T1". A conta de teste, que não é dona da casa, recebeu "Este imóvel é de outra pessoa". O console ficou sem erros.
 

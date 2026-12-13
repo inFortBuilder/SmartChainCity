@@ -17,6 +17,10 @@
 // (comer da despensa), o fogão (cozinhar), as camas (dormir 8 h ou cochilar 4 h) e o banheiro e o lavabo (as atividades
 // de higiene). Só o dono e o morador usam a casa; o convidado só olha.
 //
+// A visita (o interior-mp.js da web): quem está na casa entra na sala "interior" do realtime (SalaInterior.cs, uma por
+// lote). Cada um manda onde está no espaço do modelo, com o andar e a pose, e vê os outros: o avatar com o nome em cima
+// (o dono com "(dono)"), andando, parado ou sentado. O painel "Aqui dentro" tem o chat de quem está na casa.
+//
 // PREMISSAS (as da web): alturas dos andares tiradas da fachada; a mesma planta para a T1, a T2 e a T3; o alcance do E
 // de 0,8 m (no espaço do modelo).
 using System;
@@ -42,6 +46,7 @@ namespace SmartChainCity.Cidade
 
         public static bool Dentro { get; private set; }
         public static bool PainelAberto { get; private set; }
+        public string avatarGlb = "Avatar/avatar-man.glb";
 
         static readonly float[] Niveis = { 0.02f, 2.36f, 4.42f };
         static readonly float[] Forros = { 2.3f, 4.36f, 6.25f };
@@ -162,6 +167,30 @@ namespace SmartChainCity.Cidade
         bool emCena;
         Coroutine cena;
 
+        sealed class Visitante
+        {
+            public string id, nome, pose = "idle", clipe;
+            public int nivel;
+            public Vector2 pos, alvo;
+            public float rot, rotAlvo;
+            public GameObject avatar;
+            public Animation anim;
+            public TextMesh rotulo;
+            public bool carregando;
+        }
+
+        SalaInterior sala;
+        int lote = -1;
+        readonly Dictionary<string, Visitante> visitantes = new Dictionary<string, Visitante>();
+        GLTFast.GltfImport gltfAvatar;
+        bool carregandoAvatar;
+        string textoChat = "";
+
+        /// <summary>Os outros na casa agora (a sala do interior).</summary>
+        public int Visitantes => visitantes.Count;
+        public IEnumerable<string> NomesVisitantes => visitantes.Values.Select(v => $"{v.nome} andar {v.nivel} {v.pose}");
+        public SalaInterior Sala => sala;
+
         Moradia M => celular ? celular.Moradia : null;
         Mercado Me => celular ? celular.Mercado : null;
         bool PodeUsar => papel != "guest";
@@ -175,7 +204,7 @@ namespace SmartChainCity.Cidade
         // ------------------------------------------------------------ entrar e sair
 
         /// <summary>Entra na casa (depois de o world liberar a visita). `papel`: owner, tenant ou guest.</summary>
-        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora)
+        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora, int lote)
         {
             if (!streetView || !streetView.jogador || Dentro) return;
             if (!raiz) Montar();
@@ -200,6 +229,16 @@ namespace SmartChainCity.Cidade
                 if (M != null) StartCoroutine(M.Atualizar(Sessao.Atual));
                 if (Me != null) StartCoroutine(Me.Atualizar(Sessao.Atual));
             }
+            // A visita: a sala do interior do lote, com quem mais estiver na casa.
+            this.lote = lote;
+            if (!sala)
+            {
+                sala = gameObject.AddComponent<SalaInterior>();
+                sala.Pares += Recebeu;
+                sala.Onde = Onde;
+            }
+            var s = Sessao.Atual;
+            sala.Entrar(lote, string.IsNullOrEmpty(s?.Profissao) ? "Jogador" : s.Profissao, s && s.Logado ? s.Token : null);
         }
 
         /// <summary>Sai para a porta, do lado de fora, de frente para a rua.</summary>
@@ -211,6 +250,11 @@ namespace SmartChainCity.Cidade
             uso = null;
             PainelAberto = false;
             if (raiz) raiz.gameObject.SetActive(false);
+            if (sala) sala.Sair();
+            foreach (var v in visitantes.Values) if (v.avatar) Destroy(v.avatar);
+            visitantes.Clear();
+            textoChat = "";
+            lote = -1;
             if (streetView && streetView.jogador && streetView.Ativo)
             {
                 Teleportar(streetView.jogador, portaFora + Vector3.up * 0.1f);
@@ -256,6 +300,7 @@ namespace SmartChainCity.Cidade
                 p.k += ((p.aberta ? 1 : 0) - p.k) * passo;
                 p.pivo.localRotation = Quaternion.Euler(0, p.k * p.giro, 0);
             }
+            Visitas();
             if (emCena) return;
 
             var kb = Keyboard.current;
@@ -290,6 +335,122 @@ namespace SmartChainCity.Cidade
             PainelAberto = uso != null;
             if (e && perto != null && uso == null) Usar(perto);
             if (uso != null && kb != null && kb.escapeKey.wasPressedThisFrame) uso = null;
+        }
+
+        // ------------------------------------------------------------ a visita (a sala do interior)
+
+        /// <summary>Onde o avatar está, para a sala: no espaço do modelo, com o andar, o rumo e a pose.</summary>
+        Dictionary<string, object> Onde()
+        {
+            if (!Dentro || !raiz || !streetView || !streetView.jogador) return null;
+            var j = streetView.jogador;
+            var l = raiz.InverseTransformPoint(j.transform.position);
+            var rot = Mathf.Repeat(-j.transform.eulerAngles.y * Mathf.Deg2Rad + Mathf.PI, Mathf.PI * 2) - Mathf.PI;
+            return new Dictionary<string, object>
+            {
+                ["x"] = Math.Round(-l.x, 2), ["z"] = Math.Round(l.z, 2), ["rot"] = Math.Round(rot, 3), ["level"] = NivelDe(l.y),
+                ["pose"] = sentado != null ? "sit" : j.Velocidade > 2.5f ? "run" : j.Velocidade > 0.2f ? "walk" : "idle",
+            };
+        }
+
+        void Recebeu(List<object> lista)
+        {
+            var vivos = new HashSet<string>();
+            foreach (var p in lista)
+            {
+                var id = Json.Texto(p, "id");
+                if (string.IsNullOrEmpty(id)) continue;
+                vivos.Add(id);
+                var alvo = new Vector2((float)Json.Numero(p, "x"), (float)Json.Numero(p, "z"));
+                if (!visitantes.TryGetValue(id, out var v))
+                {
+                    v = new Visitante { id = id, pos = alvo, rot = (float)Json.Numero(p, "rot") };
+                    visitantes[id] = v;
+                }
+                v.nome = Json.Texto(p, "name", "Visitante") + (Json.Texto(p, "role") == "owner" ? " (dono)" : "");
+                v.alvo = alvo;
+                v.rotAlvo = (float)Json.Numero(p, "rot");
+                v.pose = Json.Texto(p, "pose", "idle");
+                v.nivel = Mathf.Clamp((int)Json.Numero(p, "level"), 0, Niveis.Length - 1);
+            }
+            foreach (var id in visitantes.Keys.Where(k => !vivos.Contains(k)).ToList())
+            {
+                if (visitantes[id].avatar) Destroy(visitantes[id].avatar);
+                visitantes.Remove(id);
+            }
+        }
+
+        /// <summary>Os outros na casa: suaviza a posição, põe no chão do andar (ou no degrau) e escolhe a animação.</summary>
+        void Visitas()
+        {
+            var k = 1 - Mathf.Exp(-10f * Time.deltaTime);
+            var cam = Camera.main;
+            foreach (var v in visitantes.Values)
+            {
+                var gap = (v.alvo - v.pos).magnitude;
+                v.pos = gap > 3f ? v.alvo : Vector2.Lerp(v.pos, v.alvo, k);
+                v.rot = Mathf.LerpAngle(v.rot * Mathf.Rad2Deg, v.rotAlvo * Mathf.Rad2Deg, k) * Mathf.Deg2Rad;
+                if (!v.avatar)
+                {
+                    if (!v.carregando) StartCoroutine(CriarVisitante(v));
+                    continue;
+                }
+                // O chão: o do andar, ou o degrau da escada (o raio de cima do andar para baixo).
+                var y = Niveis[v.nivel];
+                if (v.pose != "sit")
+                {
+                    var de = Mundo(v.pos.x, Niveis[v.nivel] + 1.2f, v.pos.y);
+                    if (Physics.Raycast(de, Vector3.down, out var hit, 2.4f * Escala, ~0, QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(raiz))
+                        y = raiz.InverseTransformPoint(hit.point).y;
+                }
+                v.avatar.transform.SetPositionAndRotation(Mundo(v.pos.x, y, v.pos.y), Quaternion.Euler(0, -v.rot * Mathf.Rad2Deg, 0));
+                var clipe = v.pose == "sit" ? "Sitting_Idle_Loop" : v.pose == "run" ? "Jog_Fwd_Loop" : v.pose == "walk" || gap > 0.15f ? "Walk_Loop" : "Idle_Loop";
+                if (v.anim != null && v.clipe != clipe && v.anim[clipe] != null)
+                {
+                    v.anim.CrossFade(clipe, 0.25f);
+                    v.clipe = clipe;
+                }
+                v.rotulo.text = v.nome;
+                if (cam) v.rotulo.transform.rotation = Quaternion.LookRotation(v.rotulo.transform.position - cam.transform.position);
+            }
+        }
+
+        IEnumerator CriarVisitante(Visitante v)
+        {
+            v.carregando = true;
+            if (gltfAvatar == null && !carregandoAvatar)
+            {
+                carregandoAvatar = true;
+                var url = System.IO.Path.Combine(Application.streamingAssetsPath, avatarGlb);
+                var g = new GLTFast.GltfImport();
+                var tarefa = g.Load(url.Contains("://") ? url : "file://" + url, new GLTFast.ImportSettings { AnimationMethod = GLTFast.AnimationMethod.Legacy });
+                while (!tarefa.IsCompleted) yield return null;
+                if (tarefa.Result) gltfAvatar = g;
+                else Debug.LogWarning($"[Casa] o avatar dos visitantes não carregou ({url}).");
+                carregandoAvatar = false;
+            }
+            while (carregandoAvatar) yield return null;
+            if (gltfAvatar == null || !visitantes.ContainsValue(v) || !raiz) { v.carregando = false; yield break; }
+            var go = new GameObject($"Visitante {v.nome}");
+            go.transform.SetParent(raiz, true);
+            go.transform.localScale = Vector3.one / Escala; // o avatar no tamanho de verdade, dentro da casa escalada
+            var inst = gltfAvatar.InstantiateMainSceneAsync(go.transform);
+            while (!inst.IsCompleted) yield return null;
+            v.carregando = false;
+            if (!visitantes.ContainsValue(v)) { Destroy(go); yield break; }
+            v.avatar = go;
+            v.anim = go.GetComponentInChildren<Animation>();
+            if (v.anim != null) foreach (AnimationState s in v.anim) s.wrapMode = WrapMode.Loop;
+            var nome = new GameObject("Nome");
+            nome.transform.SetParent(go.transform, false);
+            nome.transform.localPosition = new Vector3(0, 2.1f, 0);
+            v.rotulo = nome.AddComponent<TextMesh>();
+            v.rotulo.anchor = TextAnchor.LowerCenter;
+            v.rotulo.alignment = TextAlignment.Center;
+            v.rotulo.characterSize = 0.02f;
+            v.rotulo.fontSize = 64;
+            v.rotulo.fontStyle = FontStyle.Bold;
+            v.rotulo.color = new Color(1f, 0.9f, 0.54f);
         }
 
         void Usar(Ponto p)
@@ -993,6 +1154,7 @@ namespace SmartChainCity.Cidade
             var topo = new Rect(Screen.width / 2f - 170 * esc, 70 * esc, 340 * esc, 30 * esc);
             GUI.Label(topo, $"{titulo} · {(Andar == 0 ? "térreo" : Andar + "º andar")}", new GUIStyle(sAviso) { normal = { background = VisualCelular.Fatia(15, new Color(0.2f, 0.45f, 0.36f, 0.92f)).normal.background, textColor = Color.white }, fontSize = Mathf.RoundToInt(13 * esc) });
             if (uso != null) { Painel(uso); return; }
+            AquiDentro();
             var texto = Time.time < avisoAte ? aviso : sentado != null ? "Andar (W A S D) levanta" : perto?.rotulo();
             if (texto == null) return;
             var tecla = Time.time >= avisoAte && perto != null && sentado == null;
@@ -1000,6 +1162,58 @@ namespace SmartChainCity.Cidade
             var r = new Rect(Screen.width / 2f - w / 2, Screen.height - 74 * esc, w, 38 * esc);
             if (GUI.Button(r, (tecla ? "      " : "") + texto, sAviso) && tecla) Usar(perto);
             if (tecla) GUI.Label(new Rect(r.x + 10 * esc, r.y + 7 * esc, 24 * esc, 24 * esc), "E", sTecla);
+        }
+
+        /// <summary>O painel "Aqui dentro": quantos estão na casa e o chat deles.</summary>
+        void AquiDentro()
+        {
+            if (!sala) return;
+            if (!sala.Conectado)
+            {
+                // Conectando ou sem convite: só o aviso, numa caixa do tamanho do texto.
+                if (string.IsNullOrEmpty(sala.Estado)) return;
+                var lw0 = 276 * esc;
+                var alto = sTexto.CalcHeight(new GUIContent(sala.Estado), lw0) + 20 * esc;
+                var r0 = new Rect(Screen.width - lw0 - 38 * esc, Screen.height - alto - 14 * esc, lw0 + 24 * esc, alto);
+                GUI.Box(r0, GUIContent.none, sCartao);
+                GUI.Label(new Rect(r0.x + 12 * esc, r0.y + 10 * esc, lw0, alto - 20 * esc), sala.Estado, sTexto);
+                return;
+            }
+            var w = 300 * esc;
+            var h = 196 * esc;
+            var r = new Rect(Screen.width - w - 14 * esc, Screen.height - h - 14 * esc, w, h);
+            GUI.Box(r, GUIContent.none, sCartao);
+            var x = r.x + 12 * esc;
+            var lw = w - 24 * esc;
+            var total = visitantes.Count + 1;
+            var cabeca = $"Aqui dentro: {total} {(total == 1 ? "pessoa" : "pessoas")}";
+            GUI.Label(new Rect(x, r.y + 8 * esc, lw, 20 * esc), cabeca, new GUIStyle(sTexto) { fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip });
+            var y = r.y + 30 * esc;
+            var pequeno = new GUIStyle(sTexto) { fontSize = Mathf.RoundToInt(12 * esc), wordWrap = false, clipping = TextClipping.Clip };
+            var nomes = visitantes.Values.Select(v => v.nome).ToList();
+            if (nomes.Count > 0)
+            {
+                GUI.Label(new Rect(x, y, lw, 16 * esc), "Com você: " + string.Join(", ", nomes), new GUIStyle(pequeno) { normal = { textColor = new Color(1f, 0.9f, 0.54f) } });
+                y += 18 * esc;
+            }
+            var linhas = sala.Linhas.Skip(Math.Max(0, sala.Linhas.Count - 5)).ToList();
+            foreach (var l in linhas)
+            {
+                var t = l.sistema ? l.texto : $"{l.hora} {(l.minha ? "Você" : l.nome)}: {l.texto}";
+                GUI.Label(new Rect(x, y, lw, 16 * esc), t, new GUIStyle(pequeno) { normal = { textColor = l.sistema ? new Color(0.66f, 0.66f, 0.7f) : l.minha ? new Color(0.6f, 0.9f, 0.75f) : new Color(0.9f, 0.9f, 0.88f) } });
+                y += 17 * esc;
+            }
+            if (!sala.Conectado) return;
+            var campo = new Rect(x, r.yMax - 36 * esc, lw - 74 * esc, 26 * esc);
+            var enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "chatCasa";
+            GUI.SetNextControlName("chatCasa");
+            textoChat = GUI.TextField(campo, textoChat ?? "", 200);
+            if (GUI.Button(new Rect(campo.xMax + 6 * esc, campo.y, 68 * esc, 26 * esc), "Enviar", sBotao) || enter)
+            {
+                sala.Enviar(textoChat);
+                textoChat = "";
+                if (enter) Event.current.Use();
+            }
         }
 
         void Painel(Ponto p)

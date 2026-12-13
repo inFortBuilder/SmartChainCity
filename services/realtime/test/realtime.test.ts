@@ -332,4 +332,27 @@ describe('sala do interior', () => {
     await waitFor(() => visitors(dono).size === 1);
     await dono.leave();
   });
+
+  it('peers: o cliente Unity recebe os outros da casa com o andar', async () => {
+    const dono = await enter(OWNER, { name: 'Dona' });
+    const conv = await enter(GUEST, { name: 'Amigo' });
+    await waitFor(() => visitors(dono).size === 2);
+    conv.send('move', { x: 1.5, z: -2.0, rot: 3.1, pose: 'sit', level: 2 });
+    await waitFor(() => visitors(dono).get(conv.sessionId)?.pose === 'sit');
+    const got = messages(dono, 'peers');
+    dono.send('peers');
+    await waitFor(() => got.length === 1);
+    const list = got[0]!.players as Record<string, unknown>[];
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: conv.sessionId, name: 'Amigo', role: 'guest', pose: 'sit', level: 2 });
+    expect(list[0]!.x as number).toBeCloseTo(1.5);
+    // Andar fora da faixa volta para o térreo.
+    conv.send('move', { x: 1.5, z: -2.0, pose: 'walk', level: 99 });
+    await waitFor(() => visitors(dono).get(conv.sessionId)?.pose === 'walk');
+    dono.send('peers');
+    await waitFor(() => got.length === 2);
+    expect((got[1]!.players as Record<string, unknown>[])[0]).toMatchObject({ level: 0 });
+    await conv.leave();
+    await dono.leave();
+  });
 });
