@@ -65,6 +65,12 @@ namespace SmartChainCity.Cidade
         public int Arvores { get; private set; }
         public int TriangulosCalcada { get; private set; }
 
+        /// <summary>A grade da calçada em volta do avatar (coordenadas web), para os pedestres andarem nela.</summary>
+        public Calcada.Grade Grade { get; private set; }
+
+        /// <summary>As faixas de pedestre da grade atual.</summary>
+        public List<Calcada.Faixa> ListaFaixas { get; private set; } = new List<Calcada.Faixa>();
+
         Task<Resultado> tarefa;
         Vector2 centro = new Vector2(float.NaN, float.NaN);
         GameObject raiz;
@@ -82,6 +88,10 @@ namespace SmartChainCity.Cidade
 
         void Start()
         {
+            // Os pedestres andam na grade desta calçada.
+            var ped = gameObject.AddComponent<Pedestres>();
+            ped.rua = this;
+            ped.streetView = streetView;
             raiz = new GameObject("Rua em volta do avatar");
             raiz.transform.SetParent(transform, false);
             mfCalcada = Parte("Calcada", new[] { calcada, guia }, true, out colisor);
@@ -318,6 +328,8 @@ namespace SmartChainCity.Cidade
             Trocar(mfTroncos, troncos.Malha("Troncos", false));
             Trocar(mfCopas, copas.Malha("Copas", true));
 
+            Grade = r.grade;
+            ListaFaixas = r.faixas;
             Faixas = r.faixas.Count;
             Postes = r.postes.Count;
             Arvores = r.arvores.Count;
