@@ -245,6 +245,18 @@ namespace SmartChainCity.Cidade
                             return Uniao(Uniao(d, Bola(x, y, 9, 19, 1.8f)), Bola(x, y, 16, 19, 1.8f));
                         }, branco, true),
                     });
+                case "fazenda":
+                    // O broto: o caule, as duas folhas (lentes entre dois círculos) e a linha da terra, no verde-oliva do campo.
+                    return (Css160(0xD9F99D, 0x65A30D), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var folhaE = Inter(Bola(x, y, 6.5f, 13.5f, 5f), Bola(x, y, 11f, 8.5f, 5f));
+                            var folhaD = Inter(Bola(x, y, 17.5f, 10.5f, 5.5f), Bola(x, y, 12.5f, 5f, 5.5f));
+                            var caule = Linha(x, y, 12, 19.5f, 12, 9.5f);
+                            return Uniao(Uniao(Uniao(caule, folhaE), folhaD), Linha(x, y, 4.5f, 19.8f, 19.5f, 19.8f));
+                        }, branco, true),
+                    });
                 default:
                     return (Liso(Color.gray), new Camada[0]);
             }

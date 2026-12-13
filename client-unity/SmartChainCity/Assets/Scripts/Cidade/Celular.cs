@@ -356,6 +356,7 @@ namespace SmartChainCity.Cidade
                 case "prefeitura": Prefeitura(area); break;
                 case "moradia": MoradiaApp(area); break;
                 case "mercado": MercadoApp(area); break;
+                case "fazenda": FazendaApp(area); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
@@ -405,7 +406,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja"), ("moradia", "Casa"), ("mercado", "Mercado") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja"), ("moradia", "Casa"), ("mercado", "Mercado"), ("fazenda", "Fazenda") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
@@ -468,6 +469,7 @@ namespace SmartChainCity.Cidade
             if (id == "banco" && aba != null) abaBanco = aba;
             if (id == "moradia" && aba != null) abaCasa = aba;
             if (id == "mercado" && aba != null) abaMercado = aba;
+            if (id == "fazenda" && aba != null) abaFazenda = aba;
         }
 
         void Abrir(string id)
@@ -480,6 +482,7 @@ namespace SmartChainCity.Cidade
             if (id == "trabalho") StartCoroutine(turno.Atualizar(sessao));
             if (id == "moradia") AbrirMoradia();
             if (id == "mercado") AbrirMercado();
+            if (id == "fazenda") AbrirFazenda();
             if (id == "banco")
             {
                 banco.Mensagem = null;
