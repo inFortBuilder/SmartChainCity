@@ -434,7 +434,7 @@ namespace SmartChainCity.Cidade
             y += 36;
             if (!string.IsNullOrEmpty(s.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 48), s.Mensagem, texto);
             y += 4;
-            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "A carteira de verdade (MetaMask), o turno, a fazenda e a moradia chegam nas próximas etapas.", mudo);
+            GUI.Label(new Rect(a.x, a.yMax - 46, a.width, 46), "O trabalho, a casa, o mercado e a fazenda ficam no celular (C). A carteira de verdade (MetaMask) chega numa próxima etapa.", mudo);
         }
 
         Texture2D fundoBarra, cheioBarra;

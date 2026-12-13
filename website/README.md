@@ -27,7 +27,9 @@ Sem o indexer, os anúncios de exemplo |
 
 O roadmap da home não tem lista própria: `src/lib/Roadmap.php` lê o [ROADMAP.md](../ROADMAP.md) a cada página. Cada `## Etapa N` vira uma placa, e cada linha das tabelas que começa com um marcador vira uma entrega com o estado dela: ✅ pronto, 🟡 em andamento, ⏳ a fazer, ↪ substituído. A etapa fica "Concluído" quando tudo está pronto ou substituído, "Em andamento" quando algo começou e, sem nada começado, aparece apagada. O cartão mostra a barra com quantas entregas estão prontas, as seis primeiras (as prontas antes) e as outras em "Mais N".
 
-Para atualizar o site, troque o marcador do épico no ROADMAP.md, no mesmo PR que fecha o trabalho. O CI confere a leitura (`php website/tests/roadmap.php`) sempre que o ROADMAP.md muda.
+Em cima das placas, a linha "Atualizado em" mostra a última entrega: vem da linha `**Última atualização:** AAAA-MM-DD — texto` do ROADMAP.md (`Roadmap::updated()`).
+
+Para atualizar o site, troque o marcador do épico no ROADMAP.md e a linha da última atualização, no mesmo PR que fecha o trabalho. O CI confere a leitura (`php website/tests/roadmap.php`) sempre que o ROADMAP.md muda.
 
 ## API JSON
 

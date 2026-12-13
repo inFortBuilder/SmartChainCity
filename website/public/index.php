@@ -4,6 +4,7 @@ require __DIR__ . '/../src/bootstrap.php';
 
 $stats    = GameData::stats();
 $roadmap  = Roadmap::stages();
+$updated  = Roadmap::updated();
 $team     = require __DIR__ . '/../src/data/team.php';
 $partners = require __DIR__ . '/../src/data/partners.php';
 $token    = cfg('chain.token_address');
@@ -88,6 +89,12 @@ partial('header');
   <div class="container">
     <h2 class="section-title">Roadmap</h2>
     <p class="section-sub">A evolução do desenvolvimento da cidade, etapa por etapa.</p>
+    <?php if ($updated): ?>
+      <p class="road-updated">
+        <time datetime="<?= e($updated['date']) ?>">Atualizado em <?= e(date('d/m/Y', strtotime($updated['date']))) ?></time>:
+        <?= e($updated['text']) ?>.
+      </p>
+    <?php endif; ?>
     <ol class="road">
       <?php
       $rotulo = ['done' => 'pronto', 'doing' => 'em andamento', 'todo' => 'a fazer', 'replaced' => 'substituído'];

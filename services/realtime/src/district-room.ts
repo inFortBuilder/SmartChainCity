@@ -83,6 +83,8 @@ export class DistrictRoom extends Room {
   maxMessagesPerSecond = 40;
   private readonly moves = new RateLimiter(10, 15);
   private readonly chats = new RateLimiter(1, 3);
+  /** Pedidos de `peers` (o cliente Unity pergunta a cada 200 ms): até 8 por segundo. */
+  private readonly peerAsks = new RateLimiter(8, 10);
   private readonly accounts = new Map<string, string>();
 
   async onAuth(_client: Client, options: { city?: unknown; district?: unknown }, context: AuthContext) {
@@ -148,6 +150,18 @@ export class DistrictRoom extends Room {
       if (typeof skin === 'string' && SKINS.has(skin)) p.skin = skin;
     });
 
+    // Quem está na sala, numa mensagem só (os outros, sem o próprio): para clientes sem o decodificador do estado
+    // do Colyseus (o Unity). Os mesmos campos do Player; o web segue lendo o estado.
+    this.onMessage('peers', (client) => {
+      if (!this.peerAsks.take(client.sessionId)) return;
+      const list: Record<string, unknown>[] = [];
+      this.state.players.forEach((p, id) => {
+        if (id === client.sessionId) return;
+        list.push({ id, name: p.name, x: p.x, z: p.z, rot: p.rot, mode: p.mode, speed: p.speed, skin: p.skin, vehicle: p.vehicle, carX: p.carX, carZ: p.carZ, carRot: p.carRot });
+      });
+      client.send('peers', { players: list });
+    });
+
     registerChat(this, {
       mutes: deps.mutes,
       log: deps.log,
@@ -176,6 +190,7 @@ export class DistrictRoom extends Room {
     this.accounts.delete(client.sessionId);
     this.moves.forget(client.sessionId);
     this.chats.forget(client.sessionId);
+    this.peerAsks.forget(client.sessionId);
   }
 
   onDispose() {

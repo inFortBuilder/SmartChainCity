@@ -251,6 +251,8 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .road-item--replaced::before { content: '↪'; background: #e3e7ea; color: #6b757d; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .road-more summary { cursor: pointer; font-weight: 700; color: var(--navy); padding: 4px 0; }
+.road-updated { text-align: center; margin: -28px auto 32px; max-width: 720px; font-size: .95rem; color: var(--navy); }
+.road-updated time { font-weight: 700; }
 .road-legend { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 28px 0 0; padding: 0; font-size: .95rem; }
 
 /* Trailer com moldura de madeira */
