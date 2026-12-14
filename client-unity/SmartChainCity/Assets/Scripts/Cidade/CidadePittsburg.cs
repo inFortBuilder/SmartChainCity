@@ -52,6 +52,8 @@ namespace SmartChainCity.Cidade
 
         public const float AlturaLotes = 3f;
         public const float AlturaRuas = 1.25f;
+        /// <summary>O asfalto das ruas (o mesmo do anel das rotatórias, RotatoriaAnel.mat).</summary>
+        public static readonly Color CorAsfalto = new Color(0.2f, 0.2f, 0.22f);
         public const int Pontos = 16;
         const float CelulaGrade = 150f;
 
@@ -193,6 +195,16 @@ namespace SmartChainCity.Cidade
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = true;
             }
+            // O asfalto das ruas no tom do anel das rotatórias e das pistas do Centro de Convenções (o cinza claro do GLB
+            // parecia concreto, e a pintura branca sumia nele).
+            if (Camadas.TryGetValue("roads", out var camadaRuas))
+                foreach (var r in camadaRuas.GetComponentsInChildren<Renderer>())
+                    foreach (var m in r.sharedMaterials)
+                    {
+                        if (!m) continue;
+                        if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", CorAsfalto);
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", CorAsfalto);
+                    }
 
             // 3) Lotes, rotatórias e o Centro Administrativo.
             Etapa = "Montando os lotes...";
@@ -750,6 +762,8 @@ namespace SmartChainCity.Cidade
         public bool Bloqueado(float x, float z)
         {
             if (Ruas != null && Ruas.Anel(x, z) == false) return true;
+            // A boca da pista de acesso ao Centro de Convenções: sem calçada, árvore nem poste (os carros entram por ela).
+            if (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.NaBoca(x, z)) return true;
             var c = CivicoInfo;
             if (c?.centro == null || c.modelo?.tamanho_m == null || c.modelo.tamanho_m.Length < 3) return false;
             float dx = x - c.centro[0], dz = z - c.centro[1];
@@ -826,21 +840,10 @@ namespace SmartChainCity.Cidade
         public bool NaPaisagem(float x, float z) => TemPaisagem && AreaPaisagem.Contains(new Vector2(x, z));
 
         /// <summary>
-        /// O ponto (web) está numa das duas pistas da pista de acesso (o carro do jogador anda nela): da rua até a entrada,
-        /// a até 9 m do eixo, fora do canteiro central (PaisagemConvencoes: o canteiro vai de 10 m do início a 14 m do fim).
+        /// O ponto (web) é chão de carro do Centro de Convenções: as duas pistas do acesso (fora do canteiro), o pátio da
+        /// entrada e os corredores e as vagas do estacionamento (PaisagemConvencoes.Dirigivel).
         /// </summary>
-        public bool NaPistaDeAcesso(float x, float z)
-        {
-            var p = ConvencoesInfo?.acesso;
-            if (p?.de == null || p.de.Length < 2 || p.ate == null || p.ate.Length < 2) return false;
-            float dx = p.ate[0] - p.de[0], dz = p.ate[1] - p.de[1];
-            var comp = Mathf.Sqrt(dx * dx + dz * dz);
-            if (comp < 1) return false;
-            float ux = dx / comp, uz = dz / comp, px = x - p.de[0], pz = z - p.de[1];
-            float ao = px * ux + pz * uz, lado = Mathf.Abs(-px * uz + pz * ux);
-            if (ao < 0 || ao > comp + 2 || lado > PaisagemConvencoes.MeiaPista) return false;
-            return !(lado < PaisagemConvencoes.MeioCanteiro + 0.2f && ao > PaisagemConvencoes.CanteiroInicio && ao < comp - PaisagemConvencoes.CanteiroFim);
-        }
+        public bool NaPistaDeAcesso(float x, float z) => PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.Dirigivel(x, z);
 
         /// <summary>
         /// O peso (0 a 1) da área reservada no ponto da web: 1 no Centro de Convenções e no Centro Aquático (com a folga),

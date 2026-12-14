@@ -1,6 +1,6 @@
 // A sinalização das ruas em volta do avatar no street view, no padrão americano (MUTCD), como na Pittsburg real:
-// - Pintura: a linha dupla amarela no meio das ruas de mão dupla, as linhas brancas tracejadas entre as faixas das
-//   avenidas e a linha de parada antes da faixa de pedestre (só na metade da rua de quem chega).
+// - Pintura: a linha dupla amarela no meio das ruas de mão dupla, as linhas brancas contínuas das bordas (a 45 cm do
+//   meio-fio), as linhas brancas tracejadas entre as faixas das avenidas e a linha de parada antes da faixa de pedestre (só na metade da rua de quem chega).
 // - Cruzamento só de ruas comuns: PARE em todas as chegadas (STOP com a plaqueta ALL-WAY, R1-1 e R1-3P).
 // - Cruzamento com avenida: semáforo de braço (mast arm) em cada chegada, com um grupo focal sobre a faixa e outro no
 //   poste; os dois eixos do cruzamento se alternam em verde, amarelo e vermelho.
@@ -283,6 +283,8 @@ namespace SmartChainCity.Cidade
                 var n = new Vector2(-d.y, d.x);
                 // A dupla amarela do meio (12 cm cada, 10 cm entre elas).
                 foreach (var off in new[] { -0.11f, 0.11f }) Faixa(a, pa + n * off, pb + n * off, 0.06f, yp);
+                // As linhas brancas contínuas da borda, a 45 cm do meio-fio (como na pista de acesso do Centro de Convenções).
+                foreach (var off in new[] { -(w / 2 - 0.45f), w / 2 - 0.45f }) Faixa(b, pa + n * off, pb + n * off, 0.06f, yp);
                 if (w < Avenida) continue;
                 // Avenida: o tracejado branco entre as duas faixas de cada lado (3 m a cada 12 m).
                 for (var q = Mathf.Ceil(s / 12f) * 12f; q < e; q += 12f)
