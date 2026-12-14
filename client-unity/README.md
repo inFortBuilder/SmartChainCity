@@ -946,6 +946,16 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 - com a regra nova de recuo (#251), a T1 pronta passa no 57044 (frente 4,07 m, lados 3,2 m) e a T2 no 56384 (frente 4,12 m, lados 1,9 m);
 - o console ficou sem erros.
 
+### Modo obra: prédios (ADR-0018, fase 2)
+
+- **Prédio do projeto:** de pé num lote seu **sem casa** nas zonas mista ou comercial, aparece "O: modo obra (projetar o prédio)". O O abre com o projeto pronto da zona: `loja` no misto, com 3 andares, e `predio` no comercial, com 8. Os dois têm térreo comercial de vitrines. O controle de andares vai até 20, e o gabarito da zona corta. A câmera se afasta conforme a altura.
+- **Cobrança:** a primeira obra cobra o prédio inteiro, sem a taxa de reforma. Depois disso, cada reforma cobra a diferença mais a taxa, como na casa.
+- **Outorga:** acima do coeficiente, a linha da área fica com ⚠, em âmbar, e não com ✘. O painel mostra a outorga onerosa em SCITY e a área já paga no lote. A confirmação avisa que a outorga é cobrada antes do THALER.
+- **Erros:** SCITY insuficiente, prédio com unidades (a reforma não muda a planta) e lote com prédio GLB têm mensagem própria.
+- **Na rua:** a lista do bairro traz os prédios do projeto em `projects`, e o `ImoveisRua` os desenha pelo projeto, como as casas.
+
+**Conferido** em 2026-12-14 só na compilação: os 91 scripts de runtime compilam com o Roslyn do Unity 6000.3 contra as DLLs do projeto. **Não foi testado no Play**, porque o jogador de teste não tem lote misto nem comercial; o world da fase 2 está testado no `services/world`.
+
 ### A casa por dentro
 
 `InteriorCasa.cs` monta o interior da Casa T1 como o `interior-casa.js` do mapa web: a mesma planta, com a mesma escala da casca (1,3). Fica longe da cidade, como o salão do banco e o Residencial. Ao sair, o avatar volta para a porta, de frente para a rua.
