@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, eq, inArray, isNotNull, lt, max, ne, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lt, max, ne, sum } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -55,6 +55,16 @@ export class PostgresProjectStore implements ProjectStore {
   async activeIn(city: string, lotIds: number[]) {
     if (!lotIds.length) return [];
     const rows = await this.db.select().from(t).where(and(eq(t.city, city), inArray(t.lotId, lotIds), eq(t.status, 'active')));
+    return rows.map(toProject);
+  }
+
+  async listActive(city: string, limit: number, before?: Date) {
+    const rows = await this.db
+      .select()
+      .from(t)
+      .where(and(eq(t.city, city), eq(t.status, 'active'), isNotNull(t.activatedAt), before ? lt(t.activatedAt, before) : undefined))
+      .orderBy(desc(t.activatedAt), desc(t.id))
+      .limit(limit);
     return rows.map(toProject);
   }
 

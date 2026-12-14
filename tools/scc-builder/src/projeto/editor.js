@@ -13,6 +13,7 @@
  * - A cada mudança, meio segundo depois, o world orça (precisa do token do dono: o jogo abre com #token=).
  *   "Salvar rascunho" grava sem cobrar; "Construir…" cobra em THALER, com confirmação.
  * - Exporta o GLB da casa (para ver em outro programa) e o JSON do projeto; abre um JSON salvo.
+ * - Galeria (fase 4): os projetos construídos na cidade, com miniatura; "Copiar" traz um deles para o lote, sem cobrar.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -20,11 +21,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { aplicarNoDom, locale, t } from '../i18n/index.js';
 import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
+import { criarMiniaturista } from './miniatura.js';
 import { criarMundo } from './mundo.js';
 import {
   aparar,
   cantosDaPlanta,
   celulaEm,
+  copiarDaGaleria,
   copiarProjeto,
   escreverProjeto,
   LADOS,
@@ -548,6 +551,69 @@ async function importarJson(arquivo) {
   }
 }
 
+// ------------------------------------------------------------------ galeria (fase 4)
+
+const galeria = { antes: null, carregando: false, miniaturas: null };
+
+async function abrirGaleria() {
+  el('galeria').hidden = false;
+  el('galeria-lista').replaceChildren();
+  galeria.antes = null;
+  await maisGaleria();
+}
+
+async function maisGaleria() {
+  if (galeria.carregando) return;
+  galeria.carregando = true;
+  el('galeria-info').textContent = t('Carregando…');
+  el('btn-galeria-mais').hidden = true;
+  try {
+    const r = await estado.mundo.galeria(galeria.antes);
+    galeria.miniaturas ??= criarMiniaturista();
+    for (const g of r.projects ?? []) el('galeria-lista').append(cartaoGaleria(g));
+    galeria.antes = r.next_before ?? null;
+    el('btn-galeria-mais').hidden = !galeria.antes;
+    el('galeria-info').textContent = el('galeria-lista').children.length
+      ? ''
+      : t('Nenhum projeto construído na cidade ainda.');
+  } catch (e) {
+    el('galeria-info').textContent = t('A galeria não veio do world: ^1', e.message);
+  } finally {
+    galeria.carregando = false;
+  }
+}
+
+function cartaoGaleria(g) {
+  const p = lerProjeto(g.project);
+  const cartao = document.createElement('div');
+  cartao.className = 'cartao';
+  const img = document.createElement('img');
+  img.alt = t('Lote ^1', g.lot_id);
+  const url = p && galeria.miniaturas.foto(p);
+  if (url) img.src = url;
+  const titulo = document.createElement('p');
+  titulo.textContent = t('Lote ^1 · versão ^2', g.lot_id, g.version);
+  const info = document.createElement('p');
+  info.className = 'fraco';
+  info.textContent = p
+    ? `${t('^1 × ^2 vãos, ^3 andares, ^4 m', p.vaosLargura, p.vaosProfundidade, p.andares, fmt(g.height_m))} · ${thaler(g.total_cents)} THALER`
+    : t('Projeto de outra versão do kit.');
+  const botao = document.createElement('button');
+  botao.className = 'btn';
+  botao.textContent = t('Copiar para o meu lote');
+  botao.disabled = !p;
+  botao.addEventListener('click', () => {
+    const novo = copiarDaGaleria(estado.projeto, g.project);
+    if (!novo) return;
+    mudar((atual) => Object.assign(atual, novo));
+    enquadrar();
+    el('galeria').hidden = true;
+    avisar(t('Projeto do lote ^1 copiado. Nada foi cobrado.', g.lot_id), 5);
+  });
+  cartao.append(img, titulo, info, botao);
+  return cartao;
+}
+
 // ------------------------------------------------------------------ tela
 
 const el = (id) => document.getElementById(id);
@@ -900,6 +966,9 @@ function ligar() {
   });
   el('btn-cancelar').addEventListener('click', fecharConfirmacao);
   el('btn-glb').addEventListener('click', exportarGlb);
+  el('btn-galeria').addEventListener('click', abrirGaleria);
+  el('btn-galeria-mais').addEventListener('click', maisGaleria);
+  el('btn-galeria-fechar').addEventListener('click', () => (el('galeria').hidden = true));
   el('btn-json').addEventListener('click', exportarJson);
   el('arquivo').addEventListener(
     'change',

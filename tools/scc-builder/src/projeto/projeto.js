@@ -121,6 +121,16 @@ export function escreverProjeto(p) {
 
 export const copiarProjeto = (p) => lerProjeto(escreverProjeto(p));
 
+/**
+ * O projeto de outro lote (galeria, fase 4) no lugar do atual: leva a forma, as peças e os materiais, e fica onde o
+ * projeto atual está (posição e rotação no lote). Devolve null se o JSON não for um projeto.
+ */
+export function copiarDaGaleria(atual, doOutro) {
+  const p = doOutro?.planta ? lerProjeto(doOutro) : null;
+  if (!p) return null;
+  return Object.assign(p, { x: atual.x, z: atual.z, rotacao: atual.rotacao });
+}
+
 /** Os 4 cantos da planta (coordenadas da web), no sentido u−v−, u+v−, u+v+, u−v+: os mesmos do world. */
 export function cantosDaPlanta(p, vao = 3) {
   const w = (p.vaosLargura * vao) / 2;

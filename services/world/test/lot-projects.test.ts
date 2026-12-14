@@ -221,6 +221,14 @@ describe('projeto da casa de ponta a ponta (world + economy)', () => {
     expect(r2.json().project).toMatchObject({ version: 2, charged_cents: REFORM_FEE_CENTS });
     expect(await thaler()).toBe(before - BigInt(REFORM_FEE_CENTS));
     expect((await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/1/project' })).json().project.version).toBe(2);
+
+    // A galeria (fase 4) é pública e mostra a vigente, sem a conta do dono nem o que ele pagou.
+    const gal = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/projects?limit=5' })).json();
+    expect(gal.projects).toHaveLength(1);
+    expect(gal.projects[0]).toMatchObject({ lot_id: 1, version: 2, kit: '2026.12.1', project: { andares: 1 } });
+    expect(gal.projects[0]).not.toHaveProperty('account_id');
+    expect(gal.projects[0]).not.toHaveProperty('charged_cents');
+    expect(gal.next_before).toBeNull();
   });
 
   it('sem THALER a obra não existe; reprovado no lote, sem casa ou com a casa em obra, não cobra', async () => {
@@ -294,6 +302,24 @@ describe.each([
     const v3 = await store.beginBuild(row(city));
     await store.dropPending(v3.id);
     expect((await store.beginBuild(row(city))).version).toBe(3);
+  });
+
+  it.skipIf(!enabled)('a galeria lista as vigentes da cidade, da obra mais recente, e pagina pela data', async () => {
+    const store = make();
+    const city = uniqueCode();
+    const ids: string[] = [];
+    for (const lotId of [1, 2, 3]) {
+      const v = await store.beginBuild(row(city, { lotId }));
+      await store.activate(v.id, new Date(T0.getTime() + lotId * 60_000));
+      ids.push(v.id);
+    }
+    await store.beginBuild(row(city, { lotId: 4 })); // pendente: fora
+    await store.saveDraft({ ...row(city, { lotId: 5, status: 'draft' }), version: 0 }); // rascunho: fora
+    await store.activate((await store.beginBuild(row(uniqueCode()))).id, T0); // outra cidade: fora
+    const p1 = await store.listActive(city, 2);
+    expect(p1.map((p) => p.lotId)).toEqual([3, 2]);
+    const p2 = await store.listActive(city, 2, p1[1]!.activatedAt!);
+    expect(p2.map((p) => p.id)).toEqual([ids[0]]);
   });
 });
 

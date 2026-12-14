@@ -84,6 +84,8 @@ export interface ProjectStore {
   activeOf(city: string, lotId: number): Promise<LotProject | null>;
   /** Projetos vigentes nestes lotes (o mapa desenha as casas de um bairro). */
   activeIn(city: string, lotIds: number[]): Promise<LotProject[]>;
+  /** Galeria (fase 4): os projetos vigentes da cidade, do mais recente; `before` pagina pela data da obra. */
+  listActive(city: string, limit: number, before?: Date): Promise<LotProject[]>;
   /** Abre a obra com a próxima versão; `work_in_progress` (409) se o lote já tem uma pendente. */
   beginBuild(p: Omit<LotProject, 'version'>): Promise<LotProject>;
   dropPending(id: string): Promise<void>;
@@ -384,6 +386,19 @@ export async function settleProjects(
 }
 
 /** O projeto como a API devolve. */
+/** O projeto na galeria: o que qualquer um vê na rua, sem a conta do dono nem o que ele pagou. */
+export const galleryDto = (p: LotProject) => ({
+  lot_id: p.lotId,
+  version: p.version,
+  kit: p.kit,
+  project: p.data,
+  total_cents: p.totalCents,
+  height_m: p.heightM,
+  gfa_m2: p.gfaM2,
+  triangles: p.triangles,
+  activated_at: p.activatedAt?.toISOString() ?? null,
+});
+
 export const lotProjectDto = (p: LotProject) => ({
   id: p.id,
   lot_id: p.lotId,

@@ -9,6 +9,12 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Galeria de projetos** (ADR-0018, fase 4): "Galeria de projetos…" mostra os
+  projetos construídos na cidade, do mais recente, com uma miniatura de cada
+  um, desenhada no navegador pelas mesmas peças. "Copiar para o meu lote"
+  traz a forma, as peças e os materiais para o projeto aberto, na posição dele,
+  sem cobrar. Depois, o world orça, e o dono salva ou constrói.
+
 - **Prédios no editor de projetos** (ADR-0018, fase 2): o lote sem casa nas
   zonas mista e comercial abre com o projeto pronto da zona (`loja`,
   `predio`) e vira o prédio do projeto. A primeira obra cobra o prédio

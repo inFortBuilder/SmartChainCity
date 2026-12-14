@@ -57,6 +57,7 @@ import {
   type ProjectStore,
   REFORM_FEE_CENTS,
   buildProject,
+  galleryDto,
   lotProjectDto,
   saveDraft,
 } from './domain/lot-projects.js';
@@ -1142,6 +1143,20 @@ export async function buildApp(
     );
     const b = project.propertyId === null && buildings ? await buildings.store.buildingOnLot(code, id) : null;
     return reply.status(201).send({ project: lotProjectDto(project), quote: quoteDto(quote), building_id: b?.id ?? null });
+  });
+
+  // Público: a galeria (ADR-0018, fase 4), os projetos vigentes da cidade, do mais recente, para copiar no editor.
+  // Mostra o que a rua já mostra: sem a conta do dono nem o que ele pagou. `before` é o activated_at do último.
+  app.get('/v1/world/cities/:code/projects', async (request) => {
+    const { code } = codeParam.parse(request.params);
+    const q = z
+      .object({ limit: z.coerce.number().int().min(1).max(50).default(24), before: z.iso.datetime().optional() })
+      .parse(request.query);
+    const list = await projectStore.listActive(code, q.limit, q.before ? new Date(q.before) : undefined);
+    return {
+      projects: list.map(galleryDto),
+      next_before: list.length === q.limit ? (list.at(-1)!.activatedAt?.toISOString() ?? null) : null,
+    };
   });
 
   // Público: o projeto vigente do lote, para o mapa desenhar.

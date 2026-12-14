@@ -61,6 +61,11 @@ export function criarMundo({
     salvarRascunho: (id, projeto) => chamar(`${lote(id)}/project/draft`, 'PUT', projeto),
     orcar: (id, projeto) => chamar(`${lote(id)}/project/quote`, 'POST', projeto),
     construir: (id, projeto) => chamar(`${lote(id)}/project/build`, 'POST', projeto),
+    // Fase 4: a galeria pública, os projetos vigentes da cidade (do mais recente; `antes` pagina).
+    galeria: (antes) =>
+      chamar(
+        `/v1/world/cities/${cidade}/projects?limit=12${antes ? `&before=${encodeURIComponent(antes)}` : ''}`
+      ),
     // Fase 2: o prédio do projeto e as unidades dele (E3.11).
     predio: (id) => chamar(`${lote(id)}/building`),
     unidades: (predioId) => chamar(`/v1/world/buildings/${predioId}/units`),

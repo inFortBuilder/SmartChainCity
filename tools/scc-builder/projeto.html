@@ -194,6 +194,9 @@
         </div>
         <h3 data-t="Arquivos">Arquivos</h3>
         <div class="botoes coluna">
+          <button id="btn-galeria" class="btn" data-t="Galeria de projetos…">
+            Galeria de projetos…
+          </button>
           <button id="btn-glb" class="btn" data-t="Exportar GLB">Exportar GLB</button>
           <button id="btn-json" class="btn" data-t="Baixar o projeto (JSON)">
             Baixar o projeto (JSON)
@@ -214,6 +217,27 @@
         <div class="botoes">
           <button id="btn-confirmar" class="btn btn-primary" data-t="Construir">Construir</button>
           <button id="btn-cancelar" class="btn" data-t="Cancelar">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="galeria" class="modal" hidden>
+      <div class="glass caixa galeria">
+        <h3 data-t="Galeria de projetos">Galeria de projetos</h3>
+        <p
+          class="info fraco"
+          data-t="Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa."
+        >
+          Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem
+          cobrar: depois, orce, salve ou construa.
+        </p>
+        <div id="galeria-lista" class="galeria-lista"></div>
+        <p id="galeria-info" class="info fraco"></p>
+        <div class="botoes">
+          <button id="btn-galeria-mais" class="btn" data-t="Mais projetos" hidden>
+            Mais projetos
+          </button>
+          <button id="btn-galeria-fechar" class="btn" data-t="Fechar">Fechar</button>
         </div>
       </div>
     </div>
