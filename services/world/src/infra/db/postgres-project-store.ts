@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, eq, inArray, lt, max, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lt, max, ne, sum } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -13,8 +13,16 @@ const toProject = (r: typeof t.$inferSelect): LotProject => ({
   data: r.data as Project,
   totalCents: Number(r.totalCents),
   chargedCents: Number(r.chargedCents),
+  outorgaM2: Number(r.outorgaM2),
+  outorgaCentiScity: Number(r.outorgaCentiScity),
 });
-const toRow = (p: LotProject) => ({ ...p, totalCents: String(p.totalCents), chargedCents: String(p.chargedCents) });
+const toRow = (p: LotProject) => ({
+  ...p,
+  totalCents: String(p.totalCents),
+  chargedCents: String(p.chargedCents),
+  outorgaM2: String(p.outorgaM2),
+  outorgaCentiScity: String(p.outorgaCentiScity),
+});
 
 /** Violação de índice único do Postgres. */
 const isUnique = (e: unknown) => (e as { code?: string; cause?: { code?: string } }).code === '23505' || (e as { cause?: { code?: string } }).cause?.code === '23505';
@@ -87,6 +95,22 @@ export class PostgresProjectStore implements ProjectStore {
         .where(and(eq(t.city, p.city), eq(t.lotId, p.lotId), eq(t.status, 'active')));
       await tx.update(t).set({ status: 'active', activatedAt: at }).where(eq(t.id, id));
     });
+  }
+
+  async markOutorgaPaid(id: string, at: Date) {
+    await this.db.update(t).set({ outorgaPaidAt: at }).where(and(eq(t.id, id), eq(t.status, 'pending')));
+  }
+
+  async failPending(id: string) {
+    await this.db.update(t).set({ status: 'failed' }).where(and(eq(t.id, id), eq(t.status, 'pending')));
+  }
+
+  async outorgaCreditM2(city: string, lotId: number) {
+    const [r] = await this.db
+      .select({ m2: sum(t.outorgaM2) })
+      .from(t)
+      .where(and(eq(t.city, city), eq(t.lotId, lotId), isNotNull(t.outorgaPaidAt)));
+    return Number(r?.m2 ?? 0);
   }
 
   async stalePending(before: Date, limit: number) {

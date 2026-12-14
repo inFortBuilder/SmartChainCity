@@ -77,6 +77,7 @@ export interface ProjectCheck {
 }
 
 export interface ProjectQuote {
+  /** Passa no lote. Acima do coeficiente continua válido: a obra cobra a outorga (`outorgaM2`). */
   valid: boolean;
   kit: string;
   checks: ProjectCheck[];
@@ -90,7 +91,19 @@ export interface ProjectQuote {
   areaCents: number;
   piecesCents: number;
   costCents: number;
+  /** Área acima do coeficiente que ainda não foi paga no lote (m²); 0 se coube. */
+  outorgaM2: number;
+  /** Outorga onerosa dessa área, em centésimos de SCITY. */
+  outorgaCentiScity: number;
+  /** Outorga já paga no lote (m²), por obras anteriores: vale para sempre. */
+  outorgaCreditM2: number;
 }
+
+/**
+ * Outorga onerosa (doc 13 §4.1, como o E2.10): SCITY por m² construído acima do coeficiente. É o mesmo valor do
+ * `lot_outorga_scity_m2` do SCC Builder. PREMISSA: 2,5 SCITY por m².
+ */
+export const OUTORGA_CENTI_SCITY_PER_M2 = 250;
 
 // ------------------------------------------------------------------------------------------------ geometria
 
@@ -299,6 +312,7 @@ export function measureProject(
   kit: Kit,
   lot: { polygon: Polygon; areaM2: number },
   zone: Pick<Zone, 'key' | 'setbackM' | 'maxHeightM' | 'far'>,
+  outorgaCreditM2 = 0,
 ): ProjectQuote {
   const pieces = new Map(kit.pieces.map((x) => [x.id, x]));
   const L = p.planta.vaos_largura;
@@ -324,16 +338,21 @@ export function measureProject(
   const maxTriangles = kit.maxTriangles[zone.key] ?? 0;
   const { areaCents, piecesCents } = projectCost(p, kit, zone.key);
   const maxGfa = round2(zone.far * lot.areaM2);
+  // Acima do coeficiente: a outorga já paga no lote vale primeiro; o resto a obra cobra em SCITY (fase 2).
+  const outorgaM2 = round2(Math.max(0, gfaM2 - maxGfa - outorgaCreditM2));
+  const outorgaCentiScity = Math.round(outorgaM2 * OUTORGA_CENTI_SCITY_PER_M2);
 
   const checks: ProjectCheck[] = [
     setbackCheck(footprintCorners(p.planta, kit.bayM), lot.polygon, zone.setbackM, Math.min(kit.sideSetbackM, zone.setbackM)),
     { code: 'height', ok: heightM <= zone.maxHeightM + 1e-6, value_m: heightM, max_m: zone.maxHeightM },
-    // MVP (ADR-0018 §3): acima do coeficiente o projeto é reprovado; a outorga entra na fase 2.
-    { code: 'far', ok: gfaM2 <= maxGfa + 1e-6, gfa_m2: gfaM2, max_m2: maxGfa },
+    // Passar do coeficiente não reprova: exige outorga onerosa (severity fee), como no E2.10.
+    outorgaM2 > 0
+      ? { code: 'far', ok: false, severity: 'fee', gfa_m2: gfaM2, max_m2: maxGfa, credit_m2: outorgaCreditM2, outorga_m2: outorgaM2, outorga_scity: outorgaCentiScity / 100 }
+      : { code: 'far', ok: true, gfa_m2: gfaM2, max_m2: maxGfa, credit_m2: outorgaCreditM2 },
     { code: 'triangles', ok: triangles <= maxTriangles, value: triangles, max: maxTriangles },
   ];
   return {
-    valid: checks.every((c) => c.ok),
+    valid: checks.every((c) => c.ok || c.severity === 'fee'),
     kit: kit.version,
     checks,
     widthM,
@@ -346,6 +365,9 @@ export function measureProject(
     areaCents,
     piecesCents,
     costCents: areaCents + piecesCents,
+    outorgaM2,
+    outorgaCentiScity,
+    outorgaCreditM2,
   };
 }
 
@@ -387,9 +409,10 @@ export async function ownLotProject(
 export async function quoteProject(
   lots: Pick<WorldStore, 'getLot'>,
   input: { city: City; lotId: number; accountId: string; body: unknown },
+  outorgaCredit: (city: string, lotId: number) => Promise<number> = async () => 0,
 ): Promise<ProjectQuote> {
   const { lot, zone, project, kit } = await ownLotProject(lots, input);
-  return measureProject(project, kit, lot, zone);
+  return measureProject(project, kit, lot, zone, await outorgaCredit(lot.city, lot.id));
 }
 
 /** O orçamento como a API devolve. Os preços são premissas (ADR-0018 §4). */
@@ -407,4 +430,12 @@ export const quoteDto = (q: ProjectQuote) => ({
     triangles: q.triangles,
   },
   cost: { area_cents: q.areaCents, pieces_cents: q.piecesCents, total_cents: q.costCents, currency: 'THALER', provisional: true },
+  outorga: {
+    m2: q.outorgaM2,
+    scity: q.outorgaCentiScity / 100,
+    credit_m2: q.outorgaCreditM2,
+    scity_per_m2: OUTORGA_CENTI_SCITY_PER_M2 / 100,
+    currency: 'SCITY',
+    provisional: true,
+  },
 });

@@ -53,6 +53,22 @@ export class MemoryProjectStore implements ProjectStore {
     p.activatedAt = at;
   }
 
+  async markOutorgaPaid(id: string, at: Date) {
+    const p = this.rows.get(id);
+    if (p?.status === 'pending') p.outorgaPaidAt = at;
+  }
+
+  async failPending(id: string) {
+    const p = this.rows.get(id);
+    if (p?.status === 'pending') p.status = 'failed';
+  }
+
+  async outorgaCreditM2(city: string, lotId: number) {
+    return this.ofLot(city, lotId)
+      .filter((p) => p.outorgaPaidAt)
+      .reduce((s, p) => s + p.outorgaM2, 0);
+  }
+
   async stalePending(before: Date, limit: number) {
     return [...this.rows.values()]
       .filter((p) => p.status === 'pending' && p.createdAt < before)

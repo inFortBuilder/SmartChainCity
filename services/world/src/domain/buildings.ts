@@ -95,7 +95,14 @@ export interface BuildingStore {
   moveBuilding(id: string, from: BuildingStatus, to: BuildingStatus, note: string | null, at: Date): Promise<boolean>;
   dropPendingBuilding(id: string): Promise<void>;
   pendingPaymentBuildings(olderThan: Date): Promise<Building[]>;
+  /** Reforma do prédio do projeto (ADR-0018, fase 2): as medidas, a outorga paga e o hash do projeto vigente. */
+  updateProjectBuilding(id: string, fields: ProjectBuildingFields): Promise<void>;
 }
+
+export type ProjectBuildingFields = Pick<
+  Building,
+  'modelVersion' | 'rotationDeg' | 'position' | 'heightM' | 'footprintM2' | 'floors' | 'gfaM2' | 'outorgaWei' | 'checks' | 'modelSha256'
+>;
 
 export interface OutorgaPayments {
   /** SCITY do jogador para a Prefeitura. Idempotente pelo prédio. */
