@@ -570,6 +570,7 @@ async function maisGaleria() {
   try {
     const r = await estado.mundo.galeria(galeria.antes);
     galeria.miniaturas ??= criarMiniaturista();
+    await galeria.miniaturas.prontas();
     for (const g of r.projects ?? []) el('galeria-lista').append(cartaoGaleria(g));
     galeria.antes = r.next_before ?? null;
     el('btn-galeria-mais').hidden = !galeria.antes;

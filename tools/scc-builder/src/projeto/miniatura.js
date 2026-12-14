@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 
-import { montar } from './montador.js';
+import { montar, texturasProntas } from './montador.js';
 
 export function criarMiniaturista(largura = 240, altura = 180) {
   let renderer = null;
@@ -45,5 +45,5 @@ export function criarMiniaturista(largura = 240, altura = 180) {
     return url;
   }
 
-  return { foto, descartar: () => renderer?.dispose() };
+  return { foto, prontas: texturasProntas, descartar: () => renderer?.dispose() };
 }

@@ -142,12 +142,40 @@ namespace SmartChainCity.Obra
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
 
         /// <summary>O material URP/Lit do id (uma cópia por id, compartilhada por todas as casas).</summary>
+        /// <summary>A textura CC0 de cada material (fase 4; Resources/Obra/Texturas, fontes no LICENCAS.md): o
+        /// arquivo, quantos metros a imagem cobre e se a cor tinge a textura. A mesma tabela do src/projeto/kit.js do
+        /// SCC Builder. Sem textura (esquadrias, vidro, lona), fica a cor lisa.</summary>
+        static readonly Dictionary<string, (string arquivo, float metros, bool tingir)> Texturas = new Dictionary<string, (string, float, bool)>
+        {
+            ["reboco_creme"] = ("reboco", 2f, true),
+            ["reboco_branco"] = ("reboco", 2f, true),
+            ["tijolo_aparente"] = ("tijolo", 1.4f, false),
+            ["concreto"] = ("concreto", 3f, true),
+            ["madeira_clara"] = ("madeira", 1.5f, false),
+            ["telha_ceramica"] = ("telha_ceramica", 2.5f, false),
+            ["telha_cinza"] = ("telha_cinza", 1.5f, false),
+        };
+
         public static Material MaterialUnity(string id)
         {
             if (cache.TryGetValue(id, out var m) && m) return m;
             var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             m = new Material(lit) { name = "obra_" + id };
             var cor = Cores.TryGetValue(id, out var c) ? c : new Color(0.8f, 0.8f, 0.8f);
+            if (Texturas.TryGetValue(id, out var tx))
+            {
+                var t = Resources.Load<Texture2D>("Obra/Texturas/" + tx.arquivo);
+                if (t)
+                {
+                    t.wrapMode = TextureWrapMode.Repeat;
+                    m.SetTexture("_BaseMap", t);
+                    m.mainTexture = t;
+                    var escala = new Vector2(1f / tx.metros, 1f / tx.metros);
+                    m.SetTextureScale("_BaseMap", escala);
+                    m.mainTextureScale = escala;
+                    if (!tx.tingir) cor = Color.white;
+                }
+            }
             m.SetColor("_BaseColor", cor);
             m.color = cor;
             var vidro = id.StartsWith("vidro");
