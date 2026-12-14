@@ -508,3 +508,37 @@ export const unitBill = world.table(
     check('unit_bill_status_check', sql`${t.status} in ('pending', 'paid')`),
   ],
 );
+
+/**
+ * Projeto paramétrico da casa no lote (ADR-0018, fase 1): o rascunho (versão 0), as obras e a versão vigente.
+ * Um rascunho, uma obra pendente e uma versão vigente por lote, no máximo.
+ */
+export const lotProject = world.table(
+  'lot_project',
+  {
+    id: uuid('id').primaryKey(),
+    city: text('city').notNull(),
+    lotId: integer('lot_id').notNull(),
+    propertyId: uuid('property_id').references(() => property.id),
+    accountId: uuid('account_id').notNull(),
+    version: integer('version').notNull(),
+    status: text('status').notNull(),
+    kit: text('kit').notNull(),
+    data: jsonb('data').notNull(),
+    totalCents: numeric('total_cents', { precision: 20, scale: 0 }).notNull(),
+    chargedCents: numeric('charged_cents', { precision: 20, scale: 0 }).notNull(),
+    heightM: real('height_m').notNull(),
+    gfaM2: real('gfa_m2').notNull(),
+    triangles: integer('triangles').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+    activatedAt: timestamptz('activated_at'),
+  },
+  (t) => [
+    uniqueIndex('lot_project_draft_idx').on(t.city, t.lotId).where(sql`${t.status} = 'draft'`),
+    uniqueIndex('lot_project_pending_idx').on(t.city, t.lotId).where(sql`${t.status} = 'pending'`),
+    uniqueIndex('lot_project_active_idx').on(t.city, t.lotId).where(sql`${t.status} = 'active'`),
+    uniqueIndex('lot_project_version_idx').on(t.city, t.lotId, t.version).where(sql`${t.status} <> 'draft'`),
+    index('lot_project_stale_idx').on(t.status, t.createdAt),
+    check('lot_project_status_check', sql`${t.status} in ('draft', 'pending', 'active', 'superseded')`),
+  ],
+);

@@ -242,6 +242,23 @@ export function kitIssues(p: Project, kit: Kit, zone: string): string[] {
   return issues;
 }
 
+/**
+ * Preço do projeto na zona: área construída × preço por m² + as peças especiais. Não depende da posição, então serve
+ * também para os projetos prontos (project-presets.ts). Supõe o projeto já conferido por `kitIssues`.
+ */
+export function projectCost(p: Project, kit: Kit, zoneKey: string): { areaCents: number; piecesCents: number } {
+  const pieces = new Map(kit.pieces.map((x) => [x.id, x]));
+  const gfaM2 = p.planta.vaos_largura * kit.bayM * p.planta.vaos_profundidade * kit.bayM * p.andares;
+  let piecesCents = pieces.get(p.cobertura.tipo)?.costCents ?? 0;
+  for (const s of SIDES) {
+    for (const c of p.fachadas[s]) {
+      if (c.peca !== undefined) piecesCents += pieces.get(c.peca)?.costCents ?? 0;
+      if (c.extra !== undefined) piecesCents += pieces.get(c.extra)?.costCents ?? 0;
+    }
+  }
+  return { areaCents: Math.round(gfaM2 * (kit.centsPerM2[zoneKey] ?? 0)), piecesCents };
+}
+
 /** Medidas, triângulos, preço e as checagens do lote. Supõe o projeto já conferido por `kitIssues`. */
 export function measureProject(
   p: Project,
@@ -264,23 +281,14 @@ export function measureProject(
   const cells = 2 * (L + D) * p.andares;
   const facadeDefault = pieces.get(kit.defaultFacade)!.triangles;
   let triangles = cells * facadeDefault + L * D * p.andares * kit.slabTrianglesPerBay + L * D * roof.triangles;
-  let piecesCents = roof.costCents;
   for (const s of SIDES) {
     for (const c of p.fachadas[s]) {
-      if (c.peca !== undefined) {
-        const piece = pieces.get(c.peca)!;
-        triangles += piece.triangles - facadeDefault;
-        piecesCents += piece.costCents;
-      }
-      if (c.extra !== undefined) {
-        const extra = pieces.get(c.extra)!;
-        triangles += extra.triangles;
-        piecesCents += extra.costCents;
-      }
+      if (c.peca !== undefined) triangles += pieces.get(c.peca)!.triangles - facadeDefault;
+      if (c.extra !== undefined) triangles += pieces.get(c.extra)!.triangles;
     }
   }
   const maxTriangles = kit.maxTriangles[zone.key] ?? 0;
-  const areaCents = Math.round(gfaM2 * (kit.centsPerM2[zone.key] ?? 0));
+  const { areaCents, piecesCents } = projectCost(p, kit, zone.key);
   const maxGfa = round2(zone.far * lot.areaM2);
 
   const checks: ProjectCheck[] = [
@@ -320,11 +328,11 @@ export function parseProject(body: unknown): { project: Project; kit: Kit } {
   return { project, kit };
 }
 
-/** Orçamento do projeto no lote do jogador: só o dono, com o polígono e a zona do próprio banco. Não grava nada. */
-export async function quoteProject(
+/** O lote do dono, com polígono e zona; e o projeto lido e conferido contra o kit da zona. */
+export async function ownLotProject(
   lots: Pick<WorldStore, 'getLot'>,
   input: { city: City; lotId: number; accountId: string; body: unknown },
-): Promise<ProjectQuote> {
+): Promise<{ lot: Lot & { polygon: Polygon }; zone: Zone; project: Project; kit: Kit }> {
   const lot: Lot | null = await lots.getLot(input.city.code, input.lotId);
   if (!lot) throw new AppError('not_found', 'Lote não encontrado.', 404);
   if (lot.status !== 'sold' || lot.ownerAccountId !== input.accountId) {
@@ -338,7 +346,16 @@ export async function quoteProject(
   const { project, kit } = parseProject(input.body);
   const issues = kitIssues(project, kit, zone.key);
   if (issues.length) throw new ProjectInvalidError(issues);
-  return measureProject(project, kit, { polygon: lot.polygon, areaM2: lot.areaM2 }, zone);
+  return { lot: { ...lot, polygon: lot.polygon }, zone, project, kit };
+}
+
+/** Orçamento do projeto no lote do jogador: só o dono, com o polígono e a zona do próprio banco. Não grava nada. */
+export async function quoteProject(
+  lots: Pick<WorldStore, 'getLot'>,
+  input: { city: City; lotId: number; accountId: string; body: unknown },
+): Promise<ProjectQuote> {
+  const { lot, zone, project, kit } = await ownLotProject(lots, input);
+  return measureProject(project, kit, lot, zone);
 }
 
 /** O orçamento como a API devolve. Os preços são premissas (ADR-0018 §4). */

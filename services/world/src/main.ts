@@ -7,6 +7,10 @@ import { loadConfig } from './config.js';
 import { fetchCmsPropertyTypes, mergeCatalog } from './domain/catalog.js';
 import { settleBuildings } from './domain/buildings.js';
 import { setPropertyCatalog, settleProperties } from './domain/properties.js';
+import { settleProjects } from './domain/lot-projects.js';
+import { PostgresProjectStore } from './infra/db/postgres-project-store.js';
+import { LedgerProjectPayments } from './infra/ledger-project-payments.js';
+import { MemoryProjectStore } from './infra/memory-project-store.js';
 import { HttpBuilderClient } from './infra/builder-client.js';
 import { PostgresAuctionStore } from './infra/db/postgres-auction-store.js';
 import { PostgresBuildingStore } from './infra/db/postgres-building-store.js';
@@ -92,6 +96,10 @@ if (land && config.NODE_ENV === 'production') {
 const propertyStore = pool ? new PostgresPropertyStore(pool) : new MemoryPropertyStore();
 const propertyPayments =
   config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerPropertyPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
+// Projeto paramétrico da casa (ADR-0018): rascunho e obra em THALER no mesmo ledger.
+const projectStore = pool ? new PostgresProjectStore(pool) : new MemoryProjectStore();
+const projectPayments =
+  config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerProjectPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 // Aluguel das casas (E2.5): oferta, inquilino e o pagamento no mesmo ledger.
 const houseRentStore = pool ? new PostgresHouseRentStore(pool) : new MemoryHouseRentStore();
 const houseRentPayments =
@@ -188,6 +196,7 @@ const app = await buildApp(
     owners: config.GATEWAY_URL && config.GATEWAY_TOKEN ? new GatewayWalletOwners(config.GATEWAY_URL, config.GATEWAY_TOKEN) : null,
   },
   pool ? new PostgresSaleStore(pool) : new MemorySaleStore(),
+  { store: projectStore, payments: projectPayments },
 );
 // Catálogo de imóveis do Strapi (tipos, preços e renda); fora do ar, segue o do código.
 const loadCatalog = async () => {
@@ -227,6 +236,10 @@ if (payments) {
     if (propertyPayments) {
       const m = await settleProperties(propertyStore, propertyPayments, new Date(), store);
       if (m) out.push(`${m} obra(s) ou coleta(s)`);
+    }
+    if (projectPayments) {
+      const r = await settleProjects(projectStore, projectPayments, new Date());
+      if (r) out.push(`${r} obra(s) de projeto`);
     }
     if (houseRentPayments) {
       const h = await settleHouseLeases(houseRentStore, houseRentPayments, new Date());

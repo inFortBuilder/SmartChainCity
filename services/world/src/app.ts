@@ -50,6 +50,9 @@ import { type LandPayments, type Lot, type WorldStore, isOpen, lotCode, priceOf 
 import { buyLot } from './domain/purchase.js';
 import { CURRENT_KIT, kitDto } from './domain/project-kit.js';
 import { ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
+import { PROJECT_PRESETS } from './domain/project-presets.js';
+import { type ProjectPayments, type ProjectStore, buildProject, lotProjectDto, saveDraft } from './domain/lot-projects.js';
+import { MemoryProjectStore } from './infra/memory-project-store.js';
 import {
   type UnitPayments,
   type UnitStore,
@@ -174,8 +177,11 @@ export async function buildApp(
   } | null = null,
   /** Venda de lançamento com fila e limite por carteira (E4.3). Sem store, fica em memória. */
   sale: SaleStore | null = null,
+  /** Projeto paramétrico da casa (ADR-0018). Sem store, fica em memória; sem payments, a obra fica desligada. */
+  projects: { store: ProjectStore; payments: ProjectPayments | null } | null = null,
 ) {
   const sales = sale ?? new MemorySaleStore();
+  const projectStore = projects?.store ?? new MemoryProjectStore();
   const app = Fastify({
     ...serverOptions({ service: 'world', nodeEnv: config.NODE_ENV, logLevel: config.LOG_LEVEL }),
   });
@@ -281,9 +287,12 @@ export async function buildApp(
     await cityOr404(code);
     const lots = await store.lotsOfDistrict(code, order);
     const list = properties ? await properties.store.propertiesInLots(code, lots.map((l) => l.id)) : [];
+    // O projeto vigente de cada casa (ADR-0018): o cliente desenha pelo projeto no lugar do modelo fixo do tipo.
+    const designs = new Map((await projectStore.activeIn(code, list.map((p) => p.lotId))).map((d) => [d.lotId, d]));
     const t = now();
     return {
       properties: list.map((p) => ({
+        project: designs.get(p.lotId) ? { version: designs.get(p.lotId)!.version, data: designs.get(p.lotId)!.data } : null,
         id: p.id,
         lot_id: p.lotId,
         type: p.type,
@@ -1044,7 +1053,7 @@ export async function buildApp(
   // ---------------------------------------------------------------- projeto paramétrico (ADR-0018, fase 0)
 
   // O SCC Kit vigente: peças, materiais, módulo e preços (premissas). O cliente desenha pelos ids; o world cobra.
-  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT) }));
+  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT), presets: PROJECT_PRESETS }));
 
   // Orçamento do projeto no lote do jogador: medidas, checagens do lote e preço. Não grava nem cobra nada.
   app.post('/v1/world/cities/:code/lots/:id/project/quote', async (request) => {
@@ -1052,6 +1061,52 @@ export async function buildApp(
     const { code, id } = lotParams.parse(request.params);
     const c = await cityOr404(code);
     return quoteDto(await quoteProject(store, { city: c, lotId: id, accountId: me, body: request.body }));
+  });
+
+  // Rascunho do projeto (fase 1): só o dono vê e grava. Segue o kit, mas pode ainda não caber no lote. Não cobra.
+  app.get('/v1/world/cities/:code/lots/:id/project/draft', async (request) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    await cityOr404(code);
+    const lot = await store.getLot(code, id);
+    if (!lot || lot.status !== 'sold' || lot.ownerAccountId !== me) throw new AppError('not_lot_owner', 'Só o dono do lote vê o rascunho.', 403);
+    const draft = await projectStore.getDraft(code, id);
+    if (!draft) throw new AppError('not_found', 'Este lote não tem rascunho.', 404);
+    return { draft: lotProjectDto(draft) };
+  });
+
+  app.put('/v1/world/cities/:code/lots/:id/project/draft', async (request) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    const c = await cityOr404(code);
+    const { draft, quote } = await saveDraft(store, propertiesOn().store, projectStore, { city: c, lotId: id, accountId: me, body: request.body }, now);
+    return { draft: lotProjectDto(draft), quote: quoteDto(quote) };
+  });
+
+  // Obra: o projeto que passa no lote vira a aparência da casa pronta, cobrando a diferença e a taxa em THALER.
+  app.post('/v1/world/cities/:code/lots/:id/project/build', async (request, reply) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    if (!projects?.payments) throw new AppError('ledger_unavailable', 'A obra do projeto está desligada.', 503);
+    const c = await cityOr404(code);
+    await assertNotInDefault(taxes?.store ?? null, code, id, now());
+    const { project, quote } = await buildProject(
+      store,
+      propertiesOn().store,
+      projectStore,
+      projects.payments,
+      { city: c, lotId: id, accountId: me, body: request.body, requestId: request.id },
+      now,
+    );
+    return reply.status(201).send({ project: lotProjectDto(project), quote: quoteDto(quote) });
+  });
+
+  // Público: o projeto vigente do lote, para o mapa desenhar.
+  app.get('/v1/world/cities/:code/lots/:id/project', async (request) => {
+    const { code, id } = lotParams.parse(request.params);
+    const p = await projectStore.activeOf(code, id);
+    if (!p) throw new AppError('not_found', 'Este lote não tem projeto.', 404);
+    return { project: lotProjectDto(p) };
   });
 
   // ---------------------------------------------------------------- unidades (E3.11, doc 13 §4)
