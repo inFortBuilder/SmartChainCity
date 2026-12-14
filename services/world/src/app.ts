@@ -51,7 +51,7 @@ import { buyLot } from './domain/purchase.js';
 import { CURRENT_KIT, kitDto } from './domain/project-kit.js';
 import { ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
 import { PROJECT_PRESETS } from './domain/project-presets.js';
-import { type ProjectPayments, type ProjectStore, buildProject, lotProjectDto, saveDraft } from './domain/lot-projects.js';
+import { type ProjectPayments, type ProjectStore, REFORM_FEE_CENTS, buildProject, lotProjectDto, saveDraft } from './domain/lot-projects.js';
 import { MemoryProjectStore } from './infra/memory-project-store.js';
 import {
   type UnitPayments,
@@ -1053,7 +1053,7 @@ export async function buildApp(
   // ---------------------------------------------------------------- projeto paramétrico (ADR-0018, fase 0)
 
   // O SCC Kit vigente: peças, materiais, módulo e preços (premissas). O cliente desenha pelos ids; o world cobra.
-  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT), presets: PROJECT_PRESETS }));
+  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT), presets: PROJECT_PRESETS, reform_fee_cents: REFORM_FEE_CENTS }));
 
   // Orçamento do projeto no lote do jogador: medidas, checagens do lote e preço. Não grava nem cobra nada.
   app.post('/v1/world/cities/:code/lots/:id/project/quote', async (request) => {

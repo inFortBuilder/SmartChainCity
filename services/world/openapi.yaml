@@ -302,7 +302,7 @@ paths:
     get:
       summary: "SCC Kit do editor paramétrico (ADR-0018)"
       tags: ["projects"]
-      description: "Peças, materiais, módulo, preço por m² e teto de triângulos do kit vigente, e os projetos prontos das casas (presets); os valores são premissas (provisional)"
+      description: "Peças, materiais, módulo, preço por m² e teto de triângulos do kit vigente, os projetos prontos das casas (presets) e a taxa de reforma (reform_fee_cents); os valores são premissas (provisional)"
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}/project/quote:
     post:
