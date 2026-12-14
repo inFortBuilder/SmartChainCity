@@ -9,6 +9,11 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Centro de Convenções e Centro Aquático** (`bin/city-convention.js`,
+  `bin/lib/convention.js`): limpa o OBJ do projeto (sai o que não é do
+  prédio), pinta cada camada pelo nome, gera os LODs do preset `scc`, confere
+  os dois lugares (sem lote nem rua embaixo) e grava o `convencoes.json` para o
+  Unity. O `fromGeometry` do `mesh-import.js` passa a ser exportado.
 - **Área rural** (`bin/city-rural.js`, `bin/lib/rural.js`): as estradas de
   terra em volta da cidade e 300 sítios de 2 a 6 ha à venda, como lotes da zona
   `rural` (US$ 0,06/m²), em setores rurais; grava o `rural.json` para o Unity.

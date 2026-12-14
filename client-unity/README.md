@@ -743,6 +743,25 @@ O `RegiaoCidade.cs` também lê o `rural.json` (`tools/scc-builder/bin/city-rura
 
 Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móveis.
 
+### Centro de Convenções e Centro Aquático
+
+`CentroConvencoes.cs` e `CentroAquatico.cs` põem os dois no vão livre a leste do Parque Ecológico, perto do lago. Os lugares e o modelo vêm do `convencoes.json` (`tools/scc-builder/bin/city-convention.js`).
+
+- **Centro de Convenções:** o complexo do projeto, com os auditórios, a área de convivência, o restaurante, as guaritas, as praças de eventos, os jardins e o estacionamento. Os 3 LODs ficam num `LODGroup`, com colisor no LOD0 (o avatar anda pelas praças no street view). O nome vai no totem de pedra da entrada.
+- **Centro Aquático:** a arena de competição, feita em código:
+  - um deck elevado (1,2 m) com rampas de 12 m nas duas pontas;
+  - a piscina olímpica de 50 × 25 m: 10 raias, as faixas no fundo, as cordas (vermelhas nos 5 m das pontas), os blocos de partida e as bandeirolas do nado de costas;
+  - a piscina de saltos de 20 × 20 m, com a torre de plataformas de 3, 5, 7,5 e 10 m e os trampolins de 1 e 3 m;
+  - as arquibancadas cobertas dos dois lados, com 12 fileiras e degraus nos três corredores (o avatar sobe);
+  - o placar na ponta sul.
+- **A competição:** oito nadadores disputam os 100 m livre sem parar. São 10 s de chamada nos blocos (o placar mostra quem está em cada raia), a prova com a largada e a virada (o placar mostra o tempo e a ordem) e 15 s de resultado com os tempos. A animação só roda até 500 m da câmera.
+- **Água:** uma cerca invisível na borda das piscinas: o avatar anda pelo deck e pelas arquibancadas, mas não cai na água.
+- **Noite:** quatro refletores sob as coberturas iluminam a piscina, e a água ganha o brilho das luzes da piscina (só até 500 m da câmera). O placar é de LED: o texto aparece também no escuro.
+- **Terreno:** fica plano embaixo dos dois, com 12 m de folga e 40 m de transição. Sem as árvores e as pedras do `regiao.json` (`CidadePittsburg.Reserva`, usado pelo `RegiaoCidade.cs`).
+- **Camadas:** os botões **Ir ao Centro de Convenções** e **Ir ao Centro Aquático** levam a câmera do mapa até eles.
+
+O modelo do Centro de Convenções é de terceiros e fica fora do git, na pasta da cidade (`.local/`). Sem o `convencoes.json`, nada muda na cidade.
+
 ### App Mercado: comer e a despensa
 
 O app Mercado (carrinho verde) no celular usa as rotas de comida do game-core (`Mercado.cs` e `CelularMercado.cs`):

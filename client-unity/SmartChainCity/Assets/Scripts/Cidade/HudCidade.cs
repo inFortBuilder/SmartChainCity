@@ -71,6 +71,10 @@ namespace SmartChainCity.Cidade
             petNaRua.sessao = sessao;
             petNaRua.celular = fazendaMapa.celular;
             petNaRua.materialBase = fazendaMapa.regiao ? fazendaMapa.regiao.materialBase : null;
+            // O Centro de Convenções e o Centro Aquático, perto do lago do parque (CentroConvencoes.cs).
+            var convencoes = gameObject.AddComponent<CentroConvencoes>();
+            convencoes.cidade = cidade;
+            convencoes.regiao = fazendaMapa.regiao;
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -524,6 +528,20 @@ namespace SmartChainCity.Cidade
             var civico = cidade ? cidade.CivicoInfo : null;
             GUI.enabled = civico != null && cidade.Pronto;
             if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), $"Ir ao {(civico != null ? civico.nome : "Centro Administrativo")}", botao)) IrAoCentro();
+            var conv = cidade ? cidade.ConvencoesInfo : null;
+            if (conv?.centro != null && conv.centro.Length >= 2)
+            {
+                y += 34;
+                if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), $"Ir ao {conv.nome}", botao))
+                    cameraMapa.IrPara(CidadePittsburg.ParaUnity(conv.centro[0], 30, conv.centro[1]), 900f);
+                var aq = conv.aquatico;
+                if (aq?.centro != null && aq.centro.Length >= 2)
+                {
+                    y += 34;
+                    if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), $"Ir ao {aq.nome}", botao))
+                        cameraMapa.IrPara(CidadePittsburg.ParaUnity(aq.centro[0], 8, aq.centro[1]), 220f);
+                }
+            }
             GUI.enabled = true;
             GUI.Label(new Rect(r.x, y + 40, r.width, 48), "Arraste para girar. Clique direito para mover. Roda aproxima. Clique num lote verde para ver a ficha.", mudo);
             ChatDoBairro(new Rect(r.x, y + 92, r.width, r.yMax - (y + 92)));
