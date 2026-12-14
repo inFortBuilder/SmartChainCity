@@ -103,7 +103,7 @@ A validação é uma função pura em `services/world/src/domain/projects.ts`, c
 | Checagem | Regra |
 |---|---|
 | Esquema | Campos e tipos exatos, `kit` conhecido, ids que existem no catálogo, peça na célula certa e permitida na zona, no máximo 16 KB |
-| Recuo | Os 4 cantos da planta (posição e rotação, em metros, no sistema do `lot.polygon`) ficam dentro do polígono, a pelo menos `setback_m` de cada divisa |
+| Recuo | Os 4 cantos da planta (posição e rotação, em metros, no sistema do `lot.polygon`) ficam dentro do polígono. Na frente da fachada cabe um jardim de `setback_m` (o recuo da zona). Nos lados e nos fundos, a planta fica a pelo menos 1,5 m de cada divisa (`side_setback_m` do kit, nunca acima do recuo da zona). Revisto em 2026-12-14: com 4 m em volta, a casa de 9 m não cabia no lote comum de 15 m de largura |
 | Gabarito | Altura calculada (térreo + andares + cobertura) até `max_height_m` |
 | Coeficiente | Área construída (planta × andares) até `far` × área do lote. **No MVP, acima disso o projeto é reprovado.** A outorga em SCITY, como no E2.10, entra na fase 2 |
 | Orçamento de render | Triângulos somados pelo catálogo até o limite da zona (premissa: 60 mil no residencial e no rural; 200 mil no misto e no comercial) |

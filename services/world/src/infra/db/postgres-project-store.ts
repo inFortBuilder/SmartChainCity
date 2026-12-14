@@ -69,6 +69,10 @@ export class PostgresProjectStore implements ProjectStore {
     }
   }
 
+  async dropDraft(city: string, lotId: number) {
+    await this.db.delete(t).where(and(eq(t.city, city), eq(t.lotId, lotId), eq(t.status, 'draft')));
+  }
+
   async dropPending(id: string) {
     await this.db.delete(t).where(and(eq(t.id, id), eq(t.status, 'pending')));
   }
