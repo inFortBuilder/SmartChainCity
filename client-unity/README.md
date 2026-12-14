@@ -964,7 +964,12 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
   - **FBX de um projeto (JSON)…:** usa o FBX Exporter oficial (`com.unity.formats.fbx`). O pacote não é dependência do projeto: a ferramenta o acha por reflexão e, sem ele, diz como instalar.
 - Por código: `MontarProjeto.Prefab(json, nome)` e `MontarProjeto.Fbx(json, destino)`, com `script run`.
 
-**Conferido** em 2026-12-14 só na compilação: os scripts de runtime e o `MontarProjeto.cs` compilam com o Roslyn do Unity 6000.3 contra as DLLs do projeto. **Não foi rodado no Editor**, que estava fechado.
+**Testado no Editor** em 2026-12-14 com o pronto `predio` do kit (8 andares):
+- o prefab saiu com 15 × 12 m, 26,5 m de altura, 5.330 triângulos, 5 malhas (uma por material) e 9 colisores;
+- sem o FBX Exporter instalado, o FBX devolveu o aviso de instalação;
+- no Play, o exportador do modo obra gravou um GLB de 548 KB, que o glTFast reimportou com 5 malhas e 5 materiais.
+
+O `glTFast.Export` não tem referência automática, então o "Baixar GLB" também acha o exportador por reflexão. Num build com remoção de código (managed stripping), pode ser preciso um `link.xml` para preservá-lo.
 
 ### A casa por dentro
 
