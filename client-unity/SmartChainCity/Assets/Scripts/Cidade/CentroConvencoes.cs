@@ -72,7 +72,17 @@ namespace SmartChainCity.Cidade
                 var inst = gltf.SceneCount > 0 ? gltf.InstantiateSceneAsync(nivel.transform, 0) : gltf.InstantiateMainSceneAsync(nivel.transform);
                 while (!inst.IsCompleted) yield return null;
                 var rs = nivel.GetComponentsInChildren<Renderer>();
-                foreach (var r in rs) r.shadowCastingMode = k == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                foreach (var r in rs)
+                {
+                    r.shadowCastingMode = k == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                    // O asfalto das vias e do estacionamento no tom das ruas da cidade (o do builder é um cinza claro).
+                    foreach (var m in r.sharedMaterials)
+                        if (m && m.name.StartsWith("asfalto"))
+                        {
+                            if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", CidadePittsburg.CorAsfalto);
+                            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", CidadePittsburg.CorAsfalto);
+                        }
+                }
                 // O LOD 0 segura o avatar no street view (as praças, as escadarias e os prédios).
                 if (k == 0)
                     foreach (var mf in nivel.GetComponentsInChildren<MeshFilter>())

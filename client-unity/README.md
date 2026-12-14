@@ -84,7 +84,7 @@ A mesma cidade do mapa web (`docs/proposta-cidade-realista/pittsburg.html`), com
   - A calçada tem colisor: o avatar sobe o meio-fio.
   - **Postes de LED** (`PostesLed.cs`): coluna cônica de aço galvanizado de 8 m, com a base e o flange, braço curvo de 2 m e a luminária chata de LED (75 x 32 cm) com o painel de LEDs embaixo, em branco neutro (4000 K). À noite o painel acende, o chão embaixo de cada poste recebe a mancha de luz (`PocaDeLuz.shader`, 22 x 15 m, alongada ao longo da rua) e os 6 postes mais perto do avatar ganham uma luz de verdade (spot), que ilumina o avatar, os carros e as árvores.
 - **Sinalização** (`Sinalizacao.cs`), no padrão americano (MUTCD), como na Pittsburg real. Sai do grafo das ruas, num raio de 160 m em volta do avatar, refeita a cada 40 m:
-  - **Pintura:** a linha dupla amarela no meio das ruas de mão dupla, o tracejado branco entre as faixas das avenidas (3 m a cada 12 m) e a linha de parada antes da faixa de pedestre, na metade da rua de quem chega.
+  - **Pintura:** a linha dupla amarela no meio das ruas de mão dupla, as linhas brancas contínuas das bordas (a 45 cm do meio-fio), o tracejado branco entre as faixas das avenidas (3 m a cada 12 m) e a linha de parada antes da faixa de pedestre, na metade da rua de quem chega. O asfalto das ruas é escuro, no tom do anel das rotatórias (`CidadePittsburg.CorAsfalto`); o cinza claro do `cidade.glb` parecia concreto e escondia a pintura.
   - **Cruzamento de ruas comuns:** PARE (STOP de 75 cm, com a plaqueta ALL-WAY) em todas as chegadas.
   - **Cruzamento com avenida (14 m ou mais):** semáforo de braço em cada chegada, com um grupo focal sobre a faixa e outro no poste. Os dois eixos se alternam num ciclo de 60 s: 26 s de verde e 4 s de amarelo para cada um.
   - **Placa de velocidade:** SPEED LIMIT 25 nas ruas e 35 nas avenidas, 25 m depois de cada cruzamento.
@@ -762,8 +762,12 @@ Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móve
 - **Pista de acesso** (`PaisagemConvencoes.cs`): uma pista dupla de 24 m vai da rua do parque até a entrada do estacionamento (255,5 m, o `acesso` do `convencoes.json`):
   - duas pistas de 7 m, com faixa tracejada no meio, linha de borda branca por fora e amarela junto do canteiro;
   - o canteiro central de 4 m, com grama, meio-fio, um plátano a cada 12 m e postes de braço duplo a cada 24 m;
-  - calçadas de 2,8 m com meio-fio dos dois lados e faixas de pedestre nas duas pontas;
-  - o carro do jogador anda nas duas pistas (`CidadePittsburg.NaPistaDeAcesso`).
+  - calçadas de 2,8 m com meio-fio dos dois lados e faixas de pedestre;
+  - na rua, a calçada abre na boca da pista, sem árvore nem poste (`CidadePittsburg.Bloqueado`);
+  - nos últimos 30 m a pista abre em leque até a entrada do complexo: o canteiro alarga até a ilha da entrada, e as pistas passam dos dois lados dela;
+  - o carro do jogador anda nas pistas, no pátio da entrada e nos corredores e vagas do estacionamento (`PaisagemConvencoes.Dirigivel`).
+- **Estacionamento** (`PaisagemConvencoesEstacionamento.cs`): os dois pátios ao norte do complexo têm piso de asfalto e 560 vagas pintadas de 2,5 × 5 m, em 4 fileiras de 70 por pátio. Um dia de evento deixa ~350 carros estacionados, mais perto da entrada, numa malha por material e cada um com o seu colisor. O asfalto das vias do modelo fica no tom das ruas.
+- **Iluminação:** 24 postes de 10 m com braço duplo no estacionamento, um de quatro braços na ilha da entrada e outro na rotatória, e os postes do canteiro da pista. À noite, a luminária acende e cada poste ganha uma luz de verdade (46 spots), só com a câmera a até 900 m.
 - **Camadas:** os botões **Ir ao Centro de Convenções** e **Ir ao Centro Aquático** levam a câmera do mapa até eles.
 
 O modelo do Centro de Convenções é de terceiros e fica fora do git, na pasta da cidade (`.local/`). Sem o `convencoes.json`, nada muda na cidade.

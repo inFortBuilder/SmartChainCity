@@ -7,27 +7,51 @@
 //   avatar.
 // - A pista: dupla, da rua lateral até a entrada do estacionamento: duas pistas de 7 m (duas faixas cada), canteiro
 //   central de 4 m com grama, árvores e postes de braço duplo, meio-fio e calçadas de 2,8 m dos dois lados. Faixas
-//   tracejadas entre as faixas, linhas de borda (branca fora, amarela junto do canteiro) e faixas de pedestre nas duas
-//   pontas. O carro do jogador anda nas duas pistas (CidadePittsburg.NaPistaDeAcesso).
+//   tracejadas entre as faixas, linhas de borda (branca fora, amarela junto do canteiro) e faixas de pedestre. Na rua,
+//   a calçada dela abre (CidadePittsburg.Bloqueado: sem calçada, árvore nem poste na boca). Nos últimos 30 m a pista
+//   abre em leque até a entrada do complexo (56 m entre os jardins): o canteiro alarga até encostar na ilha da entrada
+//   e as pistas passam dos dois lados dela.
+// - O carro do jogador anda nas pistas, no pátio da entrada e nos corredores e vagas do estacionamento (Dirigivel).
+// - À noite (CicloDia), os postes da pista e do estacionamento acendem: a luminária brilha e cada poste ganha uma luz
+//   de verdade (spot), só com a câmera a até 900 m.
+// - O estacionamento (PaisagemConvencoesEstacionamento.cs): vagas pintadas, postes e carros estacionados.
 //
 // PREMISSAS: a seção da pista (calçada 2,8 + meio-fio 0,2 + pista 7 + canteiro 4 + pista 7 + meio-fio 0,2 + calçada 2,8
-// = 24 m); o canteiro começa 10 m depois da rua e para 14 m antes da entrada (o retorno); árvores a cada 12 m e postes
-// de 9 m a cada 24 m no canteiro; o gramado 6 cm acima do chão da cidade; os morros com 85 m de onda.
+// = 24 m); o canteiro começa 10 m depois da rua; o leque dos últimos 30 m vai a 28 m de meia-largura de asfalto e 8,5 m
+// de meio canteiro (a ilha do modelo tem 17 m na base); árvores a cada 12 m e postes de 9 m a cada 24 m no canteiro; o
+// gramado 6 cm acima do chão da cidade (25 cm abaixo sob o leque); os morros com 85 m de onda.
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using SmartChainCity.Quarteirao;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace SmartChainCity.Cidade
 {
-    public class PaisagemConvencoes : MonoBehaviour
+    public partial class PaisagemConvencoes : MonoBehaviour
     {
         public CidadePittsburg cidade;
         public RegiaoCidade regiao;
 
         /// <summary>A meia-largura das duas pistas com o canteiro (m, do eixo à borda do asfalto).</summary>
         public const float MeiaPista = 9f;
-        public const float MeioCanteiro = 2f, CanteiroInicio = 10f, CanteiroFim = 14f;
+        public const float MeioCanteiro = 2f, CanteiroInicio = 10f, Leque = 30f, MeiaLeque = 28f, MeioCanteiroLeque = 8.5f;
+
+        /// <summary>A paisagem da cidade (só há um Centro de Convenções): o carro e a calçada da rua perguntam a ela.</summary>
+        public static PaisagemConvencoes Atual { get; private set; }
+
+        // A pista (web): o início na rua, a direção e o comprimento; o centro e o giro do complexo.
+        bool temPista;
+        Vector2 de, dir, centro;
+        float comp, giro;
+
+        void Awake() => Atual = this;
+
+        void OnDestroy()
+        {
+            if (Atual == this) Atual = null;
+        }
         const float MeiaCalcada = 12f, Passo = 4f, AlturaGrama = 0.06f, AlturaMorro = 4f;
 
         /// <summary>Quantos vértices do gramado e quantas árvores (para o teste).</summary>
@@ -74,9 +98,24 @@ namespace SmartChainCity.Cidade
 
         IEnumerator Start()
         {
-            while (!cidade || !cidade.Pronto || !regiao || !regiao.Pronto) yield return null;
+            while (!cidade || !cidade.Pronto) yield return null;
             var c = cidade.ConvencoesInfo;
             if (c == null || !cidade.TemPaisagem) yield break;
+            if (c.centro != null && c.centro.Length >= 2)
+            {
+                centro = new Vector2(c.centro[0], c.centro[1]);
+                giro = c.angulo - Mathf.PI / 2;
+            }
+            var pa = c.acesso;
+            if (pa?.de != null && pa.de.Length >= 2 && pa.ate != null && pa.ate.Length >= 2)
+            {
+                de = new Vector2(pa.de[0], pa.de[1]);
+                var v = new Vector2(pa.ate[0], pa.ate[1]) - de;
+                comp = v.magnitude;
+                dir = comp > 1 ? v / comp : Vector2.zero;
+                temPista = comp > 1;
+            }
+            while (!regiao || !regiao.Pronto) yield return null;
             var buracos = new List<Ret>();
             var planos = new List<Ret>();
             var t = c.modelo?.tamanho_m;
@@ -97,10 +136,12 @@ namespace SmartChainCity.Cidade
                 var r = Ret.De((p.de[0] + p.ate[0]) / 2, (p.de[1] + p.ate[1]) / 2, Mathf.Atan2(dz, dx), comp, MeiaCalcada * 2);
                 buracos.Add(r);
                 planos.Add(r);
-                Pista(new Vector2(p.de[0], p.de[1]), new Vector2(dx / comp, dz / comp), comp);
+                Pista();
             }
             Gramado(cidade.AreaPaisagem, buracos, planos);
-            Debug.Log($"[Convenções] paisagem: {Vertices} vértices de gramado e {Arvores} árvores; pista de acesso {(p != null ? $"de {p.comprimento} m" : "—")}");
+            Estacionamento();
+            Debug.Log($"[Convenções] paisagem: {Vertices} vértices de gramado e {Arvores} árvores; pista de acesso {(p != null ? $"de {p.comprimento} m" : "—")}; " +
+                $"estacionamento com {Vagas} vagas, {Estacionados} carros e {luzes.Count} luzes");
         }
 
         // ------------------------------------------------------------ o gramado
@@ -164,6 +205,8 @@ namespace SmartChainCity.Cidade
                     morros[k] = h;
                     var chao = Mathf.Max(CidadePittsburg.AlturaRuas - 0.1f, regiao.AlturaDoChao(x, z));
                     pos[k] = new Vector3(-x, chao + AlturaGrama + h, z);
+                    // Sob o leque da pista (mais largo que o buraco reto dela): a grama passa por baixo do asfalto.
+                    if (SobOLeque(x, z)) pos[k].y -= 0.25f;
                     uv[k] = new Vector2(x / tile, z / tile);
                 }
 
@@ -268,11 +311,66 @@ namespace SmartChainCity.Cidade
 
         static float S(float a, float b, float v) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, v));
 
-        // ------------------------------------------------------------ a pista de acesso
+        // ------------------------------------------------------------ a geometria da pista (web)
+
+        /// <summary>O ponto (web) na pista: o quanto andou do início (ao) e a distância ao eixo (lado).</summary>
+        void NaPista(float x, float z, out float ao, out float lado)
+        {
+            float px = x - de.x, pz = z - de.y;
+            ao = px * dir.x + pz * dir.y;
+            lado = Mathf.Abs(-px * dir.y + pz * dir.x);
+        }
+
+        /// <summary>De 0 (pista reta) a 1 (na entrada do complexo), ao longo do leque dos últimos 30 m.</summary>
+        float Abre(float ao) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(comp - Leque, comp, ao));
+
+        /// <summary>A meia-largura do asfalto (do eixo à borda) a `ao` m do início.</summary>
+        float MeiaAsfalto(float ao) => Mathf.Lerp(MeiaPista, MeiaLeque, Abre(ao));
+
+        /// <summary>O meio canteiro central a `ao` m do início.</summary>
+        float MeioCanteiroEm(float ao) => Mathf.Lerp(MeioCanteiro, MeioCanteiroLeque, Abre(ao));
+
+        /// <summary>A boca da pista na rua (web): ali a calçada da rua abre, sem árvore nem poste.</summary>
+        public bool NaBoca(float x, float z)
+        {
+            if (!temPista) return false;
+            NaPista(x, z, out var ao, out var lado);
+            return ao > -4f && ao < 8f && lado < MeiaPista + 0.3f;
+        }
+
+        bool SobOLeque(float x, float z)
+        {
+            if (!temPista) return false;
+            NaPista(x, z, out var ao, out var lado);
+            return ao > comp - Leque - 2f && ao < comp + 2f && lado < MeiaAsfalto(ao) + 3.5f;
+        }
+
+        /// <summary>
+        /// O ponto (web) é chão de carro: as duas pistas (fora do canteiro), o pátio da entrada e os corredores e as vagas
+        /// do estacionamento (o carro do jogador, CidadePittsburg.NaPistaDeAcesso).
+        /// </summary>
+        public bool Dirigivel(float x, float z)
+        {
+            if (temPista)
+            {
+                NaPista(x, z, out var ao, out var lado);
+                if (ao >= -3f && ao <= comp + 1f && lado <= MeiaAsfalto(ao) && (ao < CanteiroInicio || lado >= MeioCanteiroEm(ao) + 0.2f))
+                    return true;
+            }
+            return NoEstacionamento(x, z);
+        }
+
+        // ------------------------------------------------------------ as peças (caixas e faixas) e a luz da noite
 
         readonly Dictionary<Material, List<CombineInstance>> partes = new Dictionary<Material, List<CombineInstance>>();
+        readonly List<CombineInstance> colisao = new List<CombineInstance>();
+        readonly List<Light> luzes = new List<Light>();
         Mesh cubo;
         Transform colisores;
+        Material luz;
+        CicloDia ciclo;
+        bool acesa;
+        float proximaOlhada;
 
         Material Cor(string nome, Color cor, float liso, Color? brilho = null)
         {
@@ -291,76 +389,81 @@ namespace SmartChainCity.Cidade
             return m;
         }
 
-        /// <summary>A caixa pelos limites (x lateral, y, z ao longo), no espaço da pista; com `colide`, um colisor.</summary>
+        /// <summary>A luminária: apagada de dia, acesa à noite (Update).</summary>
+        Material Luz => luz ? luz : luz = Cor("Luminária", new Color(0.85f, 0.85f, 0.82f), 0.6f, Color.black);
+
+        /// <summary>A caixa pelos limites (no espaço do pai de `colisores`); com `colide`, um colisor.</summary>
         void De(float x0, float x1, float y0, float y1, float z0, float z1, Material m, bool colide = true)
         {
-            var centro = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+            var centroC = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
             var tam = new Vector3(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0), Mathf.Abs(z1 - z0));
-            if (!partes.TryGetValue(m, out var l)) partes[m] = l = new List<CombineInstance>();
-            l.Add(new CombineInstance { mesh = cubo, transform = Matrix4x4.TRS(centro, Quaternion.identity, tam) });
+            Peca(m, cubo, Matrix4x4.TRS(centroC, Quaternion.identity, tam));
             if (!colide) return;
             var go = new GameObject("Colisor");
             go.transform.SetParent(colisores, false);
-            go.transform.localPosition = centro;
+            go.transform.localPosition = centroC;
             go.AddComponent<BoxCollider>().size = tam;
         }
 
-        void Pista(Vector2 de, Vector2 dir, float comp)
+        void Peca(Material m, Mesh malha, Matrix4x4 onde)
         {
-            var raiz = new GameObject("Acesso ao estacionamento").transform;
-            raiz.SetParent(transform, false);
-            raiz.SetPositionAndRotation(CidadePittsburg.ParaUnity(de.x, CidadePittsburg.AlturaRuas, de.y), Quaternion.LookRotation(new Vector3(-dir.x, 0, dir.y)));
-            colisores = new GameObject("Colisores").transform;
-            colisores.SetParent(raiz, false);
-            var temp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cubo = temp.GetComponent<MeshFilter>().sharedMesh;
-            Destroy(temp);
+            if (!partes.TryGetValue(m, out var l)) partes[m] = l = new List<CombineInstance>();
+            l.Add(new CombineInstance { mesh = malha, transform = onde });
+        }
 
-            var asfalto = Cor("Asfalto do acesso", new Color(0.2f, 0.2f, 0.21f), 0.12f);
-            var guia = Cor("Meio-fio do acesso", new Color(0.78f, 0.78f, 0.75f), 0.15f);
-            var calcada = Cor("Calçada do acesso", new Color(0.66f, 0.65f, 0.62f), 0.1f);
-            var grama = Cor("Grama do canteiro", new Color(0.27f, 0.42f, 0.16f), 0.05f);
-            var branco = Cor("Faixa branca", new Color(0.92f, 0.92f, 0.9f), 0.3f);
-            var amarelo = Cor("Faixa amarela", new Color(0.95f, 0.75f, 0.1f), 0.3f);
-            var metal = Cor("Poste do acesso", new Color(0.45f, 0.47f, 0.5f), 0.5f);
-            var luz = Cor("Luminária do acesso", new Color(1f, 0.95f, 0.82f), 0.6f, new Color(1f, 0.9f, 0.7f) * 1.5f);
-
-            // O asfalto das duas pistas (entra 4 m na rua, por baixo dela: a rua pode cruzar torta).
-            De(-MeiaPista, MeiaPista, -0.3f, -0.01f, -4f, comp, asfalto);
-            // As calçadas com o meio-fio, dos dois lados.
-            foreach (var lado in new[] { -1f, 1f })
+        /// <summary>
+        /// Uma faixa da pista (no espaço dela: x de lado, z ao longo) entre os lados a(ao) e b(ao), de ao0 a ao1, de y0
+        /// a y1; reta antes do leque e em pedaços de 2,5 m nele, com as paredes dos lados.
+        /// </summary>
+        void Banda(Func<float, float> a, Func<float, float> b, float ao0, float ao1, float y0, float y1, Material m, bool colide)
+        {
+            if (ao1 <= ao0) return;
+            var cortes = new List<float> { ao0 };
+            var ini = comp - Leque;
+            if (ao1 > ini)
             {
-                De(lado * MeiaPista, lado * (MeiaPista + 0.2f), -0.3f, 0.17f, 1.5f, comp, guia);
-                De(lado * (MeiaPista + 0.2f), lado * MeiaCalcada, -0.3f, 0.15f, 1.5f, comp, calcada);
+                var s0 = Mathf.Max(ao0, ini);
+                if (s0 > ao0) cortes.Add(s0);
+                var n = Mathf.Max(1, Mathf.CeilToInt((ao1 - s0) / 2.5f));
+                for (var i = 1; i <= n; i++) cortes.Add(Mathf.Lerp(s0, ao1, (float)i / n));
             }
-            // O canteiro central: o meio-fio em volta e a grama por cima.
-            float c0 = CanteiroInicio, c1 = comp - CanteiroFim;
-            De(-MeioCanteiro, MeioCanteiro, -0.3f, 0.17f, c0, c1, guia);
-            De(-MeioCanteiro + 0.2f, MeioCanteiro - 0.2f, 0.17f, 0.2f, c0 + 0.2f, c1 - 0.2f, grama, false);
-
-            // As faixas: tracejada no meio de cada pista; borda branca por fora e amarela junto do canteiro.
-            const float y0 = -0.012f, y1 = 0.004f, w = 0.12f;
-            foreach (var lado in new[] { -1f, 1f })
+            else cortes.Add(ao1);
+            for (var i = 0; i + 1 < cortes.Count; i++)
             {
-                for (var z = c0 + 2f; z + 3f < c1; z += 9f)
-                    De(lado * 5.5f - w / 2, lado * 5.5f + w / 2, y0, y1, z, z + 3f, branco, false);
-                De(lado * (MeiaPista - 0.3f) - w / 2, lado * (MeiaPista - 0.3f) + w / 2, y0, y1, c0, c1, branco, false);
-                De(lado * (MeioCanteiro + 0.3f) - w / 2, lado * (MeioCanteiro + 0.3f) + w / 2, y0, y1, c0, c1, amarelo, false);
+                float u = cortes[i], v = cortes[i + 1];
+                var malha = Prisma(Mathf.Min(a(u), b(u)), Mathf.Max(a(u), b(u)), Mathf.Min(a(v), b(v)), Mathf.Max(a(v), b(v)), u, v, y0, y1);
+                Peca(m, malha, Matrix4x4.identity);
+                if (colide) colisao.Add(new CombineInstance { mesh = malha, transform = Matrix4x4.identity });
             }
-            // As faixas de pedestre: junto da rua e junto da entrada.
-            foreach (var zc in new[] { 5f, comp - 8f })
-                for (var x = -MeiaPista + 0.6f; x + 0.5f <= MeiaPista - 0.4f; x += 1f)
-                    De(x, x + 0.5f, y0, y1, zc - 1.5f, zc + 1.5f, branco, false);
+        }
 
-            // Os postes de braço duplo no canteiro, a cada 24 m (entre as árvores).
-            for (var z = c0 + 10f; z < c1 - 4f; z += 24f)
+        /// <summary>O prisma de topo (la0..lb0 em z0, la1..lb1 em z1): o topo e as quatro paredes, sem o fundo.</summary>
+        static Mesh Prisma(float la0, float lb0, float la1, float lb1, float z0, float z1, float y0, float y1)
+        {
+            // O topo em ordem horária vista de cima (x à direita, z para cima): A, B, C, D.
+            var topo = new[] { new Vector3(la0, y1, z0), new Vector3(la1, y1, z1), new Vector3(lb1, y1, z1), new Vector3(lb0, y1, z0) };
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            v.AddRange(topo);
+            t.AddRange(new[] { 0, 1, 2, 0, 2, 3 });
+            for (var i = 0; i < 4; i++)
             {
-                De(-0.12f, 0.12f, 0.2f, 9f, z - 0.12f, z + 0.12f, metal);
-                De(-3.6f, 3.6f, 8.8f, 8.95f, z - 0.06f, z + 0.06f, metal, false);
-                foreach (var lado in new[] { -1f, 1f })
-                    De(lado * 3.6f - 0.35f, lado * 3.6f + 0.35f, 8.65f, 8.82f, z - 0.18f, z + 0.18f, luz, false);
+                Vector3 p = topo[i], q = topo[(i + 1) % 4];
+                var k = v.Count;
+                v.Add(q); v.Add(p); v.Add(new Vector3(p.x, y0, p.z)); v.Add(new Vector3(q.x, y0, q.z));
+                t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
             }
+            var m = new Mesh { name = "Faixa" };
+            m.SetVertices(v);
+            m.SetTriangles(t, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
 
+        /// <summary>As peças de cada material numa malha só, debaixo de `raiz`; as faixas com colisor numa malha de colisão.</summary>
+        void Juntar(Transform raiz, Material[] semSombra)
+        {
             foreach (var kv in partes)
             {
                 var malha = new Mesh { name = kv.Key.name, indexFormat = IndexFormat.UInt32 };
@@ -371,19 +474,124 @@ namespace SmartChainCity.Cidade
                 go.AddComponent<MeshFilter>().sharedMesh = malha;
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = kv.Key;
-                r.shadowCastingMode = kv.Key == branco || kv.Key == amarelo || kv.Key == asfalto ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                r.shadowCastingMode = Array.IndexOf(semSombra, kv.Key) >= 0 ? ShadowCastingMode.Off : ShadowCastingMode.On;
             }
             partes.Clear();
+            if (colisao.Count == 0) return;
+            var col = new Mesh { name = "Colisão", indexFormat = IndexFormat.UInt32 };
+            col.CombineMeshes(colisao.ToArray(), true, true);
+            var gc = new GameObject("Colisão");
+            gc.transform.SetParent(raiz, false);
+            gc.AddComponent<MeshCollider>().sharedMesh = col;
+            colisao.Clear();
+        }
 
-            // As árvores do canteiro, a cada 12 m.
+        /// <summary>Um spot para baixo, aceso só à noite (Update): ilumina o chão em volta do poste.</summary>
+        void Spot(Transform pai, Vector3 local, float angulo, float alcance, float intensidade)
+        {
+            var l = new GameObject("Luz do poste").AddComponent<Light>();
+            l.transform.SetParent(pai, false);
+            l.transform.SetLocalPositionAndRotation(local, Quaternion.Euler(90, 0, 0));
+            l.type = LightType.Spot;
+            l.spotAngle = angulo;
+            l.innerSpotAngle = angulo * 0.6f;
+            l.range = alcance;
+            l.intensity = intensidade;
+            l.color = PostesLed.CorLed;
+            l.shadows = LightShadows.None;
+            l.enabled = false;
+            luzes.Add(l);
+        }
+
+        void Update()
+        {
+            if (Time.time < proximaOlhada || luzes.Count == 0) return;
+            proximaOlhada = Time.time + 0.5f;
+            if (!ciclo) ciclo = FindAnyObjectByType<CicloDia>();
+            var cam = Camera.main;
+            var perto = cam && (new Vector2(-cam.transform.position.x, cam.transform.position.z) - centro).sqrMagnitude < 900f * 900f;
+            var quer = perto && ciclo && ciclo.Noite;
+            if (quer == acesa) return;
+            acesa = quer;
+            foreach (var l in luzes) l.enabled = quer;
+            if (luz) luz.SetColor("_EmissionColor", quer ? (Color)PostesLed.CorLed * 2.2f : Color.black);
+        }
+
+        // ------------------------------------------------------------ a pista de acesso
+
+        void Pista()
+        {
+            var raiz = new GameObject("Acesso ao estacionamento").transform;
+            raiz.SetParent(transform, false);
+            raiz.SetPositionAndRotation(CidadePittsburg.ParaUnity(de.x, CidadePittsburg.AlturaRuas, de.y), Quaternion.LookRotation(new Vector3(-dir.x, 0, dir.y)));
+            colisores = new GameObject("Colisores").transform;
+            colisores.SetParent(raiz, false);
+            if (!cubo)
+            {
+                var temp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                cubo = temp.GetComponent<MeshFilter>().sharedMesh;
+                Destroy(temp);
+            }
+
+            var asfalto = Cor("Asfalto do acesso", CidadePittsburg.CorAsfalto, 0.12f);
+            var guia = Cor("Meio-fio do acesso", new Color(0.78f, 0.78f, 0.75f), 0.15f);
+            var calcada = Cor("Calçada do acesso", new Color(0.66f, 0.65f, 0.62f), 0.1f);
+            var grama = Cor("Grama do canteiro", new Color(0.27f, 0.42f, 0.16f), 0.05f);
+            var branco = Cor("Faixa branca", new Color(0.92f, 0.92f, 0.9f), 0.3f);
+            var amarelo = Cor("Faixa amarela", new Color(0.95f, 0.75f, 0.1f), 0.3f);
+            var metal = Cor("Poste do acesso", new Color(0.45f, 0.47f, 0.5f), 0.5f);
+
+            Func<float, float> A = MeiaAsfalto, M = MeioCanteiroEm;
+            float c0 = CanteiroInicio, ini = comp - Leque;
+            // O asfalto: entra 4 m na rua, por baixo dela (a rua pode cruzar torta), e abre em leque até a entrada.
+            Banda(ao => -A(ao), ao => A(ao), -4f, comp, -0.3f, -0.01f, asfalto, true);
+            foreach (var lado in new[] { -1f, 1f })
+            {
+                // O meio-fio e a calçada, que acompanham o leque.
+                Banda(ao => lado * A(ao), ao => lado * (A(ao) + 0.2f), 1.5f, comp, -0.3f, 0.17f, guia, true);
+                Banda(ao => lado * (A(ao) + 0.2f), ao => lado * (A(ao) + 3f), 1.5f, comp, -0.3f, 0.15f, calcada, true);
+                // As linhas: branca contínua na borda, amarela junto do canteiro, tracejada entre as faixas (só na reta).
+                const float y0 = -0.012f, y1 = 0.004f;
+                Banda(ao => lado * (A(ao) - 0.36f), ao => lado * (A(ao) - 0.24f), 6f, comp - 1f, y0, y1, branco, false);
+                Banda(ao => lado * (M(ao) + 0.24f), ao => lado * (M(ao) + 0.36f), c0, comp - 1f, y0, y1, amarelo, false);
+                for (var z = c0 + 2f; z + 3f < ini - 4f; z += 9f)
+                    De(lado * 5.5f - 0.06f, lado * 5.5f + 0.06f, y0, y1, z, z + 3f, branco, false);
+            }
+            // O canteiro central: o meio-fio em volta e a grama por cima; alarga no leque até encostar na ilha da entrada.
+            Banda(ao => -M(ao), ao => M(ao), c0, comp, -0.3f, 0.17f, guia, true);
+            Banda(ao => -(M(ao) - 0.2f), ao => M(ao) - 0.2f, c0 + 0.2f, comp - 0.2f, 0.17f, 0.2f, grama, false);
+
+            // As faixas de pedestre: na linha da calçada da rua (a boca) e antes do leque (só nas pistas).
+            for (var x = -MeiaPista + 0.6f; x + 0.5f <= MeiaPista - 0.4f; x += 1f)
+            {
+                De(x, x + 0.5f, -0.012f, 0.004f, 1f, 4f, branco, false);
+                if (Mathf.Abs(x + 0.25f) > MeioCanteiro + 0.3f) De(x, x + 0.5f, -0.012f, 0.004f, ini - 9f, ini - 6f, branco, false);
+            }
+
+            // Os postes de braço duplo no canteiro, a cada 24 m (entre as árvores), com o braço até sobre as pistas.
+            for (var z = c0 + 10f; z < comp - 4f; z += 24f)
+            {
+                var braco = M(z) + 1.6f;
+                De(-0.12f, 0.12f, 0.2f, 9f, z - 0.12f, z + 0.12f, metal);
+                De(-braco, braco, 8.8f, 8.95f, z - 0.06f, z + 0.06f, metal, false);
+                foreach (var lado in new[] { -1f, 1f })
+                {
+                    De(lado * braco - 0.35f, lado * braco + 0.35f, 8.65f, 8.82f, z - 0.18f, z + 0.18f, Luz, false);
+                    Spot(raiz, new Vector3(lado * braco, 8.6f, z), 120f, 40f, 90f);
+                }
+            }
+            Juntar(raiz, new[] { branco, amarelo, asfalto });
+
+            // As árvores do canteiro, a cada 12 m (duas lado a lado onde o canteiro alarga).
             var prot = regiao.arvoresModelo;
             if (prot == null || prot.Length == 0 || !prot[0]) return;
             var rnd = new System.Random(5976);
-            for (var z = c0 + 4f; z < c1 - 3f; z += 12f)
+            for (var z = c0 + 4f; z < comp - 3f; z += 12f)
             {
                 if (Mathf.Abs(Mathf.Repeat(z - c0 - 10f, 24f)) < 3f) continue; // o lugar do poste
-                var local = new Vector3(0, 0.2f, z);
-                Arvore(prot[0], raiz.TransformPoint(local), 0.5f + (float)rnd.NextDouble() * 0.15f, (float)rnd.NextDouble() * 360f, raiz);
+                var m = M(z);
+                foreach (var x in m > 4.5f ? new[] { -m / 2, m / 2 } : new[] { 0f })
+                    Arvore(prot[0], raiz.TransformPoint(new Vector3(x, 0.2f, z)), 0.5f + (float)rnd.NextDouble() * 0.15f, (float)rnd.NextDouble() * 360f, raiz);
             }
         }
     }
