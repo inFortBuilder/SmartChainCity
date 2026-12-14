@@ -43,6 +43,9 @@ namespace SmartChainCity.Servicos
         /// <summary>O código da profissão (job.code), para achar o local de trabalho.</summary>
         public string ProfissaoCodigo { get; private set; }
         public Dictionary<string, object> Atributos { get; private set; }
+        /// <summary>A habilitação (autoescola, E3.5): null sem; com a autoescola em curso, o fim dela e Habilitado falso.</summary>
+        public DateTime? HabilitacaoEm { get; private set; }
+        public bool Habilitado { get; private set; }
         public decimal Thaler { get; private set; }
         public decimal Scity { get; private set; }
         public DateTime? Atualizado { get; private set; }
@@ -127,6 +130,8 @@ namespace SmartChainCity.Servicos
             AguardandoCodigo = false;
             AvatarNome = AvatarId = Profissao = null;
             Atributos = null;
+            HabilitacaoEm = null;
+            Habilitado = false;
             Thaler = Scity = 0;
             Atualizado = null;
             PlayerPrefs.DeleteKey(ChaveToken);
@@ -451,6 +456,8 @@ namespace SmartChainCity.Servicos
                 Profissao = Json.Texto(a, "job.label", null);
                 ProfissaoCodigo = Json.Texto(a, "job.code", null);
                 Atributos = Json.Em(a, "attributes") as Dictionary<string, object>;
+                HabilitacaoEm = DateTime.TryParse(Json.Texto(a, "license.ready_at", null), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var pronto) ? pronto : null;
+                Habilitado = Json.Em(a, "license.licensed") is true;
             }
             if (saldos.Ok)
                 foreach (var b in Json.Lista(saldos.dados, "balances"))

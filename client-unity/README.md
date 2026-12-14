@@ -294,7 +294,7 @@ Os prédios das lojas, do mercado e do trabalho ainda não estão no Unity: o GP
   - **obedecem a sinalização** (`Sinalizacao.RegraDo`, a mesma regra que desenha as placas e os semáforos): param com a frente na linha de parada no vermelho; no amarelo, param se ainda dá para frear a 3 m/s², senão passam; no PARE, param de vez, esperam 1 s e só então entram, um por vez. Na avenida de pista dupla (dois nós colados), o semáforo da segunda metade já vale antes da primeira, e as duas metades ficam na mesma fase (o eixo vem da direção da rua, não da ordem dos trechos);
   - o avatar e o carro do jogador na faixa são obstáculos.
 - **Carro do jogador** (`CarroJogador.cs`, o `carro-jogo.js`):
-  - **Chamar:** no app Carro do celular, a lista dos carros da conta (`GET /v1/vehicles`) e o "Chamar meu carro". O carro estaciona na faixa da direita da rua mais perto.
+  - **Chamar:** no app Carro do celular (aba Meus carros), o "Chamar meu carro". O carro estaciona na faixa da direita da rua mais perto. As outras abas do app estão em "App Carro: agência, autoescola e corridas".
   - **Embarcar:** perto dele, o E confirma, e o 2º E (em 4 s) paga. O game-core (`POST /v1/avatars/:id/drive`) confere a habilitação e cobra 2 THALER de combustível; sem a cobrança aceita, ninguém dirige.
   - **Dirigir:** W acelera, S freia e dá ré, A e D viram (modelo de bicicleta). A velocidade máxima é a do modelo (50, 70 ou 90 km/h). O carro só anda na rua, freia atrás dos carros do trânsito e leva a câmera 7 m atrás.
   - **Sair:** o E, parado, desce o avatar na calçada da direita.
@@ -851,6 +851,27 @@ O app Eventos (estrela rosa) no celular usa as rotas do E3.10 do game-core (`Eve
 - **Sem login:** o calendário e a temporada aparecem; subir e comprar pedem para entrar no jogo.
 
 **Testado no Editor** em 2026-12-13, sem comprar nada, com os eventos e a temporada de verdade do game-core: a semana da Comida (Agroweek), o Natal como próximo evento, as próximas semanas, o GamePass sem login e, com a sessão e a profissão (padeiro) preenchidas só no cliente, a profissão no evento, os botões de nível com a confirmação e a loja. Subir de nível e comprar cobram SCITY: não foram feitos.
+
+### App Carro: agência, autoescola e corridas
+
+O app Carro no celular usa as rotas do E3.5 do game-core (`Garagem.cs` e `CelularCarro.cs`). Quem decide é o servidor; o app só mostra e pede.
+
+- **Meus carros:**
+  - o carro na rua (dirigindo ou estacionado) e o "Chamar meu carro";
+  - cada carro da conta com a situação em cores (em dia, alugado até, pane, na oficina, IPVA atrasado, gasto), a velocidade e a força de agora, o estado (cai com a idade), o valor, a recompra e o vencimento do IPVA e da revisão (`GET /v1/vehicles`);
+  - as ações que valem para cada carro: correr, revisão, pagar o IPVA, oficina e vender para a agência.
+- **Agência:**
+  - a autoescola (`POST /v1/avatars/:id/license`): sem habilitação, com o curso em andamento ou habilitado. A sessão lê a habilitação do avatar (`license`);
+  - os modelos (`GET /v1/catalog/vehicles`), com a velocidade, a força, a raridade, o preço e o aluguel, para comprar ou alugar por 3 dias (`POST /v1/vehicles`).
+- **Corridas:** as regras (até 3 por dia, gasolina e os prêmios dos 3 primeiros), quantas já foram hoje e as últimas corridas da conta, com a posição, o prêmio e a pane (`GET /v1/races`). A corrida sai do cartão do carro (`POST /v1/vehicles/:id/races`), com o avatar da sessão como piloto.
+- **Dois toques** no que cobra ou não volta atrás: o primeiro mostra o valor ("Confirmar · 80,00"), o segundo faz. Cada pedido leva a sua `Idempotency-Key`. Depois de cada ação, o app relê a garagem e o saldo, e o "Chamar" passa a ver o carro novo.
+- **Mensagens:** as do próprio game-core (habilitação, energia, limite do dia, saldo).
+
+**Testado no Editor** em 2026-12-14, com o game-core, o economy e o gateway locais, sem cobrar nada:
+- com uma conta nova do `login:dev` (sem avatar e sem saldo): o catálogo de verdade (5 modelos, autoescola de 50, gasolina de 3, prêmios de 20/10/5), a autoescola pedindo avatar, "Sem saldo" nos botões da agência e nenhuma corrida;
+- com carros e corridas preenchidos só no cliente: os cartões em cada situação (em dia, alugado, pane moderada, IPVA atrasado e gasto) com os botões que valem para cada um, o "Confirmar · 80,00" da revisão e a lista de corridas.
+
+Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 
 ### Outros jogadores no mapa e na rua
 

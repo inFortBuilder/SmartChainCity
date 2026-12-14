@@ -109,7 +109,7 @@ namespace SmartChainCity.Cidade
             Veiculos.Clear();
             foreach (var v in Json.Lista(r.dados, "vehicles"))
                 Veiculos.Add(new Veiculo { id = Json.Texto(v, "id"), modelo = Json.Texto(v, "model"), rotulo = Json.Texto(v, "label"), estado = Json.Texto(v, "state") });
-            Mensagem = Veiculos.Count == 0 ? "A conta não tem carro (compre ou alugue na agência, no painel Jogo do mapa web)." : null;
+            Mensagem = Veiculos.Count == 0 ? "A conta não tem carro: compre ou alugue na aba Agência do app Carro." : null;
         }
 
         /// <summary>Chama o carro em dia: ele aparece estacionado na faixa da direita da rua mais perto.</summary>
