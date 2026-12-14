@@ -257,6 +257,17 @@ namespace SmartChainCity.Cidade
                             return Uniao(Uniao(Uniao(caule, folhaE), folhaD), Linha(x, y, 4.5f, 19.8f, 19.5f, 19.8f));
                         }, branco, true),
                     });
+                case "pet":
+                    // A pata: a almofada grande (três círculos juntos) e os quatro dedos, no laranja do Pet Shop.
+                    return (Css160(0xFED7AA, 0xEA580C), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var almofada = Uniao(Uniao(Bola(x, y, 12, 15.5f, 4.2f), Bola(x, y, 9.2f, 17.2f, 2.9f)), Bola(x, y, 14.8f, 17.2f, 2.9f));
+                            var dedos = Uniao(Uniao(Bola(x, y, 5.6f, 10.2f, 2.1f), Bola(x, y, 9.3f, 6.4f, 2.2f)), Uniao(Bola(x, y, 14.7f, 6.4f, 2.2f), Bola(x, y, 18.4f, 10.2f, 2.1f)));
+                            return Uniao(almofada, dedos);
+                        }, branco, true),
+                    });
                 default:
                     return (Liso(Color.gray), new Camada[0]);
             }

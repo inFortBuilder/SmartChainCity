@@ -65,6 +65,12 @@ namespace SmartChainCity.Cidade
             fazendaMapa.sessao = sessao;
             fazendaMapa.regiao = FindAnyObjectByType<RegiaoCidade>();
             fazendaMapa.celular = FindAnyObjectByType<Celular>(FindObjectsInactive.Include);
+            // O pet do avatar anda atrás dele na rua (PetNaRua.cs, com o modelo do app Pet).
+            var petNaRua = gameObject.AddComponent<PetNaRua>();
+            petNaRua.streetView = streetView;
+            petNaRua.sessao = sessao;
+            petNaRua.celular = fazendaMapa.celular;
+            petNaRua.materialBase = fazendaMapa.regiao ? fazendaMapa.regiao.materialBase : null;
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();

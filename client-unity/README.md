@@ -777,17 +777,6 @@ O estado é o mesmo do app Mercado (`Mercado.cs`). O Mercado aparece no app Mapa
 
 O app Fazenda (broto verde) no celular usa as rotas da fazenda do game-core (`Fazenda.cs` e `CelularFazenda.cs`). A fazenda fica no mapa, no sítio da área rural do jogador (veja "A fazenda no mapa", abaixo).
 
-### A fazenda no mapa
-
-A fazenda (o slot da Prefeitura, no game-core) fica no sítio da área rural (região A3) que o jogador tem no world. Quem tem mais de um sítio tem a fazenda no primeiro (o de número menor). O lugar é só do cliente: o game-core não guarda onde a fazenda fica (`FazendaMapa.cs`).
-
-- **Os sítios:** vêm do world (`GET /v1/world/me/lots`, os lotes que são da área rural), lidos ao entrar e a cada 60 s; depois de comprar um lote na ficha, lidos de novo na hora.
-- **No sítio:** a casa da fazenda à esquerda da porteira e os 4 canteiros à direita, com a cor do estado de cada um: grama (sem arar), terra (arado), fileiras verdes (crescendo) e douradas (pronto para colher). Com as estruturas compradas, aparecem o galinheiro, o comedouro, a chocadeira, o chiqueiro (cercado, com lama) e o pasto (cercado, com bebedouro). Tudo é feito em código com o material base da região, sem modelo comprado, e refeito quando o estado muda.
-- **A placa:** "FAZENDA" no sítio da fazenda, "VENDE-SE" no sítio à venda e só a área no sítio vendido (`RegiaoCidade.cs`).
-- **A ficha do sítio:** no sítio da fazenda, "Sua fazenda" com o nível, os canteiros prontos e crescendo e a estação, e o botão "Ir à fazenda" (entra na rua na porteira e abre o app Fazenda, que só existe na rua). Sem a fazenda comprada, o botão leva ao sítio e abre o app para comprar. Num segundo sítio, a ficha diz onde a fazenda fica, com "Ver a fazenda".
-- **O app Fazenda:** mostra o sítio da fazenda com "Ver no mapa" (volta ao mapa com a ficha aberta). Sem sítio, diz para comprar um (as placas VENDE-SE em volta da cidade).
-- **Testado** no Editor com o sítio e a fazenda preenchidos só no cliente (comprar um sítio e a fazenda mexe no banco de teste): a fazenda com os 4 estados e as estruturas, a placa, a ficha, "Ir à fazenda" e "Ver no mapa". Sem sítio, a conta de teste fica sem fazenda no mapa.
-
 - **Sem fazenda**: o que o slot da Prefeitura traz e a compra (`POST /v1/farm`, 10.000 THALER).
 - **Lavoura**: a estação (e o quanto ela muda a colheita), o nível com as colheitas que faltam e o botão de subir (`POST /v1/farm/level`) e os 4 canteiros. Cada canteiro mostra o próximo passo: arar (o agricultor ara com o próprio avatar, por 1 de energia; os outros contratam por 10 THALER; os dois precisam da enxada), escolher a semente das culturas do nível, esperar e colher para a despensa.
 - **Criação**: o galinheiro (limpo ou sujo) com a limpeza, a coleta dos ovos e do leite, a chocadeira, os animais (alimentar com o milho ou o trigo da despensa, abater), a reprodução e a compra de animais, com a estrutura que cada um precisa.
@@ -799,6 +788,32 @@ A **reprodução** (`POST /v1/farm/breed`) mostra o melhor casal de cada espéci
 **Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem fazenda com o catálogo real (10 culturas, 7 máquinas, 5 estruturas e 5 animais) e as três abas com uma fazenda de exemplo preenchida só no cliente (os canteiros nos quatro estados, a escolha da semente com a confirmação, o rebanho e a loja). O console ficou sem erros.
 
 A reprodução foi testada em 2026-12-13 do mesmo jeito: o casal de aves pronto, com a confirmação, e o de porcos descansando. O corpo do pedido (`ids`, `avatar_id`, `food`) foi conferido, mas sem chamar o servidor.
+
+### A fazenda no mapa
+
+A fazenda (o slot da Prefeitura, no game-core) fica no sítio da área rural (região A3) que o jogador tem no world. Quem tem mais de um sítio tem a fazenda no primeiro (o de número menor). O lugar é só do cliente: o game-core não guarda onde a fazenda fica (`FazendaMapa.cs`).
+
+- **Os sítios:** vêm do world (`GET /v1/world/me/lots`, os lotes que são da área rural), lidos ao entrar e a cada 60 s; depois de comprar um lote na ficha, lidos de novo na hora.
+- **No sítio:** a casa da fazenda à esquerda da porteira e os 4 canteiros à direita, com a cor do estado de cada um: grama (sem arar), terra (arado), fileiras verdes (crescendo) e douradas (pronto para colher). Com as estruturas compradas, aparecem o galinheiro, o comedouro, a chocadeira, o chiqueiro (cercado, com lama) e o pasto (cercado, com bebedouro). Tudo é feito em código com o material base da região, sem modelo comprado, e refeito quando o estado muda.
+- **A placa:** "FAZENDA" no sítio da fazenda, "VENDE-SE" no sítio à venda e só a área no sítio vendido (`RegiaoCidade.cs`).
+- **A ficha do sítio:** no sítio da fazenda, "Sua fazenda" com o nível, os canteiros prontos e crescendo e a estação, e o botão "Ir à fazenda" (entra na rua na porteira e abre o app Fazenda, que só existe na rua). Sem a fazenda comprada, o botão leva ao sítio e abre o app para comprar. Num segundo sítio, a ficha diz onde a fazenda fica, com "Ver a fazenda".
+- **O app Fazenda:** mostra o sítio da fazenda com "Ver no mapa" (volta ao mapa com a ficha aberta). Sem sítio, diz para comprar um (as placas VENDE-SE em volta da cidade).
+- **Testado** no Editor com o sítio e a fazenda preenchidos só no cliente (comprar um sítio e a fazenda mexe no banco de teste): a fazenda com os 4 estados e as estruturas, a placa, a ficha, "Ir à fazenda" e "Ver no mapa". Sem sítio, a conta de teste fica sem fazenda no mapa.
+
+### App Pet e o pet na rua
+
+O app Pet (pata laranja) no celular usa as rotas do pet do game-core (E3.1; `Pet.cs` e `CelularPet.cs`). Quem decide é o servidor; o app só mostra e pede.
+
+- **Sem pet:** a adoção no Pet Shop: gato ou cachorro, com o preço, e o nome (até 24 letras), por `POST /v1/avatars/:id/pet`.
+- **Com pet:** o nível e o multiplicador do turno, a experiência até o próximo nível, a alimentação, a água e a felicidade de 0 a 5 e o aviso de pet triste. Os cuidados: ração, água e passeio; banho, tosa e hotel de 24 h. Os pagos vão por `POST /pet/services` com a chave de idempotência; água e passeio, de graça, por `POST /pet/actions`. No hotel (ou com um Pet Sitter), o app diz até quando.
+- **Pet Sitters:** os da cidade com vaga, com a diária (`GET /v1/pet-sitters`), e deixar o pet com um por 24 h (`POST /pet/sitter`).
+- **Morto:** enterrar, para adotar outro.
+- **Quem é Pet Sitter** (a profissão) vê também o próprio atendimento: a diária (de 10 a 40 THALER), atender e parar, e os pets sob cuidado com o +20% no turno (`PUT /v1/avatars/:id/pet-sitter`).
+- **Sem avatar:** o app diz para pegar um na aba Jogo.
+
+**O pet na rua** (`PetNaRua.cs`): no street view, o gato ou o cachorro anda atrás do avatar, um pouco ao lado, no passo dele, e pula para perto se ficar a mais de 14 m. Some no mapa, no hotel, com o Pet Sitter e morto. Triste, anda devagar e de cabeça baixa. É feito em código com primitivas (o gato menor e laranja, o cachorro maior e marrom), sem modelo comprado, e lê o pet de novo a cada 60 s.
+
+**Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem avatar, a adoção com o catálogo real (gato 50, cachorro 80), e com o pet preenchido só no cliente, os cuidados, o pet triste, o morto e o no hotel, o painel do Pet Sitter e o pet seguindo o avatar na rua. Adotar e os serviços cobram THALER no banco de teste: não foram feitos.
 
 ### Outros jogadores no mapa e na rua
 
