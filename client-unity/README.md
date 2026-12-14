@@ -815,6 +815,24 @@ O app Pet (pata laranja) no celular usa as rotas do pet do game-core (E3.1; `Pet
 
 **Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem avatar, a adoção com o catálogo real (gato 50, cachorro 80), e com o pet preenchido só no cliente, os cuidados, o pet triste, o morto e o no hotel, o painel do Pet Sitter e o pet seguindo o avatar na rua. Adotar e os serviços cobram THALER no banco de teste: não foram feitos.
 
+### App Eventos: o evento da semana e o GamePass
+
+O app Eventos (estrela rosa) no celular usa as rotas do E3.10 do game-core (`Eventos.cs` e `CelularEventos.cs`). Quem decide é o servidor; o app só mostra e pede.
+
+- **Eventos:**
+  - o evento da semana, com o grupo de profissões, o ×1,2 no turno e as datas da semana (UTC, de segunda a domingo); se a profissão do avatar está nele, o cartão fica em destaque com o fator que vale no turno (`GET /v1/events?job=`);
+  - o evento de data marcada em curso (Natal, Carnaval), com o fator junto com o da semana (até ×1,5), ou o próximo;
+  - as 3 próximas semanas, com "sua profissão" na que for dela.
+- **GamePass:**
+  - a temporada, até quando vale, o nível com a barra e o que ele dá (corte de dano e ganho a mais);
+  - subir para o próximo nível e para o máximo, pagando só a diferença em SCITY (`POST /v1/gamepass`);
+  - os itens dos níveis, liberados ou com o nível que falta;
+  - a loja da temporada: comprar (`POST /v1/gamepass/shop/:code`), "é seu" ou "só à venda no evento".
+- **Dois toques** no que cobra SCITY: o primeiro mostra o valor, o segundo confirma. A chave da cobrança é o nível e o item, e o clique repetido não cobra de novo.
+- **Sem login:** o calendário e a temporada aparecem; subir e comprar pedem para entrar no jogo.
+
+**Testado no Editor** em 2026-12-13, sem comprar nada, com os eventos e a temporada de verdade do game-core: a semana da Comida (Agroweek), o Natal como próximo evento, as próximas semanas, o GamePass sem login e, com a sessão e a profissão (padeiro) preenchidas só no cliente, a profissão no evento, os botões de nível com a confirmação e a loja. Subir de nível e comprar cobram SCITY: não foram feitos.
+
 ### Outros jogadores no mapa e na rua
 
 **Testado no Editor** em 2026-12-13, com dois jogadores de teste na sala do bairro 1 (um script com o SDK do Colyseus): a Bot Ana andando em círculo apareceu como avatar animado, com o nome, e o Bot Caio dirigindo um sedan apareceu como o carro azul, com o nome; no mapa, os dois viraram alfinetes. No sentido contrário, um observador na sala viu o Padeiro do Unity em `street`, na posição certa, e o rumo virou −1,57 rad quando o avatar olhou para o lado. O console ficou sem erros.

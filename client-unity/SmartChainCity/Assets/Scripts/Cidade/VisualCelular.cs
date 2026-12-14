@@ -257,6 +257,16 @@ namespace SmartChainCity.Cidade
                             return Uniao(Uniao(Uniao(caule, folhaE), folhaD), Linha(x, y, 4.5f, 19.8f, 19.5f, 19.8f));
                         }, branco, true),
                     });
+                case "eventos":
+                    // A estrela de seis pontas (dois triângulos) com o miolo vazado, no rosa da festa.
+                    return (Css160(0xFBCFE8, 0xDB2777), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var estrela = Uniao(Triangulo(x, y, SX(12), SY(2.5f), SX(20.5f), SY(17), SX(3.5f), SY(17)), Triangulo(x, y, SX(12), SY(21.5f), SX(3.5f), SY(7), SX(20.5f), SY(7)));
+                            return Menos(estrela, Bola(x, y, 12, 12, 2.6f));
+                        }, branco, true),
+                    });
                 case "pet":
                     // A pata: a almofada grande (três círculos juntos) e os quatro dedos, no laranja do Pet Shop.
                     return (Css160(0xFED7AA, 0xEA580C), new[]
