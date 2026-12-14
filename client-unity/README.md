@@ -930,7 +930,7 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 - **Controle:** a cruz escolhe a célula, LB/RB trocam a fachada, X troca a forma, Y o material, e B sai.
 - **Dia e noite:** o L, ou o botão do painel, mostra a casa ao meio-dia ou às 21 h, só na tela. Parte das janelas acende à noite pelo `JanelasNoite`. Ao sair, o relógio do jogo volta ao que era.
 - **Orçamento:** meio segundo depois de cada mudança, o world orça (`POST .../project/quote`). O painel mostra:
-  - o recuo, a altura, a área e os triângulos, com ✔ ou ✘;
+  - o recuo (o jardim na frente da fachada, com o recuo da zona, e 1,5 m nos lados e nos fundos), a altura, a área e os triângulos, com ✔ ou ✘;
   - as medidas e o preço do projeto;
   - quanto a obra cobra: a diferença para a casa atual mais a taxa. Os valores são provisórios.
 
@@ -938,7 +938,13 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 - **Salvar e construir:** "Salvar rascunho" guarda sem cobrar (`PUT .../project/draft`), e o rascunho volta na próxima vez. "Construir…" só fica ativo com tudo ✔. Ele pede confirmação com o valor e cobra em THALER (`POST .../project/build`). A casa nova aparece para todos na próxima leitura do bairro. "Voltar à atual" descarta as mudanças.
 - **Ainda não:** o interior continua o da Casa T1, qualquer que seja o projeto. As peças têm cor lisa, sem textura. Não há LOD nem exportação, que ficam para as fases 3 e 4.
 
-**Testado em 2026-12-14, só fora do Play:** o código compila contra o projeto aberto no Editor (`script run --dry-run`). As quatro casas de teste (T1, T2, T3 e uma loja de 3 andares) montaram, com 414 a 1.288 triângulos, e foram fotografadas. Os cantos da planta no mapa batem com os que o world confere, nas rotações 0°, 30°, 90° e 217,5°. O clique acertou todas as células. **O modo obra ainda não foi aberto no Play com o world desta versão.**
+**Testado no Editor** em 2026-12-14, no lote 57044, com o world do `main` numa segunda porta e um token local do dono:
+- a T1 pronta foi montada pelo kit, de frente para a rua, com o caminho até a porta; às 21 h, as janelas acendem;
+- o modo obra abriu, orçou a cada mudança e recusou um material fora do kit;
+- a casa foi editada para 2 andares, tijolo, quatro águas, porta, toldo e janela dupla, e ficou toda ✔;
+- o rascunho foi salvo sem cobrança; a obra cobrou 1.550 THALER (`project_build` no ledger), virou a versão 1, e a casa nova apareceu na rua;
+- com a regra nova de recuo (#251), a T1 pronta passa no 57044 (frente 4,07 m, lados 3,2 m) e a T2 no 56384 (frente 4,12 m, lados 1,9 m);
+- o console ficou sem erros.
 
 ### A casa por dentro
 

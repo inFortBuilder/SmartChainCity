@@ -636,7 +636,9 @@ namespace SmartChainCity.Obra
             var marca = ok ? "<color=#7CFC9A>✔</color>" : "<color=#FF7A7A>✘</color>";
             switch (Json.Texto(c, "code"))
             {
-                case "fits_setback": return $"{marca} Recuo: {Json.Numero(c, "min_distance_m"):0.0} m das divisas (mínimo {Json.Numero(c, "required_m"):0.#} m)" + (Json.Em(c, "inside") is false ? ", fora do lote" : "");
+                case "fits_setback":
+                    if (Json.Em(c, "inside") is false) return $"{marca} Recuo: a casa sai do lote";
+                    return $"{marca} Recuo: frente {Json.Numero(c, "front_m"):0.0} m (mínimo {Json.Numero(c, "required_front_m"):0.#}), lados e fundos {Json.Numero(c, "min_distance_m"):0.0} m (mínimo {Json.Numero(c, "required_m"):0.#})";
                 case "height": return $"{marca} Altura: {Json.Numero(c, "value_m"):0.0} m (gabarito {Json.Numero(c, "max_m"):0} m)";
                 case "far": return $"{marca} Área: {Json.Numero(c, "gfa_m2"):0} m² (até {Json.Numero(c, "max_m2"):0} m² no lote)";
                 case "triangles": return $"{marca} Triângulos: {Json.Numero(c, "value"):0} (até {Json.Numero(c, "max"):0})";
