@@ -21,5 +21,6 @@ Cada decisão técnica ou de produto relevante é registrada como um arquivo `NN
 | [0015](0015-render-realista-e-biblioteca-3d.md) | Render realista no Three.js e biblioteca 3D própria (SCC Kit) | Render substituído por 0017; biblioteca (SCC Kit e licenças) proposta |
 | [0016](0016-apreensao-nft-leilao.md) | Apreensão do NFT do lote e do imóvel no leilão por imposto | Proposto |
 | [0017](0017-cliente-unity6-urp.md) | Cliente do jogo em Unity 6 (URP) para web, PC e console; modelos da CGTrader só Royalty Free | Aceito |
+| [0018](0018-editor-parametrico-casas-predios.md) | Editor paramétrico de casas e prédios no jogo (projeto em JSON validado pelo world, SCC Kit próprio) | Proposto |
 
 Pendentes de ADR (ver [doc 11](../11-decisoes-pendentes.md)): IaC (Terraform ou CDK); o tomate duplicado na tabela de alimentos; e, do [doc 13 §11](../13-cidade-realista-construtores.md#11-decisões-pendentes), cidade de referência definitiva, padrão das unidades, royalty/alvará/outorga e quem pode ser construtor. A titularidade do Convert3D foi resolvida em 2026-11-20 (código próprio).
