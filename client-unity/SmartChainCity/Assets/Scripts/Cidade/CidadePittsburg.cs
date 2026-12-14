@@ -62,6 +62,8 @@ namespace SmartChainCity.Cidade
         public Resumo ResumoCidade { get; private set; }
         public Lotes LotesInfo { get; private set; }
         public Civico CivicoInfo { get; private set; }
+        /// <summary>O Centro de Convenções e o Centro Aquático (convencoes.json, tools/scc-builder/bin/city-convention.js), ou null.</summary>
+        public Convencoes ConvencoesInfo { get; private set; }
         public int TotalLotes { get; private set; }
         public Vector3 Centro { get; private set; }
         public int Rotatorias { get; private set; }
@@ -139,7 +141,7 @@ namespace SmartChainCity.Cidade
 #endif
         }
 
-        byte[] binPredios, binLotesJson, binCivico, binLotes, binRotatorias;
+        byte[] binPredios, binLotesJson, binCivico, binLotes, binRotatorias, binConvencoes;
 
         IEnumerator Start()
         {
@@ -149,6 +151,7 @@ namespace SmartChainCity.Cidade
             yield return Baixar("predios.json", b => binPredios = b);
             yield return Baixar("lotes.json", b => binLotesJson = b);
             yield return Baixar("civico.json", b => binCivico = b);
+            yield return Baixar("convencoes.json", b => binConvencoes = b);
             yield return Baixar("rotatorias.json", b => binRotatorias = b);
             yield return Baixar("lotes.bin", b => binLotes = b);
             if (binPredios == null || binLotesJson == null || binLotes == null)
@@ -254,6 +257,8 @@ namespace SmartChainCity.Cidade
             LotesInfo = JsonUtility.FromJson<Lotes>(Texto(binLotesJson));
             if (binCivico != null) CivicoInfo = JsonUtility.FromJson<Civico>(Texto(binCivico));
             if (CivicoInfo?.lotes != null) lotesCivicos = new HashSet<int>(CivicoInfo.lotes);
+            if (binConvencoes != null) ConvencoesInfo = JsonUtility.FromJson<Convencoes>(Texto(binConvencoes));
+            Reservas();
             var c = ResumoCidade?.centro;
             Centro = c != null && c.Length == 2 ? ParaUnity(c[0], 0, c[1]) : Vector3.zero;
 
@@ -753,6 +758,53 @@ namespace SmartChainCity.Cidade
             return Mathf.Abs(lx) <= c.modelo.tamanho_m[0] / 2 && Mathf.Abs(lz) <= c.modelo.tamanho_m[2] / 2;
         }
 
+        // ------------------------------------------------------------ áreas reservadas (Centro de Convenções e Centro Aquático)
+
+        struct Reservada
+        {
+            public Vector2 c, meia;
+            public float cos, sin;
+        }
+
+        Reservada[] reservadas = new Reservada[0];
+
+        /// <summary>Folga (m) em volta da área reservada, plana, e a transição (m) até o relevo de fora.</summary>
+        const float FolgaReserva = 12f, TransicaoReserva = 40f;
+
+        void Reservas()
+        {
+            var c = ConvencoesInfo;
+            var l = new List<Reservada>();
+            void Por(float[] centro, float angulo, float w, float d)
+            {
+                if (centro == null || centro.Length < 2 || w <= 0 || d <= 0) return;
+                l.Add(new Reservada { c = new Vector2(centro[0], centro[1]), meia = new Vector2(w / 2 + FolgaReserva, d / 2 + FolgaReserva), cos = Mathf.Cos(angulo), sin = Mathf.Sin(angulo) });
+            }
+            var t = c?.modelo?.tamanho_m;
+            if (t != null && t.Length >= 3) Por(c.centro, c.angulo, t[0], t[2]);
+            var a = c?.aquatico;
+            if (a?.tamanho_m != null && a.tamanho_m.Length >= 2) Por(a.centro, a.angulo, a.tamanho_m[0], a.tamanho_m[1]);
+            reservadas = l.ToArray();
+        }
+
+        /// <summary>
+        /// O peso (0 a 1) da área reservada no ponto da web: 1 no Centro de Convenções e no Centro Aquático (com a folga),
+        /// caindo a 0 em `TransicaoReserva` m. O terreno fica plano onde é 1, sem árvores nem pedras (RegiaoCidade).
+        /// Barato (sem Unity API): o relevo chama para cada amostra do terreno.
+        /// </summary>
+        public float Reserva(float x, float z)
+        {
+            var peso = 0f;
+            foreach (var r in reservadas)
+            {
+                float dx = x - r.c.x, dz = z - r.c.y;
+                float lx = Mathf.Abs(dx * r.cos + dz * r.sin) - r.meia.x, lz = Mathf.Abs(-dx * r.sin + dz * r.cos) - r.meia.y;
+                var fora = new Vector2(Mathf.Max(lx, 0), Mathf.Max(lz, 0)).magnitude;
+                peso = Mathf.Max(peso, 1 - Mathf.SmoothStep(0, 1, fora / TransicaoReserva));
+            }
+            return peso;
+        }
+
         // ------------------------------------------------------------ Centro Administrativo
 
         /// <summary>Os LODs do prédio (o mais leve primeiro), num LODGroup no centro do civico.json.</summary>
@@ -996,6 +1048,24 @@ namespace SmartChainCity.Cidade
             public float[] centro;
             public float angulo, distancia_do_centro_m;
             public int[] lotes;
+        }
+
+        [Serializable]
+        public class Convencoes
+        {
+            public string nome, funcao;
+            public Modelo modelo;
+            public float[] centro;
+            public float angulo;
+            public Aquatico aquatico;
+        }
+
+        [Serializable]
+        public class Aquatico
+        {
+            public string nome, funcao;
+            public float[] centro, tamanho_m;
+            public float angulo;
         }
 
         [Serializable]

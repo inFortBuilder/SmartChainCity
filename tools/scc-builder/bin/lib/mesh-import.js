@@ -158,7 +158,7 @@ function fromObject3D(root, utils, fallbackName) {
  * @param {number} creaseAngle
  * @returns {MeshData}
  */
-function fromGeometry(geometry, utils, name, color, creaseAngle = DEFAULT_CREASE_ANGLE) {
+export function fromGeometry(geometry, utils, name, color, creaseAngle = DEFAULT_CREASE_ANGLE) {
   if (!geometry.getAttribute('position')) {
     throw new ConversionError('empty_model', `A malha "${name}" não possui atributo de posição.`);
   }

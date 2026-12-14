@@ -661,6 +661,26 @@ O primeiro comando gera os três LODs e o `.meta.json` com o tamanho; o segundo 
 
 > Esse prédio é de uma biblioteca comercial (doc 13 §13.4): serve para teste, fica em `.local/` e não pode ser versionado nem publicado no jogo.
 
+#### Centro de Convenções e Centro Aquático
+
+`bin/city-convention.js` põe o Centro de Convenções e o Centro Aquático (a arena de natação e saltos) num vão livre da cidade. As funções puras ficam em `bin/lib/convention.js`, com testes em `tests/convention.test.js`.
+
+1. **O modelo:** lê o OBJ do projeto (3ds Max, em cm, Y para cima) e fica só com o prédio e a praça: as camadas `Layer_`, a testeira e as bandeiras. Saem os carros de demonstração (~200 mil dos 295 mil triângulos), as placas do terreno (1,5 km) e o muro de 1,2 km. O que passa da caixa do núcleo, com 2 m de folga, também sai.
+2. **As cores:** o OBJ vem com as cores de arame do 3ds Max (`wire_…`), e o `OBJLoader` do conversor ignora o `.mtl`. Por isso cada camada é pintada pelo nome: vidro (transparente), esquadria, concreto, estrutura, cobertura, jardim, calçada, praça, meio-fio, pedra e placa do totem, e as seis bandeiras. As vias internas e o estacionamento viram uma placa de asfalto.
+3. **Os LODs:** o GLB (centro do núcleo na origem, chão em y = 0, metros) passa pelo pipeline com o preset `scc`. Saem o LOD0, o LOD1, o LOD2 e o `.meta.json` em `<pasta-da-cidade>/convencoes/`.
+4. **Os lugares:** o prédio com a praça e a arena são conferidos como o Centro Administrativo: sem lote embaixo e a 4 m ou mais do asfalto. Sem lugar livre, o script para com erro.
+5. **O `convencoes.json`:** o modelo, o centro e o giro de cada um. O Unity (`CentroConvencoes.cs`) carrega os LODs, monta a arena e aplaina o terreno embaixo dos dois.
+
+Em Pittsburg, os dois ficam no vão livre a leste do Parque Ecológico, perto do lago. O prédio (589 × 318 m, girado 90°) fica em `277,5773`, e a arena (90 × 120 m) em `0,5650`, entre ele e o parque:
+
+```bash
+node bin/city-convention.js ../../.local/cidades/pittsburg ../../../modelos-otimizados/ccg/ccg.obj --centro 277,5773 --angulo 1.5708 --aquatico 0,5650
+```
+
+Medido em 2026-12-13: 157.050 triângulos no LOD0, 39.207 no LOD1 e 7.799 no LOD2, com 0,9 MB no LOD0, em 9 s. Os 1.800 triângulos de fora do núcleo saíram. O `ccg-auditorio.obj` da mesma pasta repete as camadas do auditório e não entra.
+
+> O modelo é de terceiros: fica em `.local/`, fora do git.
+
 ### Editor e o JWT
 
 O jogo abre o editor com `https://<host>/#token=<jwt>`. O fragmento não vai
