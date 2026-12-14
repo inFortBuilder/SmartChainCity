@@ -190,7 +190,7 @@ namespace SmartChainCity.Obra
                 ciclo.segundosPorHora = 1e9f;
             }
             noite = ciclo && ciclo.Noite;
-            yaw = (float)projeto.rotacao + 200f;
+            yaw = (float)projeto.rotacao + 20f; // de frente, um pouco de lado
             ContornoDoLote();
             Remontar(false);
             Avisar(rascunho != null ? "Rascunho aberto." : "Modo obra: clique numa parede da casa para escolher a peça.");
@@ -457,7 +457,7 @@ namespace SmartChainCity.Obra
             else
             {
                 orcamento = null;
-                Avisar(r.erroCodigo == "project_invalid" ? "O projeto não segue o kit: " + r.erro : r.erro ?? "O orçamento falhou.");
+                Avisar(r.erro ?? "O orçamento falhou.", 6);
             }
             var cabe = Checagem("fits_setback");
             if (linhaPlanta) linhaPlanta.material.color = cabe == null || Json.Em(cabe, "ok") is true ? Color.green : Color.red;
