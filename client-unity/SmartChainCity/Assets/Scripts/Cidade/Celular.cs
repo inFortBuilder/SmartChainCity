@@ -358,6 +358,7 @@ namespace SmartChainCity.Cidade
                 case "mercado": MercadoApp(area); break;
                 case "fazenda": FazendaApp(area); break;
                 case "pet": PetApp(area); break;
+                case "eventos": EventosApp(area); break;
                 case "conversas": Conversas(area); break;
                 case "mapas": Mapas(area); break;
             }
@@ -407,7 +408,7 @@ namespace SmartChainCity.Cidade
             var colunas = 4;
             var lado = Mathf.Floor(a.width / colunas * 0.78f);
             var passo = (a.width - colunas * lado) / colunas;
-            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja"), ("moradia", "Casa"), ("mercado", "Mercado"), ("fazenda", "Fazenda"), ("pet", "Pet") };
+            var apps = new[] { ("carteira", "Carteira"), ("status", "Status"), ("trabalho", "Trabalho"), ("banco", "New Bank"), ("carro", "Carro"), ("ewgo", "EWgo"), ("cidade", "Cidade"), ("prefeitura", "Prefeitura"), ("loja", "Loja"), ("moradia", "Casa"), ("mercado", "Mercado"), ("fazenda", "Fazenda"), ("pet", "Pet"), ("eventos", "Eventos") };
             var fim = wg.yMax;
             for (var i = 0; i < apps.Length; i++)
             {
@@ -485,6 +486,7 @@ namespace SmartChainCity.Cidade
             if (id == "mercado") AbrirMercado();
             if (id == "fazenda") AbrirFazenda();
             if (id == "pet") AbrirPet();
+            if (id == "eventos") AbrirEventos();
             if (id == "banco")
             {
                 banco.Mensagem = null;
