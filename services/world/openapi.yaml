@@ -302,13 +302,13 @@ paths:
     get:
       summary: "SCC Kit do editor paramétrico (ADR-0018)"
       tags: ["projects"]
-      description: "Peças, materiais, módulo, preço por m² e teto de triângulos do kit vigente, os projetos prontos das casas (presets) e a taxa de reforma (reform_fee_cents); os valores são premissas (provisional)"
+      description: "Peças, materiais, módulo, preço por m² e teto de triângulos do kit vigente, os projetos prontos (presets), o pronto de cada zona de prédio (zone_presets), a taxa de reforma (reform_fee_cents) e a outorga por m² (outorga_scity_per_m2); os valores são premissas (provisional)"
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}/project/quote:
     post:
       summary: "Orçamento do projeto paramétrico no lote (não grava nem cobra)"
       tags: ["projects"]
-      description: "Corpo: projeto scc.projeto/v1. Devolve valid, as checagens (fits_setback, height, far, triangles), as medidas e o preço em THALER"
+      description: "Corpo: projeto scc.projeto/v1. Devolve valid, as checagens (fits_setback, height, far, triangles; far com severity fee acima do coeficiente), as medidas, o preço em THALER e a outorga em SCITY (outorga: m2, scity, credit_m2)"
       security: [{"bearer":[]}]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"formato":{"type":"string","const":"scc.projeto/v1"},"kit":{"type":"string"},"planta":{"type":"object"},"andares":{"type":"integer","minimum":1},"estilo":{"type":"object"},"terreo":{"type":"object"},"cobertura":{"type":"object"},"fachadas":{"type":"object"}},"required":["formato","kit","planta","andares","estilo","terreo","cobertura","fachadas"]}}}}
@@ -334,7 +334,7 @@ paths:
       security: [{"bearer":[]}]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","description":"Projeto scc.projeto/v1 (o mesmo do quote)"}}}}
-      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: no_house, property_not_ready, project_rejected, project_invalid, insufficient_thaler, work_in_progress, tax_default, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: no_house, property_not_ready, lot_has_building, units_lock_size, buildings_disabled, project_rejected, project_invalid, insufficient_scity, insufficient_thaler, work_in_progress, tax_default, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}/project:
     get:
       summary: "Projeto vigente do lote (público)"

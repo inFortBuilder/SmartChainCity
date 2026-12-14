@@ -1,6 +1,6 @@
 import { AppError } from '@scc/shared';
 
-import type { Building, BuildingStatus, BuildingStore } from '../domain/buildings.js';
+import type { Building, BuildingStatus, BuildingStore, ProjectBuildingFields } from '../domain/buildings.js';
 
 /** Para testes e desenvolvimento. Uma thread só: cada operação é atômica. */
 export class MemoryBuildingStore implements BuildingStore {
@@ -47,6 +47,11 @@ export class MemoryBuildingStore implements BuildingStore {
 
   async dropPendingBuilding(id: string) {
     if (this.buildings.get(id)?.status === 'pending_payment') this.buildings.delete(id);
+  }
+
+  async updateProjectBuilding(id: string, fields: ProjectBuildingFields) {
+    const b = this.buildings.get(id);
+    if (b) Object.assign(b, fields, { checks: [...fields.checks] });
   }
 
   async pendingPaymentBuildings(olderThan: Date) {

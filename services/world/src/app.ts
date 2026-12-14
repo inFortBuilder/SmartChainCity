@@ -49,9 +49,17 @@ import {
 import { type LandPayments, type Lot, type WorldStore, isOpen, lotCode, priceOf } from './domain/lots.js';
 import { buyLot } from './domain/purchase.js';
 import { CURRENT_KIT, kitDto } from './domain/project-kit.js';
-import { ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
-import { PROJECT_PRESETS } from './domain/project-presets.js';
-import { type ProjectPayments, type ProjectStore, REFORM_FEE_CENTS, buildProject, lotProjectDto, saveDraft } from './domain/lot-projects.js';
+import { OUTORGA_CENTI_SCITY_PER_M2, ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
+import { PROJECT_PRESETS, ZONE_PRESETS } from './domain/project-presets.js';
+import {
+  type ProjectBuildings,
+  type ProjectPayments,
+  type ProjectStore,
+  REFORM_FEE_CENTS,
+  buildProject,
+  lotProjectDto,
+  saveDraft,
+} from './domain/lot-projects.js';
 import { MemoryProjectStore } from './infra/memory-project-store.js';
 import {
   type UnitPayments,
@@ -288,9 +296,15 @@ export async function buildApp(
     const lots = await store.lotsOfDistrict(code, order);
     const list = properties ? await properties.store.propertiesInLots(code, lots.map((l) => l.id)) : [];
     // O projeto vigente de cada casa (ADR-0018): o cliente desenha pelo projeto no lugar do modelo fixo do tipo.
-    const designs = new Map((await projectStore.activeIn(code, list.map((p) => p.lotId))).map((d) => [d.lotId, d]));
+    const active = await projectStore.activeIn(
+      code,
+      lots.map((l) => l.id),
+    );
+    const designs = new Map(active.map((d) => [d.lotId, d]));
     const t = now();
     return {
+      // Os prédios do projeto (fase 2): lote sem casa, desenhado só pelo projeto.
+      projects: active.filter((d) => d.propertyId === null).map((d) => ({ lot_id: d.lotId, version: d.version, data: d.data })),
       properties: list.map((p) => ({
         project: designs.get(p.lotId) ? { version: designs.get(p.lotId)!.version, data: designs.get(p.lotId)!.data } : null,
         id: p.id,
@@ -1062,14 +1076,32 @@ export async function buildApp(
   // ---------------------------------------------------------------- projeto paramétrico (ADR-0018, fase 0)
 
   // O SCC Kit vigente: peças, materiais, módulo e preços (premissas). O cliente desenha pelos ids; o world cobra.
-  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT), presets: PROJECT_PRESETS, reform_fee_cents: REFORM_FEE_CENTS }));
+  // Fase 2: `zone_presets` diz o projeto pronto do lote sem casa nas zonas mista e comercial (o prédio do projeto).
+  app.get('/v1/world/building-kit', async () => ({
+    kit: kitDto(CURRENT_KIT),
+    presets: PROJECT_PRESETS,
+    zone_presets: ZONE_PRESETS,
+    reform_fee_cents: REFORM_FEE_CENTS,
+    outorga_scity_per_m2: OUTORGA_CENTI_SCITY_PER_M2 / 100,
+  }));
+
+  // O prédio do projeto (fase 2) usa o mesmo `Building` dos prédios GLB: unidades e BuildingNFT.
+  const projectBuildings = (): ProjectBuildings | null =>
+    buildings
+      ? {
+          store: buildings.store,
+          unitCount: async (id) => (buildings.units ? (await buildings.units.store.unitsOfBuilding(id)).length : 0),
+        }
+      : null;
 
   // Orçamento do projeto no lote do jogador: medidas, checagens do lote e preço. Não grava nem cobra nada.
   app.post('/v1/world/cities/:code/lots/:id/project/quote', async (request) => {
     const me = await player(request);
     const { code, id } = lotParams.parse(request.params);
     const c = await cityOr404(code);
-    return quoteDto(await quoteProject(store, { city: c, lotId: id, accountId: me, body: request.body }));
+    return quoteDto(
+      await quoteProject(store, { city: c, lotId: id, accountId: me, body: request.body }, (city, lot) => projectStore.outorgaCreditM2(city, lot)),
+    );
   });
 
   // Rascunho do projeto (fase 1): só o dono vê e grava. Segue o kit, mas pode ainda não caber no lote. Não cobra.
@@ -1106,8 +1138,10 @@ export async function buildApp(
       projects.payments,
       { city: c, lotId: id, accountId: me, body: request.body, requestId: request.id },
       now,
+      projectBuildings(),
     );
-    return reply.status(201).send({ project: lotProjectDto(project), quote: quoteDto(quote) });
+    const b = project.propertyId === null && buildings ? await buildings.store.buildingOnLot(code, id) : null;
+    return reply.status(201).send({ project: lotProjectDto(project), quote: quoteDto(quote), building_id: b?.id ?? null });
   });
 
   // Público: o projeto vigente do lote, para o mapa desenhar.

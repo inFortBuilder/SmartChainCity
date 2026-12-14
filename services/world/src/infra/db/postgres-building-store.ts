@@ -3,7 +3,7 @@ import { and, asc, desc, eq, lt, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
-import type { BuilderCheck, Building, BuildingStatus, BuildingStore } from '../../domain/buildings.js';
+import type { BuilderCheck, Building, BuildingStatus, BuildingStore, ProjectBuildingFields } from '../../domain/buildings.js';
 import { building as buildingT } from './schema.js';
 
 type Db = ReturnType<typeof drizzle>;
@@ -70,6 +70,24 @@ export class PostgresBuildingStore implements BuildingStore {
       .where(and(eq(buildingT.id, id), eq(buildingT.status, from)))
       .returning({ id: buildingT.id });
     return rows.length > 0;
+  }
+
+  async updateProjectBuilding(id: string, f: ProjectBuildingFields) {
+    await this.db
+      .update(buildingT)
+      .set({
+        modelVersion: f.modelVersion,
+        rotationDeg: f.rotationDeg,
+        position: f.position,
+        heightM: f.heightM,
+        footprintM2: f.footprintM2,
+        floors: f.floors,
+        gfaM2: f.gfaM2,
+        outorgaWei: f.outorgaWei.toString(),
+        checks: f.checks,
+        modelSha256: f.modelSha256,
+      })
+      .where(eq(buildingT.id, id));
   }
 
   async dropPendingBuilding(id: string) {

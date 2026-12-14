@@ -127,6 +127,13 @@
       "when": 1797277336419,
       "tag": "0017_projeto_parametrico",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797284130797,
+      "tag": "0018_projeto_outorga",
+      "breakpoints": true
     }
   ]
 }

@@ -105,7 +105,7 @@ A validação é uma função pura em `services/world/src/domain/projects.ts`, c
 | Esquema | Campos e tipos exatos, `kit` conhecido, ids que existem no catálogo, peça na célula certa e permitida na zona, no máximo 16 KB |
 | Recuo | Os 4 cantos da planta (posição e rotação, em metros, no sistema do `lot.polygon`) ficam dentro do polígono. Na frente da fachada cabe um jardim de `setback_m` (o recuo da zona). Nos lados e nos fundos, a planta fica a pelo menos 1,5 m de cada divisa (`side_setback_m` do kit, nunca acima do recuo da zona). Revisto em 2026-12-14: com 4 m em volta, a casa de 9 m não cabia no lote comum de 15 m de largura |
 | Gabarito | Altura calculada (térreo + andares + cobertura) até `max_height_m` |
-| Coeficiente | Área construída (planta × andares) até `far` × área do lote. **No MVP, acima disso o projeto é reprovado.** A outorga em SCITY, como no E2.10, entra na fase 2 |
+| Coeficiente | Área construída (planta × andares) até `far` × área do lote. No MVP, acima disso o projeto era reprovado. Desde a fase 2, passa com `severity: fee` e a obra cobra a outorga em SCITY, como no E2.10 |
 | Orçamento de render | Triângulos somados pelo catálogo até o limite da zona (premissa: 60 mil no residencial e no rural; 200 mil no misto e no comercial) |
 | Uso do lote | Um uso por lote, como hoje: o projeto ocupa o lugar do imóvel do catálogo ou do prédio GLB |
 
@@ -187,6 +187,13 @@ O painel mostra o tempo todo as checagens do servidor (recuo, gabarito, coeficie
 ### Fase 2: comércio e prédios
 - Térreo comercial: vitrines, entradas, marquises e colunas. Zonas mista e comercial, até o gabarito.
 - Outorga em SCITY acima do coeficiente, como no E2.10. O projeto gera as unidades (E3.11) e o voucher do `BuildingNFT`, com o hash do JSON no lugar do hash do GLB.
+
+Decisões do world na fase 2 (2026-12-14):
+- **Prédio do projeto.** Nas zonas mista e comercial, o lote sem casa recebe o projeto como prédio. O world grava um `Building` já aprovado, porque as peças são do kit e não há o que moderar. É o mesmo registro do prédio GLB, e por isso as unidades e o voucher funcionam sem mudança. O lote residencial continua pedindo a casa do catálogo.
+- **Hash.** O `modelSha256` é o SHA-256 do JSON canônico do projeto, com as chaves em ordem alfabética. O Postgres reordena o `jsonb`, e o texto precisa sair igual em qualquer cliente.
+- **Outorga.** A obra cobra primeiro a outorga em SCITY, depois o THALER. A área paga fica no lote para sempre e vale nas reformas seguintes. Se o THALER faltar depois da outorga paga, a obra fica `failed`, mas a outorga não se perde.
+- **Unidades travam a planta.** Com unidades vendidas, a reforma muda a aparência, mas não a planta, os andares nem o térreo: a área de cada unidade não muda.
+- **Projetos prontos de prédio:** `loja` (misto: 4 × 4 vãos, 3 andares, térreo comercial) e `predio` (comercial: 5 × 4 vãos, 8 andares).
 
 ### Fase 3: exportação
 - `MontarProjeto.cs` no Editor: prefab com colisores e FBX.

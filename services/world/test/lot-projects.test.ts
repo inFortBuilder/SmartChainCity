@@ -10,15 +10,25 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { type LotProject, type ProjectStore, REFORM_FEE_CENTS, buildCharge, settleProjects } from '../src/domain/lot-projects.js';
+import {
+  type LotProject,
+  type ProjectStore,
+  REFORM_FEE_CENTS,
+  buildCharge,
+  canonicalJson,
+  projectSha256,
+  settleProjects,
+} from '../src/domain/lot-projects.js';
 import type { Polygon } from '../src/domain/lots.js';
 import { KIT_2026_12_1 } from '../src/domain/project-kit.js';
-import { PROJECT_PRESETS } from '../src/domain/project-presets.js';
+import { PROJECT_PRESETS, ZONE_PRESETS } from '../src/domain/project-presets.js';
 import { type Project, kitIssues, projectCost, projectSchema } from '../src/domain/projects.js';
 import { DAY_MS, type Property } from '../src/domain/properties.js';
 import { LedgerProjectPayments } from '../src/infra/ledger-project-payments.js';
 import { PostgresProjectStore } from '../src/infra/db/postgres-project-store.js';
+import { MemoryBuildingStore } from '../src/infra/memory-building-store.js';
 import { MemoryProjectStore } from '../src/infra/memory-project-store.js';
+import { MemoryUnitStore } from '../src/infra/memory-unit-store.js';
 import { MemoryPropertyStore } from '../src/infra/memory-property-store.js';
 import { MemoryWorldStore } from '../src/infra/memory-store.js';
 import { testCity, uniqueCode } from './fixtures.js';
@@ -53,9 +63,11 @@ const casa = (over: Partial<Project> = {}): Project =>
 
 describe('projetos prontos', () => {
   it('seguem o kit nas zonas das casas', () => {
-    for (const [type, preset] of Object.entries(PROJECT_PRESETS)) {
-      for (const zone of ['residential', 'mixed']) expect(kitIssues(preset, KIT_2026_12_1, zone), `${type} em ${zone}`).toEqual([]);
+    for (const type of ['t1', 't2', 't3']) {
+      for (const zone of ['residential', 'mixed']) expect(kitIssues(PROJECT_PRESETS[type]!, KIT_2026_12_1, zone), `${type} em ${zone}`).toEqual([]);
     }
+    // Fase 2: o pronto de cada zona de prédio segue o kit dessa zona.
+    for (const [zone, type] of Object.entries(ZONE_PRESETS)) expect(kitIssues(PROJECT_PRESETS[type]!, KIT_2026_12_1, zone), `${type} em ${zone}`).toEqual([]);
   });
 
   it('a T1 pronta custa perto do preço da casa', () => {
@@ -67,6 +79,18 @@ describe('projetos prontos', () => {
   it('a obra cobra a diferença positiva e a taxa', () => {
     expect(buildCharge(10_000_00, 4_000_00)).toBe(6_000_00 + REFORM_FEE_CENTS);
     expect(buildCharge(3_000_00, 4_000_00)).toBe(REFORM_FEE_CENTS);
+    expect(buildCharge(3_000_00, 0, 0)).toBe(3_000_00);
+  });
+
+  it('o hash do projeto não depende da ordem das chaves (o Postgres reordena o jsonb)', () => {
+    const p = casa();
+    const inverter = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(inverter) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, inverter(x)])) : v;
+    const invertido = inverter(p) as Project;
+    expect(JSON.stringify(invertido)).not.toBe(JSON.stringify(p));
+    expect(canonicalJson(invertido)).toBe(canonicalJson(p));
+    expect(projectSha256(invertido)).toMatch(/^[0-9a-f]{64}$/);
+    expect(projectSha256(invertido)).toBe(projectSha256(p));
   });
 });
 
@@ -243,7 +267,8 @@ describe.each([
 ] as const)('ProjectStore (%s)', (_name, make, enabled) => {
   const row = (city: string, over: Partial<LotProject> = {}): Omit<LotProject, 'version'> => ({
     id: randomUUID(), city, lotId: 1, propertyId: null, accountId: randomUUID(), status: 'pending', kit: '2026.12.1',
-    data: casa(), totalCents: 1_00, chargedCents: 1_00, heightM: 9, gfaM2: 216, triangles: 1000, createdAt: T0, activatedAt: null,
+    data: casa(), totalCents: 1_00, chargedCents: 1_00, heightM: 9, gfaM2: 216, triangles: 1000, outorgaM2: 0, outorgaCentiScity: 0,
+    outorgaPaidAt: null, createdAt: T0, activatedAt: null,
     ...over,
   });
 
@@ -282,10 +307,12 @@ describe('obra de projeto pendente', () => {
         if (!up) throw new AppError('ledger_unavailable', 'fora', 502);
         charged.push(p.id);
       },
+      chargeOutorga: async () => {},
     };
     const p = await store.beginBuild({
       id: randomUUID(), city: 'teste', lotId: 1, propertyId: null, accountId: randomUUID(), status: 'pending', kit: '2026.12.1',
-      data: casa(), totalCents: 1, chargedCents: 1, heightM: 9, gfaM2: 216, triangles: 1000, createdAt: T0, activatedAt: null,
+      data: casa(), totalCents: 1, chargedCents: 1, heightM: 9, gfaM2: 216, triangles: 1000, outorgaM2: 0, outorgaCentiScity: 0,
+      outorgaPaidAt: null, createdAt: T0, activatedAt: null,
     });
     await expect(
       store.beginBuild({ ...p, id: randomUUID() }),
@@ -296,5 +323,166 @@ describe('obra de projeto pendente', () => {
     expect(await settleProjects(store, payments, later)).toBe(1);
     expect(charged).toEqual([p.id]);
     expect(await store.activeOf('teste', 1)).toMatchObject({ id: p.id, status: 'active', version: 1 });
+  });
+});
+
+describe('prédio do projeto nas zonas de comércio (fase 2)', () => {
+  const me = randomUUID();
+  let economy: Awaited<ReturnType<typeof buildEconomy>>;
+  let world: Awaited<ReturnType<typeof buildApp>>;
+  let buildings: MemoryBuildingStore;
+
+  beforeEach(async () => {
+    economy = await buildEconomy(economyConfig({ NODE_ENV: 'test', JWT_SECRET: SECRET, INTERNAL_TOKEN: LEDGER_TOKEN }), new MemoryLedgerStore());
+    const ledgerUrl = await economy.listen({ port: 0, host: '127.0.0.1' });
+    const lots = new (class extends MemoryWorldStore {
+      override async getLot(code: string, id: number) {
+        const l = await super.getLot(code, id);
+        return l ? { ...l, status: 'sold' as const, ownerAccountId: me } : l;
+      }
+    })();
+    // Lote 10: misto de 20 × 30 m com 600 m² (coeficiente 3,5: 2.100 m²). Lote 11: misto pequeno no cadastro, 100 m²
+    // (350 m²), para passar do coeficiente.
+    await lots.importCity(testCity('teste'), [
+      { id: 10, district: 0, zone: 'mixed', areaM2: 600, status: 'vacant' as const, polygon },
+      { id: 11, district: 0, zone: 'mixed', areaM2: 100, status: 'vacant' as const, polygon },
+    ]);
+    buildings = new MemoryBuildingStore();
+    world = await buildApp(
+      loadConfig({ NODE_ENV: 'test', JWT_SECRET: SECRET }),
+      lots,
+      () => T0,
+      null,
+      null,
+      { store: new MemoryPropertyStore(), payments: null },
+      null,
+      { store: buildings, builder: null, payments: null, onchain: null, units: { store: new MemoryUnitStore(), payments: null } },
+      undefined,
+      null,
+      null,
+      null,
+      { store: new MemoryProjectStore(), payments: new LedgerProjectPayments(ledgerUrl, LEDGER_TOKEN) },
+    );
+  });
+  afterEach(async () => {
+    await economy.close();
+  });
+
+  const auth = async () => ({
+    authorization: `Bearer ${await new SignJWT({})
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(me)
+      .setIssuer('scc-gateway')
+      .setAudience('scc-api')
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode(SECRET))}`,
+  });
+  const credit = (currency: 'THALER' | 'SCITY', amount: bigint) =>
+    economy.inject({
+      method: 'POST',
+      url: '/internal/v1/ledger/transactions',
+      headers: { 'x-service-token': LEDGER_TOKEN, 'idempotency-key': `credito-${randomUUID()}` },
+      payload: {
+        kind: 'test_credit',
+        legs: [
+          { owner_type: 'system', owner_id: 'bridge', currency, amount: `-${amount}` },
+          { owner_type: 'player', owner_id: me, currency, amount: `${amount}` },
+        ],
+      },
+    });
+  const balance = async (currency: string) =>
+    BigInt(
+      (await economy.inject({ method: 'GET', url: '/v1/economy/balances', headers: await auth() })).json().balances.find(
+        (b: { currency: string }) => b.currency === currency,
+      )?.amount ?? '0',
+    );
+  const loja = (over: Partial<Project> = {}) => ({ ...PROJECT_PRESETS.loja!, planta: { ...PROJECT_PRESETS.loja!.planta, x: 10, z: 15 }, ...over });
+  const quote = async (lot: number, p: unknown) =>
+    (await world.inject({ method: 'POST', url: `/v1/world/cities/teste/lots/${lot}/project/quote`, headers: await auth(), payload: p as object })).json();
+  const build = async (lot: number, p: unknown) =>
+    world.inject({ method: 'POST', url: `/v1/world/cities/teste/lots/${lot}/project/build`, headers: await auth(), payload: p as object });
+  const SCITY = 10n ** 18n;
+
+  it('o lote sem casa vira o prédio do projeto: cobra o projeto inteiro, gera unidades e trava a planta', async () => {
+    await credit('THALER', 100_000_00n);
+    const kit = (await world.inject({ method: 'GET', url: '/v1/world/building-kit' })).json();
+    expect(kit.zone_presets).toEqual({ mixed: 'loja', commercial: 'predio' });
+
+    const q = await quote(10, loja());
+    expect(q).toMatchObject({ valid: true, outorga: { m2: 0, scity: 0 } });
+    const r = await build(10, loja());
+    expect(r.statusCode).toBe(201);
+    const total = q.cost.total_cents;
+    // Prédio novo: o projeto inteiro, sem a taxa de reforma.
+    expect(r.json().project).toMatchObject({ version: 1, property_id: null, charged_cents: total });
+    expect(await balance('THALER')).toBe(100_000_00n - BigInt(total));
+
+    // O Building já aprovado, com o hash do JSON canônico do projeto no lugar do hash do GLB.
+    const b = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/10/building' })).json().building;
+    expect(b).toMatchObject({ id: r.json().building_id, status: 'approved', floors: 3, model_sha256: projectSha256(r.json().project.project) });
+    // A lista do bairro traz o prédio do projeto para o mapa desenhar.
+    const bairro = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/districts/0/properties' })).json();
+    expect(bairro.projects).toEqual([{ lot_id: 10, version: 1, data: expect.objectContaining({ andares: 3 }) }]);
+
+    // Unidades (E3.11) sobre o prédio do projeto.
+    const u = await world.inject({
+      method: 'POST',
+      url: `/v1/world/buildings/${b.id}/units`,
+      headers: await auth(),
+      payload: { units_per_floor: 2, ground_commercial: true, price_cents_per_m2: 100_00 },
+    });
+    expect(u.statusCode).toBe(201);
+    expect(u.json().units).toHaveLength(6);
+
+    // Com unidades, a reforma muda a aparência mas não a planta.
+    const maior = await build(10, loja({ andares: 4 }));
+    expect(maior.json().error.code).toBe('units_lock_size');
+    const outraCor = await build(10, loja({ estilo: { parede: 'tijolo_aparente', moldura: 'esquadria_preta', cobertura: 'telha_cinza' } }));
+    expect(outraCor.json().project).toMatchObject({ version: 2, charged_cents: REFORM_FEE_CENTS });
+    const b2 = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/10/building' })).json().building;
+    expect(b2.id).toBe(b.id);
+    expect(b2.model_sha256).toBe(projectSha256(outraCor.json().project.project));
+  });
+
+  it('acima do coeficiente a obra cobra a outorga em SCITY, que fica no lote', async () => {
+    // 4 × 4 vãos e 3 andares = 432 m²; o lote 11 permite 350 m²: 82 m² × 2,5 = 205 SCITY.
+    const q = await quote(11, loja());
+    expect(q.valid).toBe(true);
+    expect(q.checks.find((c: { code: string }) => c.code === 'far')).toMatchObject({ ok: false, severity: 'fee', outorga_m2: 82 });
+    expect(q.outorga).toMatchObject({ m2: 82, scity: 205, credit_m2: 0 });
+
+    // Sem SCITY: nada é cobrado e a obra não existe.
+    await credit('THALER', 100_000_00n);
+    const sem = await build(11, loja());
+    expect(sem.json().error.code).toBe('insufficient_scity');
+    expect(await balance('THALER')).toBe(100_000_00n);
+
+    // Com SCITY e sem THALER: a outorga é paga, a obra falha e a outorga fica no lote.
+    await credit('SCITY', 300n * SCITY);
+    await economy.inject({
+      method: 'POST',
+      url: '/internal/v1/ledger/transactions',
+      headers: { 'x-service-token': LEDGER_TOKEN, 'idempotency-key': `debito-${randomUUID()}` },
+      payload: {
+        kind: 'test_debit',
+        legs: [
+          { owner_type: 'player', owner_id: me, currency: 'THALER', amount: '-10000000' },
+          { owner_type: 'system', owner_id: 'bridge', currency: 'THALER', amount: '10000000' },
+        ],
+      },
+    });
+    const semThaler = await build(11, loja());
+    expect(semThaler.json().error.code).toBe('insufficient_thaler');
+    expect(await balance('SCITY')).toBe(95n * SCITY);
+    expect((await quote(11, loja())).outorga).toMatchObject({ m2: 0, scity: 0, credit_m2: 82 });
+
+    // A obra seguinte usa a outorga paga: só o THALER.
+    await credit('THALER', 100_000_00n);
+    const ok = await build(11, loja());
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json().project).toMatchObject({ outorga_m2: 0 });
+    expect(await balance('SCITY')).toBe(95n * SCITY);
+    const b = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/11/building' })).json().building;
+    expect(b.outorga_scity).toBe('205');
   });
 });

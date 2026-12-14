@@ -530,6 +530,10 @@ export const lotProject = world.table(
     heightM: real('height_m').notNull(),
     gfaM2: real('gfa_m2').notNull(),
     triangles: integer('triangles').notNull(),
+    // Outorga onerosa (fase 2): a área acima do coeficiente que esta obra paga, o valor e quando foi paga.
+    outorgaM2: numeric('outorga_m2', { precision: 12, scale: 2 }).notNull().default('0'),
+    outorgaCentiScity: numeric('outorga_centi_scity', { precision: 20, scale: 0 }).notNull().default('0'),
+    outorgaPaidAt: timestamptz('outorga_paid_at'),
     createdAt: timestamptz('created_at').notNull(),
     activatedAt: timestamptz('activated_at'),
   },
@@ -539,6 +543,6 @@ export const lotProject = world.table(
     uniqueIndex('lot_project_active_idx').on(t.city, t.lotId).where(sql`${t.status} = 'active'`),
     uniqueIndex('lot_project_version_idx').on(t.city, t.lotId, t.version).where(sql`${t.status} <> 'draft'`),
     index('lot_project_stale_idx').on(t.status, t.createdAt),
-    check('lot_project_status_check', sql`${t.status} in ('draft', 'pending', 'active', 'superseded')`),
+    check('lot_project_status_check', sql`${t.status} in ('draft', 'pending', 'active', 'superseded', 'failed')`),
   ],
 );
