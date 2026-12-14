@@ -9,6 +9,13 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Texturas do kit** (ADR-0018, fase 4): reboco, tijolo, concreto, madeira e
+  as duas telhas ganham textura CC0 do Poly Haven (512 px, em
+  `public/kit/texturas`, com as fontes no `LICENCAS.md`), repetida por metro.
+  O reboco e o concreto são tingidos pela cor do material. As miniaturas da
+  galeria esperam as texturas. `bin/kit-texturas.js` gera as cópias do editor
+  e do jogo a partir dos originais em `.local/texturas-kit`.
+
 - **Galeria de projetos** (ADR-0018, fase 4): "Galeria de projetos…" mostra os
   projetos construídos na cidade, do mais recente, com uma miniatura de cada
   um, desenhada no navegador pelas mesmas peças. "Copiar para o meu lote"

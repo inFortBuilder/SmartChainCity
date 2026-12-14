@@ -65,7 +65,22 @@ export function opcoes(encaixe, zona, andar = 0) {
 
 export const materiaisDo = (encaixe) => kit.materiais.filter((m) => m.encaixe === encaixe);
 
-/** A cor de cada material (sem textura, como no jogo). */
+/**
+ * A textura CC0 de cada material (fase 4; public/kit/texturas, fontes no LICENCAS.md): o arquivo, quantos metros a
+ * imagem cobre e se a cor do material tinge a textura (o reboco é um só, creme ou branco). A mesma tabela está em
+ * Obra/KitObra.cs. Sem textura (esquadrias, vidro, lona), fica a cor lisa.
+ */
+export const TEXTURAS = {
+  reboco_creme: { arquivo: 'reboco', metros: 2, tingir: true },
+  reboco_branco: { arquivo: 'reboco', metros: 2, tingir: true },
+  tijolo_aparente: { arquivo: 'tijolo', metros: 1.4 },
+  concreto: { arquivo: 'concreto', metros: 3, tingir: true },
+  madeira_clara: { arquivo: 'madeira', metros: 1.5 },
+  telha_ceramica: { arquivo: 'telha_ceramica', metros: 2.5 },
+  telha_cinza: { arquivo: 'telha_cinza', metros: 1.5 },
+};
+
+/** A cor de cada material (a cor lisa, ou a que tinge a textura). */
 export const CORES = {
   reboco_creme: 0xe6d6b5,
   reboco_branco: 0xedede8,

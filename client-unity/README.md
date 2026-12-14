@@ -971,6 +971,12 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 
 O `glTFast.Export` não tem referência automática, então o "Baixar GLB" também acha o exportador por reflexão. Num build com remoção de código (managed stripping), pode ser preciso um `link.xml` para preservá-lo.
 
+### Texturas do kit (ADR-0018, fase 4)
+
+O `KitObra.MaterialUnity` põe a textura CC0 de cada material, carregada de `Resources/Obra/Texturas` e repetida pelos metros que a imagem cobre: reboco 2 m, tijolo 1,4 m, concreto 3 m, madeira 1,5 m, telha cerâmica 2,5 m e telha cinza 1,5 m. O reboco e o concreto são tingidos pela cor do material. As fontes estão no `LICENCAS.md` da pasta, e as cópias saem do `tools/scc-builder/bin/kit-texturas.js`. Esquadrias, vidro e lona continuam com a cor lisa.
+
+**Testado no Editor** em 2026-12-14: a T2 de tijolo e o `predio` de concreto, fotografados por uma câmera de teste, saem com as texturas na escala certa. Os `.meta` das imagens são os que o Unity gerou: um `.meta` mínimo, feito à mão, era importado como cubemap.
+
 ### A casa por dentro
 
 `InteriorCasa.cs` monta o interior da Casa T1 como o `interior-casa.js` do mapa web: a mesma planta, com a mesma escala da casca (1,3). Fica longe da cidade, como o salão do banco e o Residencial. Ao sair, o avatar volta para a porta, de frente para a rua.

@@ -207,6 +207,8 @@ Feito em 2026-12-14. O FBX usa o FBX Exporter por reflexão: sem o pacote instal
 
 Primeiro passo, feito em 2026-12-14: a galeria e a miniatura no SCC Builder. O world lista os projetos vigentes da cidade em `GET .../projects`, sem a conta do dono nem o que ele pagou: o mesmo que a rua já mostra. A miniatura é desenhada no navegador pelas mesmas peças, sem imagem guardada no servidor. Copiar não cobra: vira o projeto em edição, na posição do projeto aberto. Faltam o atlas de texturas, as peças modeladas e a miniatura no site.
 
+Texturas, feito em 2026-12-14: uma textura CC0 de 512 px por material, e não um atlas. As peças repetem a textura por metro (o UV é em metros), o que um atlas não faz sem shader próprio no navegador e no Unity. E a casa já é uma malha por material, então o número de chamadas de desenho não muda. A mesma tabela de texturas está no `kit.js` do editor e no `KitObra.cs` do jogo. Faltam as peças modeladas e a miniatura no site.
+
 ## Consequências
 
 - **Fica mais fácil.** O jogador constrói sem saber modelar. O servidor sabe o que tem em cada prédio e o preço de cada peça, sem moderação, sem GLB e sem o SCC Builder no caminho. A casa deixa de depender do modelo `.local/` de licença não confirmada, e o download das casas dos outros jogadores cai de MB para KB.

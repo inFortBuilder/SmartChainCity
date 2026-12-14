@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 
-import { CORES, kit } from './kit.js';
+import { CORES, kit, TEXTURAS } from './kit.js';
 import { celulaEm, LADOS, vaosDo } from './projeto.js';
 
 const RECESSO = 0.12;
@@ -452,17 +452,53 @@ function telhado(m, p, w, d, h) {
 const cache = new Map();
 
 /** O material de cada id (um por id, compartilhado). `noite` acende o vidro das janelas sorteadas. */
+// As texturas do kit, carregadas uma vez (só no navegador: nos testes não há imagem).
+const imagens = new Map();
+const carregadas = new Map(); // as que já chegaram: o material novo as usa na hora (a miniatura não espera)
+const pasta = `${import.meta.env?.BASE_URL ?? '/'}kit/texturas/`;
+function textura(arquivo) {
+  if (typeof document === 'undefined') return null;
+  if (!imagens.has(arquivo)) {
+    const promessa = new THREE.TextureLoader().loadAsync(`${pasta}${arquivo}.jpg`).then(
+      (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        carregadas.set(arquivo, t);
+        return t;
+      },
+      () => null
+    );
+    imagens.set(arquivo, promessa);
+  }
+  return imagens.get(arquivo);
+}
+
+/** Espera as texturas do kit (para a miniatura não sair sem elas). Sem navegador, resolve na hora. */
+export const texturasProntas = () =>
+  Promise.all([...new Set(Object.values(TEXTURAS).map((x) => x.arquivo))].map((a) => textura(a)));
+
 export function materiaisPadrao() {
   return (id) => {
     if (!cache.has(id)) {
       const vidro = id.startsWith('vidro');
+      const tx = TEXTURAS[id];
       const mat = new THREE.MeshStandardMaterial({
-        color: CORES[id] ?? 0xcccccc,
+        color: tx && !tx.tingir ? 0xffffff : (CORES[id] ?? 0xcccccc),
         roughness: vidro ? 0.1 : id.startsWith('esquadria') ? 0.5 : 0.85,
         metalness: vidro ? 0.2 : 0,
         side: THREE.FrontSide,
       });
       mat.name = `obra_${id}`;
+      // A textura chega depois: cada material tem a sua cópia, com a repetição pelos metros que a imagem cobre.
+      const usar = (t) => {
+        if (!t) return;
+        mat.map = t.clone();
+        mat.map.repeat.set(1 / tx.metros, 1 / tx.metros);
+        mat.needsUpdate = true;
+      };
+      if (tx && carregadas.has(tx.arquivo)) usar(carregadas.get(tx.arquivo));
+      else if (tx) textura(tx.arquivo)?.then(usar);
       cache.set(id, mat);
     }
     return cache.get(id);
