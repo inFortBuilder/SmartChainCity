@@ -48,6 +48,8 @@ import {
 } from './domain/properties.js';
 import { type LandPayments, type Lot, type WorldStore, isOpen, lotCode, priceOf } from './domain/lots.js';
 import { buyLot } from './domain/purchase.js';
+import { CURRENT_KIT, kitDto } from './domain/project-kit.js';
+import { ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
 import {
   type UnitPayments,
   type UnitStore,
@@ -188,6 +190,9 @@ export async function buildApp(
         checks: error.validation.checks,
         footprint: error.validation.footprint,
       });
+    }
+    if (error instanceof ProjectInvalidError) {
+      return reply.status(422).send({ error: { code: error.code, message: error.message }, issues: error.issues });
     }
     if (error instanceof AppError) {
       return reply.status(error.status).send({ error: { code: error.code, message: error.message } });
@@ -1034,6 +1039,19 @@ export async function buildApp(
     const b = await buildingsOn().store.buildingOnLot(code, id);
     if (!b || b.status !== 'approved') throw new AppError('not_found', 'Este lote não tem prédio aprovado.', 404);
     return { building: buildingDto(b) };
+  });
+
+  // ---------------------------------------------------------------- projeto paramétrico (ADR-0018, fase 0)
+
+  // O SCC Kit vigente: peças, materiais, módulo e preços (premissas). O cliente desenha pelos ids; o world cobra.
+  app.get('/v1/world/building-kit', async () => ({ kit: kitDto(CURRENT_KIT) }));
+
+  // Orçamento do projeto no lote do jogador: medidas, checagens do lote e preço. Não grava nem cobra nada.
+  app.post('/v1/world/cities/:code/lots/:id/project/quote', async (request) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    const c = await cityOr404(code);
+    return quoteDto(await quoteProject(store, { city: c, lotId: id, accountId: me, body: request.body }));
   });
 
   // ---------------------------------------------------------------- unidades (E3.11, doc 13 §4)

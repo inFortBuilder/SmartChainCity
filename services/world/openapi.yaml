@@ -298,6 +298,21 @@ paths:
       tags: ["cities"]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, units_disabled, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/building-kit:
+    get:
+      summary: "SCC Kit do editor paramétrico (ADR-0018)"
+      tags: ["projects"]
+      description: "Peças, materiais, módulo, preço por m² e teto de triângulos do kit vigente; os valores são premissas (provisional)"
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/lots/{id}/project/quote:
+    post:
+      summary: "Orçamento do projeto paramétrico no lote (não grava nem cobra)"
+      tags: ["projects"]
+      description: "Corpo: projeto scc.projeto/v1. Devolve valid, as checagens (fits_setback, height, far, triangles), as medidas e o preço em THALER"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"formato":{"type":"string","const":"scc.projeto/v1"},"kit":{"type":"string"},"planta":{"type":"object"},"andares":{"type":"integer","minimum":1},"estilo":{"type":"object"},"terreo":{"type":"object"},"cobertura":{"type":"object"},"fachadas":{"type":"object"}},"required":["formato","kit","planta","andares","estilo","terreo","cobertura","fachadas"]}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, not_lot_owner, lot_without_polygon, zone_not_allowed, project_invalid, unknown_kit, project_too_large)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/me/buildings:
     get:
       summary: "Prédios do jogador e a situação de cada um"
