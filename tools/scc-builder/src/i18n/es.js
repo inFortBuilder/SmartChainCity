@@ -783,4 +783,21 @@ export default {
     '^1 unidades por piso, a ^2 THALER/m². Después, la reforma ya no cambia la planta, los pisos ni la planta baja. No cobra nada.',
   'Área: ^1 m² (até ^2 m² no lote): ^3 m² pagam outorga':
     'Área: ^1 m² (hasta ^2 m² en el lote): ^3 m² pagan derecho de edificación',
+  'Galeria de projetos…': 'Galería de proyectos…',
+  'Galeria de projetos': 'Galería de proyectos',
+  'Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa.':
+    'Proyectos construidos en la ciudad. Copiar trae la forma y las piezas a tu lote, sin cobrar: después, cotiza, guarda o construye.',
+  'Mais projetos': 'Más proyectos',
+  Fechar: 'Cerrar',
+  'Carregando…': 'Cargando…',
+  'Nenhum projeto construído na cidade ainda.':
+    'Todavía no hay proyectos construidos en la ciudad.',
+  'A galeria não veio do world: ^1': 'La galería no llegó del world: ^1',
+  'Lote ^1': 'Lote ^1',
+  'Lote ^1 · versão ^2': 'Lote ^1 · versión ^2',
+  '^1 × ^2 vãos, ^3 andares, ^4 m': '^1 × ^2 vanos, ^3 pisos, ^4 m',
+  'Projeto de outra versão do kit.': 'Proyecto de otra versión del kit.',
+  'Copiar para o meu lote': 'Copiar a mi lote',
+  'Projeto do lote ^1 copiado. Nada foi cobrado.':
+    'Proyecto del lote ^1 copiado. No se cobró nada.',
 };

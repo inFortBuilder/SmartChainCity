@@ -6,9 +6,11 @@ import { acertar, montar, retangulo } from '../src/projeto/montador.js';
 import {
   aparar,
   cantosDaPlanta,
+  copiarDaGaleria,
   escreverProjeto,
   LADOS,
   lerProjeto,
+  novoProjeto,
   porCelula,
   vaosDo,
 } from '../src/projeto/projeto.js';
@@ -64,6 +66,31 @@ describe('editor de projetos: o JSON', () => {
     expect(a[1]).toBeCloseTo(-3);
     expect(b[0]).toBeCloseTo(1.5);
     expect(b[1]).toBeCloseTo(3);
+  });
+});
+
+describe('editor de projetos: a galeria', () => {
+  it('copiar da galeria leva a forma e as peças, e fica na posição do projeto atual', () => {
+    const atual = { ...novoProjeto(), x: 12.5, z: -3, rotacao: 30 };
+    const outro = escreverProjeto({
+      ...novoProjeto(),
+      x: 900,
+      z: 400,
+      rotacao: 90,
+      andares: 3,
+      vaosLargura: 5,
+      parede: 'tijolo',
+    });
+    const p = copiarDaGaleria(atual, outro);
+    expect(p).toMatchObject({
+      x: 12.5,
+      z: -3,
+      rotacao: 30,
+      andares: 3,
+      vaosLargura: 5,
+      parede: 'tijolo',
+    });
+    expect(copiarDaGaleria(atual, { formato: 'outro' })).toBeNull();
   });
 });
 

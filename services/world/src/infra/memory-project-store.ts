@@ -28,6 +28,14 @@ export class MemoryProjectStore implements ProjectStore {
     return [...this.rows.values()].filter((p) => p.city === city && ids.has(p.lotId) && p.status === 'active').map((p) => ({ ...p }));
   }
 
+  async listActive(city: string, limit: number, before?: Date) {
+    return [...this.rows.values()]
+      .filter((p) => p.city === city && p.status === 'active' && p.activatedAt && (!before || p.activatedAt < before))
+      .sort((a, b) => b.activatedAt!.getTime() - a.activatedAt!.getTime() || b.id.localeCompare(a.id))
+      .slice(0, limit)
+      .map((p) => ({ ...p }));
+  }
+
   async beginBuild(p: Omit<LotProject, 'version'>) {
     const lot = this.ofLot(p.city, p.lotId);
     if (lot.some((q) => q.status === 'pending')) throw new AppError('work_in_progress', 'Este lote já tem uma obra em andamento.', 409);

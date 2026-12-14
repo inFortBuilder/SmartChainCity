@@ -773,4 +773,20 @@ export default {
     '^1 units per floor, at ^2 THALER/m². After this, renovations can no longer change the plan, the floors or the ground floor. Nothing is charged.',
   'Área: ^1 m² (até ^2 m² no lote): ^3 m² pagam outorga':
     'Floor area: ^1 m² (up to ^2 m² on the lot): ^3 m² pay the building-rights fee',
+  'Galeria de projetos…': 'Project gallery…',
+  'Galeria de projetos': 'Project gallery',
+  'Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa.':
+    'Projects built in the city. Copying brings the shape and the pieces to your lot, free of charge: then quote, save or build.',
+  'Mais projetos': 'More projects',
+  Fechar: 'Close',
+  'Carregando…': 'Loading…',
+  'Nenhum projeto construído na cidade ainda.': 'No projects built in the city yet.',
+  'A galeria não veio do world: ^1': 'The gallery did not come from the world: ^1',
+  'Lote ^1': 'Lot ^1',
+  'Lote ^1 · versão ^2': 'Lot ^1 · version ^2',
+  '^1 × ^2 vãos, ^3 andares, ^4 m': '^1 × ^2 bays, ^3 floors, ^4 m',
+  'Projeto de outra versão do kit.': 'Project from another kit version.',
+  'Copiar para o meu lote': 'Copy to my lot',
+  'Projeto do lote ^1 copiado. Nada foi cobrado.':
+    'Project from lot ^1 copied. Nothing was charged.',
 };

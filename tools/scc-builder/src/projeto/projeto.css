@@ -180,8 +180,43 @@ body.projeto {
   border-radius: var(--radius-lg);
 }
 
+/* Galeria (fase 4): cartões com a miniatura de cada projeto. */
+.modal .caixa.galeria {
+  max-width: min(56rem, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+
+.galeria-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+}
+
+.galeria-lista .cartao {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.galeria-lista img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: calc(var(--radius-lg) / 2);
+  background: #dde8f0;
+}
+
+.galeria-lista .cartao p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 /* O display: grid das linhas venceria o atributo hidden (a linha do térreo só aparece nas zonas de comércio). */
-.painel [hidden] {
+.painel [hidden],
+.modal [hidden] {
   display: none;
 }
 

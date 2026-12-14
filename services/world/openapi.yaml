@@ -335,6 +335,12 @@ paths:
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","description":"Projeto scc.projeto/v1 (o mesmo do quote)"}}}}
       responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: no_house, property_not_ready, lot_has_building, units_lock_size, buildings_disabled, project_rejected, project_invalid, insufficient_scity, insufficient_thaler, work_in_progress, tax_default, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/projects:
+    get:
+      summary: "Galeria: os projetos vigentes da cidade, da obra mais recente (público, sem a conta do dono)"
+      tags: ["projects"]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":50,"default":24}},{"name":"before","in":"query","required":false,"schema":{"type":"string","format":"date-time"}}]
+      responses: {"200":{"description":"OK: {projects:[{lot_id, version, kit, project, total_cents, height_m, gfa_m2, triangles, activated_at}], next_before}","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}/project:
     get:
       summary: "Projeto vigente do lote (público)"
