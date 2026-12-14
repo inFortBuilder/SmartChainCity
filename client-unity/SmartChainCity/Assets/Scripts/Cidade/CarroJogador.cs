@@ -444,7 +444,7 @@ namespace SmartChainCity.Cidade
             }
         }
 
-        bool NaRua(float px, float pz) => cidade && cidade.Ruas != null && cidade.Ruas.EhRua(px, pz);
+        bool NaRua(float px, float pz) => cidade && ((cidade.Ruas != null && cidade.Ruas.EhRua(px, pz)) || cidade.NaPistaDeAcesso(px, pz));
 
         /// <summary>Um veículo do trânsito à frente, a menos da folga (3,5 m de para-choque a para-choque).</summary>
         bool CarroAFrente()

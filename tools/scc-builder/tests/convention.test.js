@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { MATERIAIS, classificar, lerObj, separarPorMaterial } from '../bin/lib/convention.js';
+import {
+  MATERIAIS,
+  classificar,
+  lerObj,
+  separarPorMaterial,
+  tracarAcesso,
+} from '../bin/lib/convention.js';
 
 describe('classificar', () => {
   it('pinta cada camada do prédio pelo nome', () => {
@@ -80,5 +86,31 @@ describe('lerObj e separarPorMaterial', () => {
     expect(asfalto.length).toBe(18);
     expect(asfalto[0]).toBeCloseTo(-7);
     expect(asfalto[1]).toBeCloseTo(-0.03);
+  });
+});
+
+describe('tracarAcesso', () => {
+  // Uma rua norte-sul de 10 m (x de -5 a 5) e um lote em x 60..80, z 30..50.
+  const isRoad = (x) => x >= -5 && x <= 5;
+  const lotAt = (x, z) => (x >= 60 && x <= 80 && z >= 30 && z <= 50 ? 0 : -1);
+
+  it('começa 1 m antes da borda da rua e vai até a entrada', () => {
+    const p = tracarAcesso([0, 0], [100, 0], 24, { isRoad, lotAt });
+    expect(p.erro).toBeUndefined();
+    expect(p.de[0]).toBeCloseTo(4.5, 1);
+    expect(p.de[1]).toBe(0);
+    expect(p.ate).toEqual([100, 0]);
+    expect(p.comprimento).toBeCloseTo(95.5, 1);
+  });
+
+  it('recusa o início fora da rua, a pista curta e a que passa por lote', () => {
+    expect(tracarAcesso([20, 0], [100, 0], 24, { isRoad }).erro).toMatch(/asfalto da rua/);
+    expect(tracarAcesso([0, 0], [10, 0], 24, { isRoad }).erro).toMatch(/20 m/);
+    expect(tracarAcesso([0, 40], [100, 40], 24, { isRoad, lotAt }).erro).toMatch(/lote/);
+  });
+
+  it('recusa a pista que cruza outra rua', () => {
+    const duas = (x) => (x >= -5 && x <= 5) || (x >= 50 && x <= 58);
+    expect(tracarAcesso([0, 0], [100, 0], 24, { isRoad: duas }).erro).toMatch(/outra rua/);
   });
 });

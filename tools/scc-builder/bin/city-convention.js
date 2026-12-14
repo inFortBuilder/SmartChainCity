@@ -21,8 +21,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { findCivicSite } from './lib/civic.js';
-import { MATERIAIS, lerObj, separarPorMaterial } from './lib/convention.js';
+import { findCivicSite, lotIndex } from './lib/civic.js';
+import { MATERIAIS, lerObj, separarPorMaterial, tracarAcesso } from './lib/convention.js';
 import { importOptional } from './lib/errors.js';
 import { buildDocument } from './lib/gltf-build.js';
 import { fromGeometry } from './lib/mesh-import.js';
@@ -42,11 +42,15 @@ const centro = numeros(flag('centro', null));
 const angulo = Number(flag('angulo', 0));
 const aquatico = numeros(flag('aquatico', null));
 const tamanhoAquatico = numeros(flag('aquatico-tamanho', '90,120'));
+// A pista de acesso ao estacionamento (opcional): da rua lateral (x1,z1, no asfalto) até a entrada (x2,z2).
+const acesso = numeros(flag('acesso', null));
+const larguraAcesso = Number(flag('acesso-largura', 24));
 const escala = Number(flag('escala', 0.01));
 const nome = flag('nome', 'Centro de Convenções');
 if (!cityDir || !objFile || !centro || !aquatico) {
   console.error(
-    'Uso: node bin/city-convention.js <pasta-da-cidade> <ccg.obj> --centro x,z --angulo rad --aquatico x,z[,rad]'
+    'Uso: node bin/city-convention.js <pasta-da-cidade> <ccg.obj> --centro x,z --angulo rad --aquatico x,z[,rad] ' +
+      '[--acesso x1,z1,x2,z2] [--acesso-largura 24]'
   );
   process.exit(1);
 }
@@ -146,6 +150,36 @@ conferir(
   { w: tamanhoAquatico[0], d: tamanhoAquatico[1] },
   giroAquatico
 );
+let pista = null;
+if (acesso) {
+  if (acesso.length < 4 || acesso.some((v) => !Number.isFinite(v))) {
+    console.error(
+      '--acesso pede x1,z1,x2,z2 (o ponto na rua lateral e a entrada do estacionamento).'
+    );
+    process.exit(1);
+  }
+  const { lotAt } = lotIndex(rings);
+  pista = tracarAcesso(acesso.slice(0, 2), acesso.slice(2, 4), larguraAcesso, { isRoad, lotAt });
+  if (pista.erro) {
+    console.error(pista.erro);
+    process.exit(2);
+  }
+  // Longe da arena: nenhum ponto da faixa dentro do Centro Aquático (com 6 m de folga).
+  const [ax, az] = aquatico;
+  const [aw, ad] = tamanhoAquatico;
+  const passos = Math.ceil(pista.comprimento / 2);
+  for (let k = 0; k <= passos; k++) {
+    const t = k / passos;
+    const x = pista.de[0] + (pista.ate[0] - pista.de[0]) * t;
+    const z = pista.de[1] + (pista.ate[1] - pista.de[1]) * t;
+    const lx = Math.abs((x - ax) * Math.cos(giroAquatico) + (z - az) * Math.sin(giroAquatico));
+    const lz = Math.abs(-(x - ax) * Math.sin(giroAquatico) + (z - az) * Math.cos(giroAquatico));
+    if (lx < aw / 2 + larguraAcesso / 2 + 6 && lz < ad / 2 + larguraAcesso / 2 + 6) {
+      console.error('A pista de acesso passa pelo Centro Aquático.');
+      process.exit(2);
+    }
+  }
+}
 
 // 4) O convencoes.json.
 const rel = (f) => path.relative(cityDir, path.join(pasta, f)).split(path.sep).join('/');
@@ -171,10 +205,20 @@ const out = {
     angulo: giroAquatico,
     tamanho_m: tamanhoAquatico,
   },
+  ...(pista && {
+    acesso: {
+      nome: 'Acesso ao estacionamento',
+      de: pista.de,
+      ate: pista.ate,
+      largura: larguraAcesso,
+      comprimento: pista.comprimento,
+    },
+  }),
 };
 fs.writeFileSync(path.join(cityDir, 'convencoes.json'), JSON.stringify(out, null, 2));
 log(
   `${nome}: ${w} × ${d} m em ${out.centro.join(', ')}, ${result.triangles_after.toLocaleString('pt-BR')} ` +
     `triângulos e ${result.lods.length} LODs; Centro Aquático em ${out.aquatico.centro.join(', ')}; ` +
+    (pista ? `acesso de ${pista.comprimento} m; ` : '') +
     `${Date.now() - t0} ms`
 );

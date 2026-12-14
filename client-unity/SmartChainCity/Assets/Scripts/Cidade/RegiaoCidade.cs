@@ -135,7 +135,7 @@ namespace SmartChainCity.Cidade
         // ------------------------------------------------------------ o mapa da cidade
 
         /// <summary>A classe no ponto da web (dentro da base), ou 0 (livre) fora dela.</summary>
-        byte Classe(float x, float z)
+        public byte Classe(float x, float z)
         {
             var i = Mathf.FloorToInt((x + lado / 2) / lado * nMapa);
             var j = Mathf.FloorToInt((z + lado / 2) / lado * nMapa);
@@ -833,7 +833,7 @@ namespace SmartChainCity.Cidade
             {
                 // As árvores das áreas verdes da cidade (regiao.json).
                 foreach (var o in daCidade)
-                    if (o is List<object> l && l.Count >= 4 && !(cidade && cidade.Reserva(Convert.ToSingle(l[0]), Convert.ToSingle(l[1])) > 0))
+                    if (o is List<object> l && l.Count >= 4 && !(cidade && (cidade.Reserva(Convert.ToSingle(l[0]), Convert.ToSingle(l[1])) > 0 || (cidade.NaPaisagem(Convert.ToSingle(l[0]), Convert.ToSingle(l[1])) && Classe(Convert.ToSingle(l[0]), Convert.ToSingle(l[1])) == 0))))
                         Por(Convert.ToSingle(l[0]), Convert.ToSingle(l[1]), Convert.ToSingle(l[2]), (int)Convert.ToSingle(l[3]));
             }
             else
@@ -959,7 +959,7 @@ namespace SmartChainCity.Cidade
                     float r1 = (hsh & 0xffff) / 65535f, r2 = ((hsh >> 16) & 0xffff) / 65535f;
                     float x = (i + r1) * cel, z = (j + r2) * cel;
                     if ((new Vector2(x, z) - new Vector2(wx, cam.z)).sqrMagnitude > alcanceProps * alcanceProps) continue;
-                    if (NaBase(x, z) && (Classe(x, z) != 0 || (cidade && cidade.Reserva(x, z) > 0))) continue;
+                    if (NaBase(x, z) && (Classe(x, z) != 0 || (cidade && (cidade.Reserva(x, z) > 0 || cidade.NaPaisagem(x, z))))) continue;
                     if (Grade(agua, x, z) > 0.2f) continue;
                     // Nada na estrada de terra nem na beira dela (a pedra maior passa de 3 m).
                     if (Estrada(x, z) > 0.5f) continue;

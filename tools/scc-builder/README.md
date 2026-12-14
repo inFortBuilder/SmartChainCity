@@ -669,12 +669,13 @@ O primeiro comando gera os três LODs e o `.meta.json` com o tamanho; o segundo 
 2. **As cores:** o OBJ vem com as cores de arame do 3ds Max (`wire_…`), e o `OBJLoader` do conversor ignora o `.mtl`. Por isso cada camada é pintada pelo nome: vidro (transparente), esquadria, concreto, estrutura, cobertura, jardim, calçada, praça, meio-fio, pedra e placa do totem, e as seis bandeiras. As vias internas e o estacionamento viram uma placa de asfalto.
 3. **Os LODs:** o GLB (centro do núcleo na origem, chão em y = 0, metros) passa pelo pipeline com o preset `scc`. Saem o LOD0, o LOD1, o LOD2 e o `.meta.json` em `<pasta-da-cidade>/convencoes/`.
 4. **Os lugares:** o prédio com a praça e a arena são conferidos como o Centro Administrativo: sem lote embaixo e a 4 m ou mais do asfalto. Sem lugar livre, o script para com erro.
-5. **O `convencoes.json`:** o modelo, o centro e o giro de cada um. O Unity (`CentroConvencoes.cs`) carrega os LODs, monta a arena e aplaina o terreno embaixo dos dois.
+5. **A pista de acesso** (`--acesso x1,z1,x2,z2`, com `--acesso-largura`, 24 m por padrão): a pista dupla da rua lateral até a entrada do estacionamento. O início precisa cair no asfalto da rua; a pista começa onde o asfalto acaba e não pode cruzar outra rua, passar por um lote nem pela arena (`tracarAcesso`).
+6. **O `convencoes.json`:** o modelo, o centro e o giro de cada um, e a pista (`acesso`: início, fim, largura e comprimento). O Unity (`CentroConvencoes.cs`) carrega os LODs, monta a arena e aplaina o terreno embaixo dos dois.
 
-Em Pittsburg, os dois ficam no vão livre a leste do Parque Ecológico, perto do lago. O prédio (589 × 318 m, girado 90°) fica em `277,5773`, e a arena (90 × 120 m) em `0,5650`, entre ele e o parque:
+Em Pittsburg, os dois ficam no vão livre a leste do Parque Ecológico, perto do lago. O prédio (589 × 318 m, girado 90°) fica em `277,5773`, e a arena (90 × 120 m) em `0,5650`, entre ele e o parque. A pista de acesso sai da rua do parque (x ≈ −140) e vai reto até a entrada do estacionamento, ao norte do complexo (255,5 m):
 
 ```bash
-node bin/city-convention.js ../../.local/cidades/pittsburg ../../../modelos-otimizados/ccg/ccg.obj --centro 277,5773 --angulo 1.5708 --aquatico 0,5650
+node bin/city-convention.js ../../.local/cidades/pittsburg ../../../modelos-otimizados/ccg/ccg.obj --centro 277,5773 --angulo 1.5708 --aquatico 0,5650 --acesso -140,5976,120,5976
 ```
 
 Medido em 2026-12-13: 157.050 triângulos no LOD0, 39.207 no LOD1 e 7.799 no LOD2, com 0,9 MB no LOD0, em 9 s. Os 1.800 triângulos de fora do núcleo saíram. O `ccg-auditorio.obj` da mesma pasta repete as camadas do auditório e não entra.

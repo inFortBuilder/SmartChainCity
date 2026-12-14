@@ -3,7 +3,8 @@
 // área de convivência, restaurante, guaritas, praças de eventos, jardins e o estacionamento) fica num LODGroup, com
 // colisor no LOD0 (o avatar anda pelas praças no street view) e o nome na testeira da fachada do auditório. O Centro Aquático, a arena de
 // competição de natação e saltos, é montado em código (CentroAquatico.cs). O terreno fica plano embaixo dos dois e sem
-// árvores (CidadePittsburg.Reserva, RegiaoCidade).
+// árvores (CidadePittsburg.Reserva, RegiaoCidade). Em volta, o gramado com desníveis e a pista de acesso ao
+// estacionamento (PaisagemConvencoes.cs).
 //
 // PREMISSAS: os dois no plano das ruas (o chão da cidade fica 10 cm abaixo); LOD0 até ~600 m, LOD1 até ~2 km, LOD2
 // além (como o Centro Administrativo); a fachada do auditório olha para o +z do modelo (a entrada, as guaritas).
@@ -42,6 +43,11 @@ namespace SmartChainCity.Cidade
                 Aquatico.materialBase = regiao ? regiao.materialBase : null;
                 Aquatico.materialTexto = regiao ? regiao.materialTexto : null;
             }
+            // O gramado com desníveis em volta e a pista de acesso ao estacionamento (PaisagemConvencoes.cs).
+            var paisagem = new GameObject("Paisagem do Centro de Convenções").AddComponent<PaisagemConvencoes>();
+            paisagem.transform.SetParent(transform, false);
+            paisagem.cidade = cidade;
+            paisagem.regiao = regiao;
             yield return Carregar(c);
         }
 

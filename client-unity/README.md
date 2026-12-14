@@ -758,6 +758,12 @@ Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móve
 - **Água:** uma cerca invisível na borda das piscinas: o avatar anda pelo deck e pelas arquibancadas, mas não cai na água.
 - **Noite:** quatro refletores sob as coberturas iluminam a piscina, e a água ganha o brilho das luzes da piscina (só até 500 m da câmera). O placar é de LED: o texto aparece também no escuro.
 - **Terreno:** fica plano embaixo dos dois, com 12 m de folga e 40 m de transição. Sem as árvores e as pedras do `regiao.json` (`CidadePittsburg.Reserva`, usado pelo `RegiaoCidade.cs`).
+- **Gramado** (`PaisagemConvencoes.cs`): em volta do complexo, da arena e da pista, até 110 m deles, um gramado próprio com desníveis. A malha tem um vértice a cada 4 m (o terreno da região tem um a cada 67 m) e só cobre o que o mapa da região diz que é livre. Fica plano junto do que foi construído e sobe em morros suaves de até ~4 m, com plátanos em grupos nos mais altos. A grama tem o tom do terreno da região, e a borda não aparece. Tem colisor: o avatar sobe os morros.
+- **Pista de acesso** (`PaisagemConvencoes.cs`): uma pista dupla de 24 m vai da rua do parque até a entrada do estacionamento (255,5 m, o `acesso` do `convencoes.json`):
+  - duas pistas de 7 m, com faixa tracejada no meio, linha de borda branca por fora e amarela junto do canteiro;
+  - o canteiro central de 4 m, com grama, meio-fio, um plátano a cada 12 m e postes de braço duplo a cada 24 m;
+  - calçadas de 2,8 m com meio-fio dos dois lados e faixas de pedestre nas duas pontas;
+  - o carro do jogador anda nas duas pistas (`CidadePittsburg.NaPistaDeAcesso`).
 - **Camadas:** os botões **Ir ao Centro de Convenções** e **Ir ao Centro Aquático** levam a câmera do mapa até eles.
 
 O modelo do Centro de Convenções é de terceiros e fica fora do git, na pasta da cidade (`.local/`). Sem o `convencoes.json`, nada muda na cidade.
