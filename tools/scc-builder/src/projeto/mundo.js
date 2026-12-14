@@ -61,5 +61,10 @@ export function criarMundo({
     salvarRascunho: (id, projeto) => chamar(`${lote(id)}/project/draft`, 'PUT', projeto),
     orcar: (id, projeto) => chamar(`${lote(id)}/project/quote`, 'POST', projeto),
     construir: (id, projeto) => chamar(`${lote(id)}/project/build`, 'POST', projeto),
+    // Fase 2: o prédio do projeto e as unidades dele (E3.11).
+    predio: (id) => chamar(`${lote(id)}/building`),
+    unidades: (predioId) => chamar(`/v1/world/buildings/${predioId}/units`),
+    gerarUnidades: (predioId, pedido) =>
+      chamar(`/v1/world/buildings/${predioId}/units`, 'POST', pedido),
   };
 }

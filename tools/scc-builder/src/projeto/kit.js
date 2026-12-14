@@ -18,6 +18,9 @@ export const kit = {
   pecas: [],
   materiais: [],
   prontos: {},
+  /** Fase 2: o projeto pronto do lote sem casa em cada zona de prédio (misto: loja; comercial: prédio). */
+  prontosZona: {},
+  outorgaScityM2: 2.5,
 };
 
 /** Guarda a resposta do world (GET /v1/world/building-kit). */
@@ -40,6 +43,8 @@ export function aplicarKit(resposta) {
   }));
   kit.materiais = (k.materials ?? []).map((m) => ({ id: m.id, rotulo: m.label, encaixe: m.slot }));
   kit.prontos = resposta?.presets ?? {};
+  kit.prontosZona = resposta?.zone_presets ?? {};
+  kit.outorgaScityM2 = resposta?.outorga_scity_per_m2 ?? 2.5;
   kit.taxaReformaCentavos = resposta?.reform_fee_cents ?? 100_00;
   kit.versao = k.version ?? null;
 }

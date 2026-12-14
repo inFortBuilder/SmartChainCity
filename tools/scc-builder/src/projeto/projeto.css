@@ -119,6 +119,10 @@ body.projeto {
   color: var(--accent-emerald);
 }
 
+.checagens .aviso {
+  color: var(--accent-amber, #f5b942);
+}
+
 .checagens .falha {
   color: var(--accent-rose);
 }
@@ -185,4 +189,11 @@ body.projeto {
   opacity: 0.4;
   cursor: not-allowed;
   filter: grayscale(1);
+}
+
+.painel .marcar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
 }
