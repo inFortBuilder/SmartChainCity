@@ -754,4 +754,33 @@ export default {
   '^1, andar ^2, vão ^3': '^1, piso ^2, vano ^3',
   seu: 'suyo',
   'Área: ^1 m² (até ^2 m² no lote)': 'Área: ^1 m² (hasta ^2 m² en el lote)',
+  // Editor: prédios, outorga e unidades (ADR-0018, fase 2).
+  'Gerar unidades…': 'Generar unidades…',
+  'Por andar': 'Por piso',
+  'THALER por m²': 'THALER por m²',
+  'Térreo comercial': 'Planta baja comercial',
+  Unidades: 'Unidades',
+  'A obra cobra: ^1 THALER (o prédio novo inteiro)':
+    'La obra cobra: ^1 THALER (el edificio nuevo entero)',
+  'Antes, cobra ^1 SCITY de outorga onerosa. A área paga fica no lote.':
+    'Antes cobra ^1 SCITY de derecho de edificación. El área pagada queda en el lote.',
+  'Gerar as unidades?': '¿Generar las unidades?',
+  'Gerar unidades': 'Generar unidades',
+  'O prédio ainda não tem unidades.': 'El edificio aún no tiene unidades.',
+  'O prédio já tem unidades: a reforma não muda a planta, os andares nem o térreo.':
+    'El edificio ya tiene unidades: la reforma no cambia la planta, los pisos ni la planta baja.',
+  'O prédio tem ^1 unidades. A reforma não muda mais a planta, os andares nem o térreo.':
+    'El edificio tiene ^1 unidades. La reforma ya no cambia la planta, los pisos ni la planta baja.',
+  'Obra feita (versão ^1): ^2 THALER e ^3 SCITY de outorga.':
+    'Obra hecha (versión ^1): ^2 THALER y ^3 SCITY de derecho de edificación.',
+  'Outorga já paga no lote: ^1 m²': 'Derecho de edificación ya pagado en el lote: ^1 m²',
+  'Outorga onerosa: ^1 SCITY (^2 m² a ^3 SCITY/m²)':
+    'Derecho de edificación: ^1 SCITY (^2 m² a ^3 SCITY/m²)',
+  'SCITY insuficiente para a outorga onerosa.':
+    'SCITY insuficiente para el derecho de edificación.',
+  '^1 unidades geradas.': '^1 unidades generadas.',
+  '^1 unidades por andar, a ^2 THALER/m². Depois disso, a reforma não muda mais a planta, os andares nem o térreo. Não cobra nada.':
+    '^1 unidades por piso, a ^2 THALER/m². Después, la reforma ya no cambia la planta, los pisos ni la planta baja. No cobra nada.',
+  'Área: ^1 m² (até ^2 m² no lote): ^3 m² pagam outorga':
+    'Área: ^1 m² (hasta ^2 m² en el lote): ^3 m² pagan derecho de edificación',
 };

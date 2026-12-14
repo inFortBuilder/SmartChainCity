@@ -169,6 +169,29 @@
             Voltar à casa atual
           </button>
         </div>
+        <div id="unidades" hidden>
+          <h3 data-t="Unidades">Unidades</h3>
+          <p id="unidades-info" class="info"></p>
+          <div id="unidades-form">
+            <div class="linha">
+              <label for="uni-por-andar" data-t="Por andar">Por andar</label
+              ><input id="uni-por-andar" type="number" min="1" max="20" step="1" value="2" />
+            </div>
+            <div class="linha">
+              <label for="uni-preco" data-t="THALER por m²">THALER por m²</label
+              ><input id="uni-preco" type="number" min="1" step="1" value="100" />
+            </div>
+            <label class="marcar"
+              ><input id="uni-terreo" type="checkbox" checked />
+              <span data-t="Térreo comercial">Térreo comercial</span></label
+            >
+            <div class="botoes coluna">
+              <button id="btn-unidades" class="btn" data-t="Gerar unidades…">
+                Gerar unidades…
+              </button>
+            </div>
+          </div>
+        </div>
         <h3 data-t="Arquivos">Arquivos</h3>
         <div class="botoes coluna">
           <button id="btn-glb" class="btn" data-t="Exportar GLB">Exportar GLB</button>
@@ -186,7 +209,7 @@
 
     <div id="confirmar" class="modal" hidden>
       <div class="glass caixa">
-        <h3 data-t="Construir este projeto?">Construir este projeto?</h3>
+        <h3 id="confirmar-titulo" data-t="Construir este projeto?">Construir este projeto?</h3>
         <p id="confirmar-texto"></p>
         <div class="botoes">
           <button id="btn-confirmar" class="btn btn-primary" data-t="Construir">Construir</button>

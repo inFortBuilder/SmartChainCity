@@ -47,6 +47,10 @@ const estado = {
   projeto: null,
   vigente: null,
   baseCentavos: -1,
+  // Fase 2: taxa de reforma (0 na primeira obra do prédio do projeto), o prédio do lote e as unidades dele.
+  taxaCentavos: 0,
+  predio: null,
+  unidades: null,
   desfazer: [],
   refazer: [],
   sel: { lado: 'frente', andar: 0, vao: 0 },
@@ -290,7 +294,8 @@ const total = () => estado.orcamento?.cost?.total_cents ?? -1;
 const cobranca = () =>
   total() < 0 || estado.baseCentavos < 0
     ? -1
-    : Math.max(0, total() - estado.baseCentavos) + kit.taxaReformaCentavos;
+    : Math.max(0, total() - estado.baseCentavos) + estado.taxaCentavos;
+const outorga = () => estado.orcamento?.outorga ?? null;
 
 async function abrirLote(id) {
   const m = estado.mundo;
@@ -306,7 +311,10 @@ async function abrirLote(id) {
     let ativo = null;
     let rascunho = null;
     let tipo = 't1';
+    let casa = false;
     estado.baseCentavos = -1;
+    estado.predio = null;
+    estado.unidades = null;
     try {
       const r = await m.projeto(id);
       ativo = lerProjeto(r.project.project);
@@ -322,12 +330,21 @@ async function abrirLote(id) {
       }
       try {
         const casas = (await m.minhasCasas()).properties ?? [];
-        tipo = casas.find((c) => c.lot_id === id)?.type ?? tipo;
+        const minha = casas.find((c) => c.lot_id === id);
+        if (minha) {
+          tipo = minha.type;
+          casa = true;
+        }
       } catch {
         /* sem casa */
       }
     }
+    // Fase 2: o lote sem casa nas zonas de prédio parte do pronto da zona (loja, prédio) e vira o prédio do projeto.
+    const daZona = !casa && kit.prontosZona[lot.zone];
+    if (daZona) tipo = daZona;
     const pronto = lerProjeto(kit.prontos[tipo]) ?? novoProjeto();
+    estado.taxaCentavos = ativo || !daZona ? kit.taxaReformaCentavos : 0;
+    if (!ativo && daZona) estado.baseCentavos = 0;
     if (!ativo) noMeio(pronto, poly);
     estado.vigente = ativo ?? pronto;
     estado.projeto = copiarProjeto(rascunho ?? estado.vigente);
@@ -341,6 +358,8 @@ async function abrirLote(id) {
         /* sem base */
       }
     }
+    if (ativo && daZona) await carregarPredio();
+    else painelUnidades();
     history.replaceState(null, '', `?lote=${id}${location.hash}`);
     desenharLote();
     remontar();
@@ -388,8 +407,54 @@ function enquadrar() {
   const p = estado.projeto;
   raizCasa.updateMatrixWorld(true);
   const d = (p.vaosProfundidade * kit.vao) / 2;
-  orbita.target.copy(raizCasa.localToWorld(new THREE.Vector3(0, alturaCorpo(p) * 0.45, 0)));
-  camera.position.copy(raizCasa.localToWorld(new THREE.Vector3(-7, 10, -(d + 20))));
+  const h = alturaCorpo(p);
+  // O prédio alto pede a câmera mais longe e mais alta: cabe inteiro na tela.
+  const longe = d + 20 + Math.max(0, h - 8) * 1.3;
+  orbita.target.copy(raizCasa.localToWorld(new THREE.Vector3(0, h * 0.45, 0)));
+  camera.position.copy(
+    raizCasa.localToWorld(new THREE.Vector3(-7 - h * 0.2, 10 + h * 0.35, -longe))
+  );
+}
+
+/** O prédio do projeto no lote e as unidades dele (fase 2). */
+async function carregarPredio() {
+  try {
+    estado.predio = (await estado.mundo.predio(estado.loteId)).building;
+    estado.unidades = (await estado.mundo.unidades(estado.predio.id)).units ?? [];
+  } catch {
+    estado.predio = null;
+    estado.unidades = null;
+  }
+  painelUnidades();
+}
+
+async function gerarUnidades() {
+  fecharConfirmacao();
+  try {
+    const r = await estado.mundo.gerarUnidades(estado.predio.id, pedidoUnidades());
+    estado.unidades = r.units;
+    avisar(t('^1 unidades geradas.', r.units.length), 6);
+  } catch (e) {
+    avisar(e.message, 8);
+  }
+  painelUnidades();
+}
+
+const pedidoUnidades = () => ({
+  units_per_floor: Number(el('uni-por-andar').value),
+  ground_commercial: el('uni-terreo').checked,
+  price_cents_per_m2: Math.round(Number(el('uni-preco').value) * 100),
+});
+
+function painelUnidades() {
+  const caixa = el('unidades');
+  caixa.hidden = !estado.predio || !estado.mundo.logado || !estado.lote?.mine;
+  if (caixa.hidden) return;
+  const n = estado.unidades?.length ?? 0;
+  el('unidades-info').textContent = n
+    ? t('O prédio tem ^1 unidades. A reforma não muda mais a planta, os andares nem o térreo.', n)
+    : t('O prédio ainda não tem unidades.');
+  el('unidades-form').hidden = n > 0;
 }
 
 async function salvar() {
@@ -406,15 +471,32 @@ async function construir() {
   try {
     const r = await estado.mundo.construir(estado.loteId, escreverProjeto(estado.projeto));
     estado.baseCentavos = r.project.total_cents;
+    estado.taxaCentavos = kit.taxaReformaCentavos;
     estado.vigente = copiarProjeto(estado.projeto);
     avisar(
-      t('Obra feita (versão ^1): ^2 THALER.', r.project.version, thaler(r.project.charged_cents)),
+      r.project.outorga_scity > 0
+        ? t(
+            'Obra feita (versão ^1): ^2 THALER e ^3 SCITY de outorga.',
+            r.project.version,
+            thaler(r.project.charged_cents),
+            fmt(r.project.outorga_scity)
+          )
+        : t(
+            'Obra feita (versão ^1): ^2 THALER.',
+            r.project.version,
+            thaler(r.project.charged_cents)
+          ),
       8
     );
+    if (r.building_id) await carregarPredio();
     agendarOrcamento();
   } catch (e) {
     const msg = {
       insufficient_thaler: t('THALER insuficiente para a obra.'),
+      insufficient_scity: t('SCITY insuficiente para a outorga onerosa.'),
+      units_lock_size: t(
+        'O prédio já tem unidades: a reforma não muda a planta, os andares nem o térreo.'
+      ),
       work_in_progress: t('Já há uma obra em andamento neste lote.'),
     }[e.codigo];
     avisar(msg ?? e.message, 8);
@@ -584,6 +666,9 @@ function linhaChecagem(c) {
     case 'height':
       return `${marcaOk} ${t('Altura: ^1 m (gabarito ^2 m)', fmt(c.value_m), fmt(c.max_m))}`;
     case 'far':
+      if (c.severity === 'fee') {
+        return `⚠ ${t('Área: ^1 m² (até ^2 m² no lote): ^3 m² pagam outorga', fmt(c.gfa_m2), fmt(c.max_m2), fmt(c.outorga_m2))}`;
+      }
       return `${marcaOk} ${t('Área: ^1 m² (até ^2 m² no lote)', fmt(c.gfa_m2), fmt(c.max_m2))}`;
     case 'triangles':
       return `${marcaOk} ${t('Triângulos: ^1 (até ^2)', c.value, c.max)}`;
@@ -607,7 +692,7 @@ function painelOrcamento() {
     for (const c of o.checks) {
       const li = document.createElement('li');
       li.textContent = linhaChecagem(c);
-      li.className = c.ok ? 'ok' : 'falha';
+      li.className = c.ok ? 'ok' : c.severity === 'fee' ? 'aviso' : 'falha';
       lista.append(li);
     }
     const s = o.size;
@@ -621,8 +706,19 @@ function painelOrcamento() {
       ),
       t('Preço do projeto: ^1 THALER', thaler(total())),
       cobranca() >= 0
-        ? t('A obra cobra: ^1 THALER (diferença para a casa atual + taxa)', thaler(cobranca()))
+        ? estado.taxaCentavos
+          ? t('A obra cobra: ^1 THALER (diferença para a casa atual + taxa)', thaler(cobranca()))
+          : t('A obra cobra: ^1 THALER (o prédio novo inteiro)', thaler(cobranca()))
         : '',
+      outorga()?.scity > 0
+        ? t(
+            'Outorga onerosa: ^1 SCITY (^2 m² a ^3 SCITY/m²)',
+            fmt(outorga().scity),
+            fmt(outorga().m2),
+            fmt(outorga().scity_per_m2)
+          )
+        : '',
+      outorga()?.credit_m2 > 0 ? t('Outorga já paga no lote: ^1 m²', fmt(outorga().credit_m2)) : '',
       t('Valores provisórios.'),
     ]
       .filter(Boolean)
@@ -633,11 +729,32 @@ function painelOrcamento() {
   el('btn-construir').disabled = !podeEditar || !o?.valid || estado.orcando;
 }
 
+/** A confirmação diz o que vai acontecer; o botão Confirmar chama `acao` (construir ou gerar as unidades). */
+let acaoConfirmada = null;
 function abrirConfirmacao() {
-  el('confirmar-texto').textContent = t(
-    'Cobra ^1 THALER da sua conta agora. A diferença não volta se você reformar para um projeto mais barato.',
-    thaler(cobranca())
+  const o = outorga();
+  confirmar(
+    t('Construir este projeto?'),
+    [
+      t(
+        'Cobra ^1 THALER da sua conta agora. A diferença não volta se você reformar para um projeto mais barato.',
+        thaler(cobranca())
+      ),
+      o?.scity > 0
+        ? t('Antes, cobra ^1 SCITY de outorga onerosa. A área paga fica no lote.', fmt(o.scity))
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    t('Construir'),
+    construir
   );
+}
+function confirmar(titulo, texto, botao, acao) {
+  el('confirmar-titulo').textContent = titulo;
+  el('confirmar-texto').textContent = texto;
+  el('btn-confirmar').textContent = botao;
+  acaoConfirmada = acao;
   el('confirmar').hidden = false;
 }
 function fecharConfirmacao() {
@@ -767,7 +884,20 @@ function ligar() {
   );
   el('btn-salvar').addEventListener('click', salvar);
   el('btn-construir').addEventListener('click', abrirConfirmacao);
-  el('btn-confirmar').addEventListener('click', construir);
+  el('btn-confirmar').addEventListener('click', () => acaoConfirmada?.());
+  el('btn-unidades').addEventListener('click', () => {
+    const p = pedidoUnidades();
+    confirmar(
+      t('Gerar as unidades?'),
+      t(
+        '^1 unidades por andar, a ^2 THALER/m². Depois disso, a reforma não muda mais a planta, os andares nem o térreo. Não cobra nada.',
+        p.units_per_floor,
+        fmt(p.price_cents_per_m2 / 100)
+      ),
+      t('Gerar unidades'),
+      gerarUnidades
+    );
+  });
   el('btn-cancelar').addEventListener('click', fecharConfirmacao);
   el('btn-glb').addEventListener('click', exportarGlb);
   el('btn-json').addEventListener('click', exportarJson);

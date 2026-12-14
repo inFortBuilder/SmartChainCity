@@ -9,6 +9,14 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Prédios no editor de projetos** (ADR-0018, fase 2): o lote sem casa nas
+  zonas mista e comercial abre com o projeto pronto da zona (`loja`,
+  `predio`) e vira o prédio do projeto. A primeira obra cobra o prédio
+  inteiro, sem a taxa de reforma. Acima do coeficiente, o painel mostra a
+  outorga onerosa em SCITY (e a já paga no lote), e a confirmação da obra diz
+  o valor. Com o prédio feito, o painel **Unidades** gera as unidades (E3.11)
+  com confirmação; depois disso a reforma não muda a planta.
+
 - **Editor de projetos de casa** (`projeto.html`, `src/projeto/`, ADR-0018): o
   mesmo JSON `scc.projeto/v1` que o modo obra do jogo edita, desenhado pelas
   mesmas peças do SCC Kit (`montador.js`, a tradução do `MontadorProjeto.cs`)
