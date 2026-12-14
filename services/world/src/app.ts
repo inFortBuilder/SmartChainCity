@@ -309,7 +309,16 @@ export async function buildApp(
     const c = await cityOr404(code);
     const lot = await store.getLot(code, id);
     if (!lot) throw new AppError('not_found', 'Lote não encontrado.', 404);
-    return { lot: lotDto(lot, await maybePlayer(request), isOpen(lot, c), c.zones) };
+    // O lote sozinho leva o polígono e as regras da zona: o editor de projetos (SCC Builder) desenha o lote e mostra
+    // os limites. A lista de lotes não leva (pesaria muito); o mapa usa o lotes.bin.
+    const zone = c.zones.find((z) => z.key === lot.zone);
+    return {
+      lot: {
+        ...lotDto(lot, await maybePlayer(request), isOpen(lot, c), c.zones),
+        polygon: lot.polygon,
+        rules: zone ? { setback_m: zone.setbackM, max_height_m: zone.maxHeightM, far: zone.far } : null,
+      },
+    };
   });
 
   app.get('/v1/world/me/lots', async (request) => {

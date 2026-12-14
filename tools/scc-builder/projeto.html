@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+    Editor de projetos de casa (ADR-0018). Texto de tela em pt, es e en, como no index.html: cada texto fica em
+    português e diz a chave num atributo data-t*; o texto novo entra também em src/i18n/en.js e es.js.
+  -->
+    <title data-t="SCC Builder — editor de projetos de casa">
+      SCC Builder — editor de projetos de casa
+    </title>
+    <link rel="icon" type="image/svg+xml" href="./assets/logo-scc-builder.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/projeto/projeto.css" />
+  </head>
+  <body class="projeto">
+    <header class="glass projeto-topo">
+      <a class="logo-container" href="./index.html">
+        <img src="./assets/logo-scc-builder.svg" alt="SCC Builder" width="30" height="30" />
+        <div>
+          <div class="logo-title">SCC BUILDER</div>
+          <div class="sub" data-t="Editor de projetos de casa">Editor de projetos de casa</div>
+        </div>
+      </a>
+      <form id="form-lote" class="lote-form">
+        <label for="lote-id" data-t="Lote">Lote</label>
+        <input
+          id="lote-id"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="57044"
+          data-t-placeholder="número do lote"
+        />
+        <button class="btn btn-primary" type="submit" data-t="Abrir">Abrir</button>
+        <select id="meus-lotes" hidden></select>
+      </form>
+      <div class="topo-acoes">
+        <button
+          id="btn-desfazer"
+          class="btn"
+          disabled
+          title="Desfazer (Ctrl+Z)"
+          data-t-title="Desfazer (Ctrl+Z)"
+          data-t="Desfazer"
+        >
+          Desfazer
+        </button>
+        <button
+          id="btn-refazer"
+          class="btn"
+          disabled
+          title="Refazer (Ctrl+Y)"
+          data-t-title="Refazer (Ctrl+Y)"
+          data-t="Refazer"
+        >
+          Refazer
+        </button>
+        <button id="btn-noite" class="btn" data-t="Ver à noite">Ver à noite</button>
+        <a class="btn" href="./index.html" data-t="Conversor de modelos">Conversor de modelos</a>
+      </div>
+    </header>
+
+    <main class="projeto-area">
+      <aside class="glass painel">
+        <p id="lote-info" class="info"></p>
+        <p id="login" class="info fraco"></p>
+
+        <h3 data-t="Planta">Planta</h3>
+        <div class="linha">
+          <label for="largura" data-t="Largura">Largura</label
+          ><input id="largura" type="range" min="1" max="8" step="1" /><span id="largura-v"></span>
+        </div>
+        <div class="linha">
+          <label for="profundidade" data-t="Profundidade">Profundidade</label
+          ><input id="profundidade" type="range" min="1" max="8" step="1" /><span
+            id="profundidade-v"
+          ></span>
+        </div>
+        <div class="linha">
+          <label for="andares" data-t="Andares">Andares</label
+          ><input id="andares" type="range" min="1" max="12" step="1" /><span id="andares-v"></span>
+        </div>
+        <div class="linha tres">
+          <label
+            ><span data-t="Centro x">Centro x</span><input id="pos-x" type="number" step="0.5"
+          /></label>
+          <label
+            ><span data-t="Centro z">Centro z</span><input id="pos-z" type="number" step="0.5"
+          /></label>
+          <label
+            ><span data-t="Rotação (°)">Rotação (°)</span
+            ><input id="rotacao" type="number" step="15"
+          /></label>
+        </div>
+        <p class="dica" data-t="Setas movem a planta (0,5 m) e Q/E giram (15°).">
+          Setas movem a planta (0,5 m) e Q/E giram (15°).
+        </p>
+
+        <h3 data-t="Estilo">Estilo</h3>
+        <div class="linha">
+          <label for="parede" data-t="Parede">Parede</label
+          ><select id="parede"></select>
+        </div>
+        <div class="linha">
+          <label for="moldura" data-t="Esquadrias">Esquadrias</label
+          ><select id="moldura"></select>
+        </div>
+        <div class="linha">
+          <label for="cobertura" data-t="Telhado">Telhado</label
+          ><select id="cobertura"></select>
+        </div>
+        <div class="linha">
+          <label for="telha" data-t="Telhas">Telhas</label
+          ><select id="telha"></select>
+        </div>
+        <div class="linha" id="terreo-linha" hidden>
+          <label for="terreo" data-t="Térreo">Térreo</label
+          ><select id="terreo"></select>
+        </div>
+
+        <h3 data-t="Célula da fachada">Célula da fachada</h3>
+        <p id="celula" class="info"></p>
+        <div class="linha">
+          <label for="peca" data-t="Forma">Forma</label
+          ><select id="peca"></select>
+        </div>
+        <div class="linha">
+          <label for="material" data-t="Material">Material</label
+          ><select id="material"></select>
+        </div>
+        <div class="linha">
+          <label for="extra" data-t="Extra">Extra</label
+          ><select id="extra"></select>
+        </div>
+        <div class="botoes">
+          <button id="btn-forma" class="btn" data-t="Próxima forma">Próxima forma</button>
+          <button id="btn-material" class="btn" data-t="Próximo material">Próximo material</button>
+          <button id="btn-extra" class="btn" data-t="Próximo extra">Próximo extra</button>
+        </div>
+        <p
+          class="dica"
+          data-t="Clique numa parede para escolher a célula. Shift + botão direito troca a forma, Ctrl + botão direito o material, Alt + botão direito o extra. Botão direito arrastando gira a câmera; a roda aproxima. L: dia e noite."
+        >
+          Clique numa parede para escolher a célula. Shift + botão direito troca a forma, Ctrl +
+          botão direito o material, Alt + botão direito o extra. Botão direito arrastando gira a
+          câmera; a roda aproxima. L: dia e noite.
+        </p>
+      </aside>
+
+      <section class="vista">
+        <canvas id="cena"></canvas>
+        <div id="aviso" class="aviso" hidden></div>
+      </section>
+
+      <aside class="glass painel">
+        <h3 data-t="No world">No world</h3>
+        <ul id="checagens" class="checagens"></ul>
+        <pre id="preco" class="preco"></pre>
+        <div class="botoes coluna">
+          <button id="btn-salvar" class="btn" disabled data-t="Salvar rascunho">
+            Salvar rascunho
+          </button>
+          <button id="btn-construir" class="btn btn-primary" disabled data-t="Construir…">
+            Construir…
+          </button>
+          <button id="btn-vigente" class="btn" data-t="Voltar à casa atual">
+            Voltar à casa atual
+          </button>
+        </div>
+        <h3 data-t="Arquivos">Arquivos</h3>
+        <div class="botoes coluna">
+          <button id="btn-glb" class="btn" data-t="Exportar GLB">Exportar GLB</button>
+          <button id="btn-json" class="btn" data-t="Baixar o projeto (JSON)">
+            Baixar o projeto (JSON)
+          </button>
+          <label class="btn arquivo"
+            ><span data-t="Abrir um projeto (JSON)">Abrir um projeto (JSON)</span
+            ><input id="arquivo" type="file" accept=".json,application/json"
+          /></label>
+        </div>
+        <p id="triangulos" class="info fraco"></p>
+      </aside>
+    </main>
+
+    <div id="confirmar" class="modal" hidden>
+      <div class="glass caixa">
+        <h3 data-t="Construir este projeto?">Construir este projeto?</h3>
+        <p id="confirmar-texto"></p>
+        <div class="botoes">
+          <button id="btn-confirmar" class="btn btn-primary" data-t="Construir">Construir</button>
+          <button id="btn-cancelar" class="btn" data-t="Cancelar">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/projeto/editor.js"></script>
+  </body>
+</html>

@@ -66,7 +66,7 @@ Isso cabe bem num formato de dados pequeno, que o servidor consegue validar.
 
 - **No jogo (Unity).** É o mesmo editor na web (build WebGL/WebGPU), no PC e no console. O jogador abre o "modo obra" pelo celular (app Prefeitura ou um app "Obra") estando no próprio lote. A câmera passa a orbitar o lote. O chão mostra a área em que se pode construir (o polígono menos o recuo), verde quando o projeto cabe e vermelha quando não cabe.
 - **No Editor do Unity (equipe).** Uma janela `Assets/Editor/MontarProjeto.cs` abre o mesmo JSON. Ela serve para a equipe criar os projetos prontos (presets) e os prédios da cidade, e para exportar (seção 7).
-- **SCC Builder (web).** Não ganha editor paramétrico. Mais tarde pode ler o JSON para mostrar uma miniatura (fase 4).
+- **SCC Builder (web).** Revisto em 2026-12-14, a pedido do dono do produto: ganha um editor do mesmo JSON (`projeto.html`), com as peças traduzidas do `MontadorProjeto.cs` para Three.js (`src/projeto/montador.js`), os mesmos números e o mesmo world para orçar, guardar e construir. O jogo continua sendo o lugar principal; o Builder serve a quem prefere a tela grande, exporta o GLB e o JSON e abre um JSON salvo. As duas cópias do montador precisam andar juntas: mudança de peça entra nas duas.
 
 ### 2. Formato: `scc.projeto/v1`
 

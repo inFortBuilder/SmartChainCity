@@ -54,7 +54,7 @@ paths:
     get:
       summary: "Um lote"
       tags: ["cities"]
-      description: "Um lote: zona, área, situação, preço em US$ e em SCITY"
+      description: "Um lote: zona, área, situação, preço em US$ e em SCITY, o polígono (coordenadas da web) e as regras da zona (recuo, gabarito, coeficiente)"
       security: [{},{"bearer":[]}]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}

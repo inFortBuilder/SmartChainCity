@@ -50,9 +50,11 @@ function chavesDoCodigo() {
     }
   }
 
-  const html = readFileSync(join(raiz, 'index.html'), 'utf8');
-  for (const m of html.matchAll(/data-t(?:-html|-title|-aria|-placeholder)?="([^"]*)"/g)) {
-    chaves.set(decodificarHtml(m[1]), 'index.html');
+  for (const pagina of ['index.html', 'projeto.html']) {
+    const html = readFileSync(join(raiz, pagina), 'utf8');
+    for (const m of html.matchAll(/data-t(?:-html|-title|-aria|-placeholder)?="([^"]*)"/g)) {
+      chaves.set(decodificarHtml(m[1]), pagina);
+    }
   }
 
   return chaves;

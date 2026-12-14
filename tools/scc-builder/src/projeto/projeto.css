@@ -1,0 +1,188 @@
+/* Editor de projetos de casa (projeto.html): a cena no meio, os painéis dos lados. Usa as variáveis do style.css. */
+body.projeto {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.projeto-topo {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.projeto-topo .logo-container {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.projeto-topo .sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.lote-form,
+.topo-acoes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topo-acoes {
+  margin-left: auto;
+}
+
+.lote-form input {
+  width: 8rem;
+}
+
+.projeto-area {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 300px 1fr 300px;
+  min-height: 0;
+}
+
+.painel {
+  overflow-y: auto;
+  padding: 0.9rem;
+  font-size: 0.82rem;
+}
+
+.painel h3 {
+  margin: 1rem 0 0.4rem;
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  color: var(--accent-cyan);
+}
+
+.painel .linha {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0;
+}
+
+.painel .linha.tres {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.painel .linha.tres label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  color: var(--text-muted);
+}
+
+.painel select,
+.painel input[type='number'] {
+  width: 100%;
+}
+
+.painel .botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+
+.painel .botoes.coluna {
+  flex-direction: column;
+}
+
+.info {
+  margin: 0.2rem 0;
+}
+
+.fraco,
+.dica {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.checagens {
+  list-style: none;
+  padding: 0;
+}
+
+.checagens li {
+  margin: 0.25rem 0;
+}
+
+.checagens .ok {
+  color: var(--accent-emerald);
+}
+
+.checagens .falha {
+  color: var(--accent-rose);
+}
+
+.preco {
+  white-space: pre-wrap;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.vista {
+  position: relative;
+  min-width: 0;
+}
+
+.vista canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.aviso {
+  position: absolute;
+  left: 50%;
+  bottom: 1.2rem;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.95);
+  color: #111827;
+  font-weight: 600;
+}
+
+.arquivo input {
+  display: none;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.modal[hidden],
+.aviso[hidden] {
+  display: none;
+}
+
+.modal .caixa {
+  max-width: 26rem;
+  padding: 1.2rem;
+  border-radius: var(--radius-lg);
+}
+
+/* O display: grid das linhas venceria o atributo hidden (a linha do térreo só aparece nas zonas de comércio). */
+.painel [hidden] {
+  display: none;
+}
+
+.painel .btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(1);
+}

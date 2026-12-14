@@ -9,6 +9,16 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Editor de projetos de casa** (`projeto.html`, `src/projeto/`, ADR-0018): o
+  mesmo JSON `scc.projeto/v1` que o modo obra do jogo edita, desenhado pelas
+  mesmas peças do SCC Kit (`montador.js`, a tradução do `MontadorProjeto.cs`)
+  em cima do polígono do lote. Abre pelo número do lote (o rascunho, o projeto
+  vigente ou o pronto do tipo), edita a planta, o estilo e a peça de cada célula
+  (com os atalhos do jogo: Shift/Ctrl/Alt + botão direito, Ctrl+Z, L), orça no
+  world, salva o rascunho, constrói com confirmação, exporta o GLB e o JSON e
+  abre um JSON salvo. No desenvolvimento, o Vite repassa `/v1/world` ao world
+  local (`VITE_WORLD_DEV_TARGET`).
+
 - **Pista de acesso ao Centro de Convenções** (`city-convention.js --acesso`,
   `tracarAcesso`): a pista dupla da rua lateral até a entrada do
   estacionamento, conferida contra rua, lote e a arena, no `convencoes.json`.

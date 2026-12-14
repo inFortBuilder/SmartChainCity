@@ -23,6 +23,14 @@ export default defineConfig(({ mode }) => {
       port: Number(env.VITE_DEV_PORT || 5173),
       open: env.VITE_OPEN !== 'false',
       cors: true,
+      // O editor de projetos (projeto.html) chama o world em /v1/world/...: no desenvolvimento, o Vite repassa ao
+      // world local, sem CORS. Em produção, VITE_SCC_WORLD_URL diz onde o world está.
+      proxy: {
+        '/v1/world': {
+          target: env.VITE_WORLD_DEV_TARGET || 'http://127.0.0.1:8030',
+          changeOrigin: true,
+        },
+      },
     },
     build: {
       outDir: 'dist',
@@ -31,6 +39,11 @@ export default defineConfig(({ mode }) => {
       sourcemap: mode !== 'production',
       chunkSizeWarningLimit: 800,
       rollupOptions: {
+        // Duas páginas: o conversor (index.html) e o editor de projetos de casa (projeto.html, ADR-0018).
+        input: {
+          main: fileURLToPath(new URL('index.html', import.meta.url)),
+          projeto: fileURLToPath(new URL('projeto.html', import.meta.url)),
+        },
         output: {
           // Separa o núcleo do Three.js dos loaders: os loaders pesados
           // (FBX/DAE) só entram no bundle sob demanda via import() dinâmico.
