@@ -956,6 +956,21 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 
 **Conferido** em 2026-12-14 só na compilação: os 91 scripts de runtime compilam com o Roslyn do Unity 6000.3 contra as DLLs do projeto. **Não foi testado no Play**, porque o jogador de teste não tem lote misto nem comercial; o world da fase 2 está testado no `services/world`.
 
+### Exportar o projeto (ADR-0018, fase 3)
+
+- **No jogo:** "Baixar GLB", no painel do modo obra, grava o projeto em edição como GLB, pelo glTFast em tempo de execução. O arquivo vai para `Projetos/lote-<n>-projeto.glb`, na pasta de dados do jogo (`Application.persistentDataPath`), e o aviso mostra o caminho. O centro da planta fica na origem, com a frente virada para −z. As peças são próprias, então o jogador pode levar o próprio prédio para o Blender.
+- **No Editor:** em `Editor/MontarProjeto.cs`, o menu **SmartChainCity > Projeto** tem duas opções:
+  - **Prefab de um projeto (JSON)…:** lê o projeto puro ou a resposta do world (`project.project` ou `draft.project`). Monta o prefab em `Assets/Projetos/<nome>/`, com as malhas e os materiais salvos como assets, uma caixa de colisão por andar e outra no telhado.
+  - **FBX de um projeto (JSON)…:** usa o FBX Exporter oficial (`com.unity.formats.fbx`). O pacote não é dependência do projeto: a ferramenta o acha por reflexão e, sem ele, diz como instalar.
+- Por código: `MontarProjeto.Prefab(json, nome)` e `MontarProjeto.Fbx(json, destino)`, com `script run`.
+
+**Testado no Editor** em 2026-12-14 com o pronto `predio` do kit (8 andares):
+- o prefab saiu com 15 × 12 m, 26,5 m de altura, 5.330 triângulos, 5 malhas (uma por material) e 9 colisores;
+- sem o FBX Exporter instalado, o FBX devolveu o aviso de instalação;
+- no Play, o exportador do modo obra gravou um GLB de 548 KB, que o glTFast reimportou com 5 malhas e 5 materiais.
+
+O `glTFast.Export` não tem referência automática, então o "Baixar GLB" também acha o exportador por reflexão. Num build com remoção de código (managed stripping), pode ser preciso um `link.xml` para preservá-lo.
+
 ### A casa por dentro
 
 `InteriorCasa.cs` monta o interior da Casa T1 como o `interior-casa.js` do mapa web: a mesma planta, com a mesma escala da casca (1,3). Fica longe da cidade, como o salão do banco e o Residencial. Ao sair, o avatar volta para a porta, de frente para a rua.

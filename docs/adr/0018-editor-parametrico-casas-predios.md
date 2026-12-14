@@ -199,6 +199,8 @@ Decisões do world na fase 2 (2026-12-14):
 - `MontarProjeto.cs` no Editor: prefab com colisores e FBX.
 - Botão "Baixar GLB" no jogo.
 
+Feito em 2026-12-14. O FBX usa o FBX Exporter por reflexão: sem o pacote instalado, o projeto compila e a ferramenta diz como instalar. Assim, a instalação continua uma decisão do responsável. Os colisores do prefab são uma caixa por andar e uma no telhado; as das portas ficam para quando houver interior por projeto.
+
 ### Fase 4: acabamento
 - Peças modeladas no Blender no lugar das peças de código, uma a uma (originais ou CC0).
 - Atlas de texturas, miniatura do projeto no site e no SCC Builder, e uma galeria de projetos de outros jogadores para copiar.

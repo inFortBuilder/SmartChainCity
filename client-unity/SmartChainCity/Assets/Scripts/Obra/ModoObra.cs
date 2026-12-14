@@ -12,10 +12,17 @@
 // prédio), que vira o prédio do lote. Acima do coeficiente, o painel mostra a outorga em SCITY que a obra cobra antes
 // do THALER; a área paga fica no lote.
 //
+// Fase 3 (exportação): "Baixar GLB" grava o projeto em edição como GLB (glTFast, em tempo de execução) na pasta de dados
+// do jogo, em Projetos/. As peças são próprias: o jogador pode levar o próprio prédio para o Blender. O assembly
+// glTFast.Export não é referenciado automaticamente pelo código sem asmdef, então o exportador é achado por reflexão.
+//
 // PREMISSAS: até 8 vãos por lado e 6 andares no controle na casa, 20 no prédio (o world corta pelo gabarito); o meio
 // dia e as 21 h do botão de dia e noite.
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using SmartChainCity.Cidade;
 using SmartChainCity.Quarteirao;
 using SmartChainCity.Servicos;
@@ -528,6 +535,52 @@ namespace SmartChainCity.Obra
             imoveis.Recarregar();
         }
 
+        /// <summary>Grava o projeto em edição como GLB, montado de novo na origem (o centro da planta, a frente em −z).</summary>
+        async void BaixarGlb()
+        {
+            if (enviando) return;
+            enviando = true;
+            var nome = $"lote-{lote}-projeto";
+            var r = MontadorProjeto.Montar(projeto, null, nome, colisor: false);
+            try
+            {
+                var pasta = Path.Combine(Application.persistentDataPath, "Projetos");
+                Directory.CreateDirectory(pasta);
+                var arquivo = Path.Combine(pasta, $"{nome}.glb");
+                var ok = await GravarGlb(r.go, nome, arquivo);
+                Avisar(ok ? $"GLB salvo em {arquivo} ({r.triangulos} triângulos)." : "O GLB não foi gravado.", 10);
+            }
+            catch (System.Exception e)
+            {
+                Avisar($"O GLB não foi gravado: {e.Message}", 8);
+            }
+            finally
+            {
+                Destroy(r.go);
+                enviando = false;
+            }
+        }
+
+        /// <summary>GameObjectExport do glTFast (formato binário), por reflexão: o assembly glTFast.Export não tem
+        /// referência automática.</summary>
+        static Task<bool> GravarGlb(GameObject go, string nome, string arquivo)
+        {
+            const string asm = "glTFast.Export";
+            var tExp = System.Type.GetType($"GLTFast.Export.GameObjectExport, {asm}");
+            var tCfg = System.Type.GetType($"GLTFast.Export.ExportSettings, {asm}");
+            var tFmt = System.Type.GetType($"GLTFast.Export.GltfFormat, {asm}");
+            if (tExp == null || tCfg == null || tFmt == null) throw new System.InvalidOperationException("o glTFast.Export não está no jogo");
+            var cfg = System.Activator.CreateInstance(tCfg);
+            tCfg.GetProperty("Format").SetValue(cfg, System.Enum.Parse(tFmt, "Binary"));
+            var ctor = tExp.GetConstructors()[0];
+            var args = new object[ctor.GetParameters().Length];
+            args[0] = cfg;
+            var exp = ctor.Invoke(args);
+            tExp.GetMethod("AddScene", new[] { typeof(GameObject[]), typeof(string) }).Invoke(exp, new object[] { new[] { go }, nome });
+            var salvar = tExp.GetMethod("SaveToFileAndDispose", new[] { typeof(string), typeof(CancellationToken) });
+            return (Task<bool>)salvar.Invoke(exp, new object[] { arquivo, CancellationToken.None });
+        }
+
         object Checagem(string codigo)
         {
             foreach (var c in Json.Lista(orcamento, "checks"))
@@ -621,6 +674,7 @@ namespace SmartChainCity.Obra
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(noite ? "Ver de dia" : "Ver à noite", sBotao)) noite = !noite;
             if (GUILayout.Button("Voltar à atual", sBotao)) Mudar(() => projeto = vigente.Copia());
+            if (GUILayout.Button("Baixar GLB", sBotao)) BaixarGlb();
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Salvar rascunho", sBotao)) StartCoroutine(Salvar());
