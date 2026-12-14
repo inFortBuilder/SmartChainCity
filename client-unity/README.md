@@ -956,6 +956,16 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 
 **Conferido** em 2026-12-14 só na compilação: os 91 scripts de runtime compilam com o Roslyn do Unity 6000.3 contra as DLLs do projeto. **Não foi testado no Play**, porque o jogador de teste não tem lote misto nem comercial; o world da fase 2 está testado no `services/world`.
 
+### Exportar o projeto (ADR-0018, fase 3)
+
+- **No jogo:** "Baixar GLB", no painel do modo obra, grava o projeto em edição como GLB, pelo glTFast em tempo de execução. O arquivo vai para `Projetos/lote-<n>-projeto.glb`, na pasta de dados do jogo (`Application.persistentDataPath`), e o aviso mostra o caminho. O centro da planta fica na origem, com a frente virada para −z. As peças são próprias, então o jogador pode levar o próprio prédio para o Blender.
+- **No Editor:** em `Editor/MontarProjeto.cs`, o menu **SmartChainCity > Projeto** tem duas opções:
+  - **Prefab de um projeto (JSON)…:** lê o projeto puro ou a resposta do world (`project.project` ou `draft.project`). Monta o prefab em `Assets/Projetos/<nome>/`, com as malhas e os materiais salvos como assets, uma caixa de colisão por andar e outra no telhado.
+  - **FBX de um projeto (JSON)…:** usa o FBX Exporter oficial (`com.unity.formats.fbx`). O pacote não é dependência do projeto: a ferramenta o acha por reflexão e, sem ele, diz como instalar.
+- Por código: `MontarProjeto.Prefab(json, nome)` e `MontarProjeto.Fbx(json, destino)`, com `script run`.
+
+**Conferido** em 2026-12-14 só na compilação: os scripts de runtime e o `MontarProjeto.cs` compilam com o Roslyn do Unity 6000.3 contra as DLLs do projeto. **Não foi rodado no Editor**, que estava fechado.
+
 ### A casa por dentro
 
 `InteriorCasa.cs` monta o interior da Casa T1 como o `interior-casa.js` do mapa web: a mesma planta, com a mesma escala da casca (1,3). Fica longe da cidade, como o salão do banco e o Residencial. Ao sair, o avatar volta para a porta, de frente para a rua.

@@ -12,10 +12,16 @@
 // prédio), que vira o prédio do lote. Acima do coeficiente, o painel mostra a outorga em SCITY que a obra cobra antes
 // do THALER; a área paga fica no lote.
 //
+// Fase 3 (exportação): "Baixar GLB" grava o projeto em edição como GLB (glTFast, em tempo de execução) na pasta de dados
+// do jogo, em Projetos/. As peças são próprias: o jogador pode levar o próprio prédio para o Blender.
+//
 // PREMISSAS: até 8 vãos por lado e 6 andares no controle na casa, 20 no prédio (o world corta pelo gabarito); o meio
 // dia e as 21 h do botão de dia e noite.
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using GLTFast;
+using GLTFast.Export;
 using SmartChainCity.Cidade;
 using SmartChainCity.Quarteirao;
 using SmartChainCity.Servicos;
@@ -528,6 +534,34 @@ namespace SmartChainCity.Obra
             imoveis.Recarregar();
         }
 
+        /// <summary>Grava o projeto em edição como GLB, montado de novo na origem (o centro da planta, a frente em −z).</summary>
+        async void BaixarGlb()
+        {
+            if (enviando) return;
+            enviando = true;
+            var nome = $"lote-{lote}-projeto";
+            var r = MontadorProjeto.Montar(projeto, null, nome, colisor: false);
+            try
+            {
+                var pasta = Path.Combine(Application.persistentDataPath, "Projetos");
+                Directory.CreateDirectory(pasta);
+                var arquivo = Path.Combine(pasta, $"{nome}.glb");
+                var exportar = new GameObjectExport(new ExportSettings { Format = GltfFormat.Binary });
+                exportar.AddScene(new[] { r.go }, nome);
+                var ok = await exportar.SaveToFileAndDispose(arquivo);
+                Avisar(ok ? $"GLB salvo em {arquivo} ({r.triangulos} triângulos)." : "O GLB não foi gravado.", 10);
+            }
+            catch (System.Exception e)
+            {
+                Avisar($"O GLB não foi gravado: {e.Message}", 8);
+            }
+            finally
+            {
+                Destroy(r.go);
+                enviando = false;
+            }
+        }
+
         object Checagem(string codigo)
         {
             foreach (var c in Json.Lista(orcamento, "checks"))
@@ -621,6 +655,7 @@ namespace SmartChainCity.Obra
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(noite ? "Ver de dia" : "Ver à noite", sBotao)) noite = !noite;
             if (GUILayout.Button("Voltar à atual", sBotao)) Mudar(() => projeto = vigente.Copia());
+            if (GUILayout.Button("Baixar GLB", sBotao)) BaixarGlb();
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Salvar rascunho", sBotao)) StartCoroutine(Salvar());
