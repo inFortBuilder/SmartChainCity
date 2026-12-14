@@ -74,7 +74,7 @@ Isso cabe bem num formato de dados pequeno, que o servidor consegue validar.
 {
   "formato": "scc.projeto/v1",
   "kit": "2026.12.1",
-  "planta": { "vaos_largura": 4, "vaos_profundidade": 3, "x": 0.0, "z": 4.0, "rotacao": 0 },
+  "planta": { "vaos_largura": 4, "vaos_profundidade": 3, "x": 10.0, "z": 15.0, "rotacao": 0 },
   "andares": 2,
   "estilo": { "parede": "reboco_creme", "moldura": "branco", "cobertura": "telha_ceramica" },
   "terreo": { "tipo": "residencial" },
@@ -90,10 +90,11 @@ Isso cabe bem num formato de dados pequeno, que o servidor consegue validar.
 }
 ```
 
+- **Posição.** `planta.x` e `planta.z` são o centro da planta, em metros, no mesmo sistema do `lot.polygon`. A `rotacao` é em graus.
 - **Módulo fixo.** O vão tem 3 m de largura. O térreo tem 3,5 m de altura (4,5 m no comercial), os outros andares 3 m, e a cobertura até mais 2,5 m. Os controles de largura e profundidade andam de vão em vão; o de andares, de andar em andar. Com o módulo fixo, o servidor sabe a medida exata do prédio, e as peças sempre encaixam.
 - **Só a exceção é guardada.** Uma célula que não aparece na lista usa a peça padrão do estilo (parede lisa). Uma casa comum cabe em 1 a 3 KB.
 - **Sem texto livre, sem cor livre e sem arquivo** no MVP. Tudo é id do catálogo, e nada precisa de moderação.
-- **Catálogo do kit no servidor.** `services/world/data/kit/<versão>.json` lista, para cada peça: id, tipo de célula em que pode entrar (fachada, térreo, cobertura, extra), zonas permitidas, triângulos, materiais permitidos e custo. O cliente lê o catálogo em `GET /v1/world/building-kit` e não decide preço nenhum. O projeto fixa a versão do kit. Uma versão nova não muda os prédios já feitos.
+- **Catálogo do kit no servidor.** `services/world/src/domain/project-kit.ts` lista, para cada peça: id, tipo de célula em que pode entrar (fachada, térreo, cobertura, extra), zonas permitidas, triângulos, materiais permitidos e custo. O cliente lê o catálogo em `GET /v1/world/building-kit` e não decide preço nenhum. O projeto fixa a versão do kit. Uma versão nova não muda os prédios já feitos.
 
 ### 3. Validação e rotas no world
 
@@ -175,12 +176,12 @@ O painel mostra o tempo todo as checagens do servidor (recuo, gabarito, coeficie
 
 ### Fase 0: formato e validação no servidor (sem dinheiro)
 - Catálogo `kit/2026.12.1.json` com cerca de 25 peças: parede, 3 janelas, 2 portas, vitrine, coluna, toldo, floreira, 2 coberturas e cantos; e 8 materiais.
-- `domain/projects.ts` com o esquema, as checagens e o preço, com testes. Rotas `building-kit`, `draft` e `quote`.
+- `domain/projects.ts` com o esquema, as checagens e o preço, com testes. Rotas `building-kit` e `quote`. O rascunho (`draft`) precisa de tabela e fica para a fase 1.
 
 ### Fase 1, o MVP: casa residencial no jogo
 - Peças geradas em C# (`Scripts/Obra/KitPecas.cs`) e um montador que transforma o JSON em malha (`MontadorProjeto.cs`).
 - Modo obra no lote próprio: controles de largura, profundidade e andares (1 a 3), Shift / Ctrl + botão direito, área permitida no chão, painel com as checagens e o preço, Dia / Noite.
-- Rota `build` cobrando THALER, tabela `lot_project`, projetos prontos de T1, T2 e T3. O `ImoveisRua` desenha o projeto vigente de cada casa no lugar do modelo `.local/`.
+- Rotas `draft` e `build` (esta cobrando THALER), tabela `lot_project`, projetos prontos de T1, T2 e T3. O `ImoveisRua` desenha o projeto vigente de cada casa no lugar do modelo `.local/`.
 - Só a zona residencial; sem outorga; sem texto; só para casas do catálogo prontas.
 
 ### Fase 2: comércio e prédios
