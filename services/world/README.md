@@ -352,7 +352,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 |---|---|---|---|
 | GET | `/v1/world/cities/:code` | público | Cidade, bairros abertos e contagem de vendidos por bairro |
 | GET | `/v1/world/cities/:code/districts/:order/lots` | público (com Bearer, marca os seus) | Situação e preço dos lotes do bairro; o dono não é exposto |
-| GET | `/v1/world/cities/:code/lots/:id` | público (com Bearer, marca se é seu) | Um lote: zona, área, situação, preço em US$ e em SCITY |
+| GET | `/v1/world/cities/:code/lots/:id` | público (com Bearer, marca se é seu) | Um lote: zona, área, situação, preço em US$ e em SCITY, o polígono (`polygon`, coordenadas da web) e as regras da zona (`rules`: recuo, gabarito, coeficiente), para o editor de projetos do SCC Builder |
 | GET | `/v1/world/me/lots` | jogador (Bearer) | Lotes do jogador |
 | POST | `/v1/world/cities/:code/lots/:id/buy` | jogador (Bearer) | Compra pagando SCITY no ledger. No lançamento, só na vez da fila e até o limite por carteira |
 | GET | `/v1/world/cities/:code/sale` | público (com Bearer, a sua ficha) | Lançamento agendado: fase (`soon`, `queue`, `launch`, `ended`), horários, lote de entrada e limite. Com Bearer, `me.ticket` (`waiting`, `admitted`, `expired`, posição, `provisional`, vez e prazo) e `me.bought` |

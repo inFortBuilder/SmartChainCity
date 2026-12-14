@@ -1,0 +1,818 @@
+/**
+ * Editor de projetos de casa do SCC Builder (ADR-0018): o mesmo JSON `scc.projeto/v1` que o modo obra do jogo edita,
+ * desenhado pelas mesmas peças (montador.js) em cima do lote. O world mede, confere e cobra (ADR-0002); o editor só
+ * mostra o que o world responde.
+ *
+ * - Abre pelo número do lote (?lote=57044, ou a lista "Meus lotes"): o rascunho do dono, senão o projeto vigente,
+ *   senão o projeto pronto do tipo da casa, no meio do lote.
+ * - Largura, profundidade e andares nos controles deslizantes; estilo, telhado e térreo nas listas; a posição e a
+ *   rotação nos campos ou no teclado (setas: 0,5 m; Q/E: 15°).
+ * - Peça por célula: o clique na fachada escolhe; as listas do painel trocam a forma, o material e o extra. Como no
+ *   jogo: Shift + botão direito troca a forma, Ctrl + botão direito o material, Alt + botão direito o extra.
+ *   Ctrl+Z / Ctrl+Y desfazem e refazem; L troca dia e noite.
+ * - A cada mudança, meio segundo depois, o world orça (precisa do token do dono: o jogo abre com #token=).
+ *   "Salvar rascunho" grava sem cobrar; "Construir…" cobra em THALER, com confirmação.
+ * - Exporta o GLB da casa (para ver em outro programa) e o JSON do projeto; abre um JSON salvo.
+ */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import { aplicarNoDom, locale, t } from '../i18n/index.js';
+import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
+import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
+import { criarMundo } from './mundo.js';
+import {
+  aparar,
+  cantosDaPlanta,
+  celulaEm,
+  copiarProjeto,
+  escreverProjeto,
+  LADOS,
+  lerProjeto,
+  novoProjeto,
+  porCelula,
+  vaosDo,
+} from './projeto.js';
+
+const MAX_VAOS = 8;
+const MAX_ANDARES = 12;
+const PASSO = 0.5;
+const GIRO = 15;
+
+const estado = {
+  mundo: criarMundo(),
+  loteId: null,
+  lote: null, // { id, zone, polygon, setback_m, max_height_m, far, mine }
+  centro: [0, 0], // o centro do lote (a cena fica em volta dele)
+  projeto: null,
+  vigente: null,
+  baseCentavos: -1,
+  desfazer: [],
+  refazer: [],
+  sel: { lado: 'frente', andar: 0, vao: 0 },
+  orcamento: null,
+  orcando: false,
+  orcarTimer: 0,
+  noite: false,
+};
+
+// ------------------------------------------------------------------ cena
+
+const tela = document.getElementById('cena');
+const renderer = new THREE.WebGLRenderer({
+  canvas: tela,
+  antialias: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const cena = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
+camera.position.set(-22, 16, -26);
+const orbita = new OrbitControls(camera, tela);
+orbita.target.set(0, 3, 0);
+orbita.enableDamping = true;
+orbita.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+
+const ceu = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.1);
+const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+sol.position.set(-30, 45, -20);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 150 });
+cena.add(ceu, sol);
+
+const chao = new THREE.Mesh(
+  new THREE.PlaneGeometry(400, 400),
+  new THREE.MeshStandardMaterial({ color: 0x5f7f3e, roughness: 1 })
+);
+chao.rotation.x = -Math.PI / 2;
+chao.receiveShadow = true;
+cena.add(chao);
+
+// O jogo é de mão esquerda e espelha o x da web; este grupo desfaz isso, e o resto usa os números do jogo.
+const mundoJogo = new THREE.Group();
+mundoJogo.scale.z = -1;
+cena.add(mundoJogo);
+const raizCasa = new THREE.Group();
+mundoJogo.add(raizCasa);
+let casa = null;
+let linhaLote = null;
+const linhaPlanta = new THREE.LineLoop(
+  new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ color: 0x22dd55 })
+);
+mundoJogo.add(linhaPlanta);
+
+function marca(cor, opacidade) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: cor,
+      transparent: true,
+      opacity: opacidade,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  m.visible = false;
+  m.renderOrder = 2;
+  raizCasa.add(m);
+  return m;
+}
+const marcaSob = marca(0xffffff, 0.25);
+const marcaSel = marca(0x19d9ff, 0.5);
+
+/** Um ponto da web (x, z) na cena do jogo (em volta do centro do lote). */
+const naCena = (x, z, y = 0) => new THREE.Vector3(-(x - estado.centro[0]), y, z - estado.centro[1]);
+
+function ajustarTamanho() {
+  const { clientWidth: w, clientHeight: h } = tela.parentElement;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', ajustarTamanho);
+
+function quadro() {
+  orbita.update();
+  renderer.render(cena, camera);
+  requestAnimationFrame(quadro);
+}
+
+function diaNoite(acesa) {
+  estado.noite = acesa;
+  noite(acesa);
+  cena.background = new THREE.Color(acesa ? 0x0b1020 : 0x9ec9ef);
+  ceu.intensity = acesa ? 0.15 : 1.1;
+  sol.intensity = acesa ? 0.05 : 2.2;
+  el('btn-noite').textContent = acesa ? t('Ver de dia') : t('Ver à noite');
+}
+
+// ------------------------------------------------------------------ desenho
+
+function desenharLote() {
+  if (linhaLote) mundoJogo.remove(linhaLote);
+  linhaLote = null;
+  const poly = estado.lote?.polygon;
+  if (!poly?.length) return;
+  const g = new THREE.BufferGeometry().setFromPoints(poly.map(([x, z]) => naCena(x, z, 0.06)));
+  linhaLote = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color: 0xffffff }));
+  mundoJogo.add(linhaLote);
+}
+
+function remontar(orcar = true) {
+  const p = estado.projeto;
+  if (casa) {
+    raizCasa.remove(casa.grupo);
+    casa.grupo.traverse((o) => o.geometry?.dispose());
+  }
+  casa = montar(p);
+  raizCasa.add(casa.grupo);
+  raizCasa.position.copy(naCena(p.x, p.z));
+  raizCasa.rotation.set(0, (p.rotacao * Math.PI) / 180, 0);
+  raizCasa.updateMatrixWorld(true);
+  linhaPlanta.geometry.dispose();
+  linhaPlanta.geometry = new THREE.BufferGeometry().setFromPoints(
+    cantosDaPlanta(p, kit.vao).map(([x, z]) => naCena(x, z, 0.08))
+  );
+  marcar(marcaSel, estado.sel);
+  painelProjeto();
+  if (orcar) agendarOrcamento();
+}
+
+function marcar(q, c) {
+  const p = estado.projeto;
+  if (!c || !p || c.andar >= p.andares || c.vao >= vaosDo(p, c.lado)) {
+    q.visible = false;
+    return;
+  }
+  const r = retangulo(p, c.lado, c.andar, c.vao);
+  q.visible = true;
+  q.position.copy(r.centro);
+  q.lookAt(r.centro.clone().add(r.normal));
+  q.scale.set(r.largura - 0.1, r.altura - 0.1, 1);
+}
+
+// ------------------------------------------------------------------ edição
+
+function mudar(fn) {
+  estado.desfazer.push(escreverProjeto(estado.projeto));
+  if (estado.desfazer.length > 100) estado.desfazer.shift();
+  estado.refazer = [];
+  fn(estado.projeto);
+  aparar(estado.projeto);
+  remontar();
+}
+
+function voltar(de, para) {
+  if (!de.length) return;
+  para.push(escreverProjeto(estado.projeto));
+  estado.projeto = lerProjeto(de.pop());
+  remontar();
+}
+
+const zona = () => estado.lote?.zone ?? 'residential';
+
+/** Troca a forma, o material ou o extra da célula, na ordem do kit. */
+function trocar(c, o) {
+  if (!c) return;
+  estado.sel = { ...c };
+  const atual = celulaEm(estado.projeto, c.lado, c.andar, c.vao);
+  const nova = atual
+    ? { ...atual }
+    : { andar: c.andar, vao: c.vao, peca: null, material: null, extra: null, materialExtra: null };
+  if (o === 'forma') {
+    const ops = opcoes('fachada', zona(), c.andar);
+    const i = ops.findIndex((p) => p.id === (nova.peca ?? 'parede_lisa'));
+    const prox = ops.length ? ops[(i + 1) % ops.length] : null;
+    nova.peca = !prox || prox.id === 'parede_lisa' ? null : prox.id;
+    nova.material = null;
+  } else if (o === 'material') {
+    const peca = pecaDe(nova.peca ?? 'parede_lisa');
+    if (!peca?.material) return avisar(t('Esta peça não troca de material.'));
+    const ops = materiaisDo(peca.material);
+    const i = ops.findIndex((m) => m.id === nova.material);
+    const prox = i + 1 >= ops.length ? null : ops[i + 1].id;
+    if (!nova.peca && prox) nova.peca = 'parede_lisa';
+    nova.material = prox;
+    if (nova.peca === 'parede_lisa' && !prox) nova.peca = null;
+  } else {
+    const ops = opcoes('extra', zona());
+    const i = ops.findIndex((p) => p.id === nova.extra);
+    nova.extra = i + 1 >= ops.length ? null : ops[i + 1].id;
+    nova.materialExtra = null;
+  }
+  mudar((p) => porCelula(p, c.lado, nova));
+}
+
+function porNaCelula(campo, valor) {
+  const c = estado.sel;
+  const atual = celulaEm(estado.projeto, c.lado, c.andar, c.vao);
+  const nova = atual
+    ? { ...atual }
+    : { andar: c.andar, vao: c.vao, peca: null, material: null, extra: null, materialExtra: null };
+  nova[campo] = valor || null;
+  if (campo === 'peca') nova.material = null;
+  if (campo === 'extra') nova.materialExtra = null;
+  if (campo === 'material' && valor && !nova.peca) nova.peca = 'parede_lisa';
+  if (nova.peca === 'parede_lisa' && !nova.material) nova.peca = null;
+  mudar((p) => porCelula(p, c.lado, nova));
+}
+
+// ------------------------------------------------------------------ world
+
+function agendarOrcamento() {
+  clearTimeout(estado.orcarTimer);
+  if (!estado.mundo.logado || !estado.loteId) return painelOrcamento();
+  estado.orcarTimer = setTimeout(orcar, 500);
+  painelOrcamento();
+}
+
+async function orcar() {
+  estado.orcando = true;
+  painelOrcamento();
+  try {
+    estado.orcamento = await estado.mundo.orcar(estado.loteId, escreverProjeto(estado.projeto));
+  } catch (e) {
+    estado.orcamento = null;
+    avisar(e.message);
+  }
+  estado.orcando = false;
+  const recuo = checagem('fits_setback');
+  linhaPlanta.material.color.setHex(!recuo || recuo.ok ? 0x22dd55 : 0xff3b3b);
+  painelOrcamento();
+}
+
+const checagem = (codigo) => estado.orcamento?.checks?.find((c) => c.code === codigo) ?? null;
+const total = () => estado.orcamento?.cost?.total_cents ?? -1;
+const cobranca = () =>
+  total() < 0 || estado.baseCentavos < 0
+    ? -1
+    : Math.max(0, total() - estado.baseCentavos) + kit.taxaReformaCentavos;
+
+async function abrirLote(id) {
+  const m = estado.mundo;
+  avisar(t('Abrindo o lote ^1…', id), 10);
+  try {
+    if (!kit.versao) aplicarKit(await m.kit());
+    const { lot } = await m.lote(id);
+    estado.loteId = id;
+    estado.lote = lot;
+    const poly = lot.polygon ?? [];
+    estado.centro = poly.length ? centroide(poly) : [0, 0];
+
+    let ativo = null;
+    let rascunho = null;
+    let tipo = 't1';
+    estado.baseCentavos = -1;
+    try {
+      const r = await m.projeto(id);
+      ativo = lerProjeto(r.project.project);
+      estado.baseCentavos = r.project.total_cents;
+    } catch {
+      /* sem projeto vigente */
+    }
+    if (m.logado && lot.mine) {
+      try {
+        rascunho = lerProjeto((await m.rascunho(id)).draft.project);
+      } catch {
+        /* sem rascunho */
+      }
+      try {
+        const casas = (await m.minhasCasas()).properties ?? [];
+        tipo = casas.find((c) => c.lot_id === id)?.type ?? tipo;
+      } catch {
+        /* sem casa */
+      }
+    }
+    const pronto = lerProjeto(kit.prontos[tipo]) ?? novoProjeto();
+    if (!ativo) noMeio(pronto, poly);
+    estado.vigente = ativo ?? pronto;
+    estado.projeto = copiarProjeto(rascunho ?? estado.vigente);
+    estado.desfazer = [];
+    estado.refazer = [];
+    estado.orcamento = null;
+    if (estado.baseCentavos < 0 && m.logado && lot.mine) {
+      try {
+        estado.baseCentavos = (await m.orcar(id, escreverProjeto(pronto))).cost.total_cents;
+      } catch {
+        /* sem base */
+      }
+    }
+    history.replaceState(null, '', `?lote=${id}${location.hash}`);
+    desenharLote();
+    remontar();
+    enquadrar();
+    painelLote();
+    avisar(
+      rascunho
+        ? t('Rascunho aberto.')
+        : ativo
+          ? t('Projeto vigente aberto.')
+          : t('Projeto pronto no meio do lote.')
+    );
+  } catch (e) {
+    avisar(t('O lote não abriu: ^1', e.message), 6);
+  }
+}
+
+function centroide(poly) {
+  const s = poly.reduce((a, [x, z]) => [a[0] + x, a[1] + z], [0, 0]);
+  return [s[0] / poly.length, s[1] / poly.length];
+}
+
+/** Sem projeto vigente: o pronto no meio do lote, com a largura ao longo da divisa mais comprida. */
+function noMeio(p, poly) {
+  if (!poly.length) return;
+  const [cx, cz] = centroide(poly);
+  let melhor = 0;
+  let r = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i];
+    const [bx, bz] = poly[(i + 1) % poly.length];
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l > melhor) {
+      melhor = l;
+      r = (Math.atan2(bz - az, bx - ax) * 180) / Math.PI;
+    }
+  }
+  p.x = Math.round(cx * 100) / 100;
+  p.z = Math.round(cz * 100) / 100;
+  p.rotacao = Math.round(((r % 360) + 360) % 360);
+}
+
+function enquadrar() {
+  // De frente para a casa (a frente fica em −z local), um pouco de lado e de cima.
+  const p = estado.projeto;
+  raizCasa.updateMatrixWorld(true);
+  const d = (p.vaosProfundidade * kit.vao) / 2;
+  orbita.target.copy(raizCasa.localToWorld(new THREE.Vector3(0, alturaCorpo(p) * 0.45, 0)));
+  camera.position.copy(raizCasa.localToWorld(new THREE.Vector3(-7, 10, -(d + 20))));
+}
+
+async function salvar() {
+  try {
+    await estado.mundo.salvarRascunho(estado.loteId, escreverProjeto(estado.projeto));
+    avisar(t('Rascunho salvo (nada foi cobrado).'));
+  } catch (e) {
+    avisar(e.message, 6);
+  }
+}
+
+async function construir() {
+  fecharConfirmacao();
+  try {
+    const r = await estado.mundo.construir(estado.loteId, escreverProjeto(estado.projeto));
+    estado.baseCentavos = r.project.total_cents;
+    estado.vigente = copiarProjeto(estado.projeto);
+    avisar(
+      t('Obra feita (versão ^1): ^2 THALER.', r.project.version, thaler(r.project.charged_cents)),
+      8
+    );
+    agendarOrcamento();
+  } catch (e) {
+    const msg = {
+      insufficient_thaler: t('THALER insuficiente para a obra.'),
+      work_in_progress: t('Já há uma obra em andamento neste lote.'),
+    }[e.codigo];
+    avisar(msg ?? e.message, 8);
+  }
+}
+
+// ------------------------------------------------------------------ arquivos
+
+function baixar(nome, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function exportarGlb() {
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+  // O GLB sai no sistema da web de mão direita, em metros, com o chão em y = 0 e a frente em −z.
+  const copia = montar(estado.projeto).grupo;
+  copia.scale.z = -1;
+  const raiz = new THREE.Group();
+  raiz.add(copia);
+  raiz.updateMatrixWorld(true);
+  const glb = await new GLTFExporter().parseAsync(raiz, { binary: true });
+  baixar(
+    `projeto-lote-${estado.loteId ?? 'novo'}.glb`,
+    new Blob([glb], { type: 'model/gltf-binary' })
+  );
+}
+
+function exportarJson() {
+  const texto = JSON.stringify(escreverProjeto(estado.projeto), null, 2);
+  baixar(
+    `projeto-lote-${estado.loteId ?? 'novo'}.json`,
+    new Blob([texto], { type: 'application/json' })
+  );
+}
+
+async function importarJson(arquivo) {
+  try {
+    const p = lerProjeto(JSON.parse(await arquivo.text()));
+    if (!p) throw new Error('formato');
+    if (estado.lote?.polygon?.length && !p.x && !p.z) noMeio(p, estado.lote.polygon);
+    mudar((atual) => Object.assign(atual, p));
+    avisar(t('Projeto aberto do arquivo.'));
+  } catch {
+    avisar(t('O arquivo não é um projeto scc.projeto/v1.'), 6);
+  }
+}
+
+// ------------------------------------------------------------------ tela
+
+const el = (id) => document.getElementById(id);
+const thaler = (c) =>
+  c < 0
+    ? '…'
+    : (c / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nomeLado = (l) =>
+  ({ frente: t('Frente'), fundos: t('Fundos'), esquerda: t('Esquerda'), direita: t('Direita') })[l];
+
+let avisoTimer = 0;
+function avisar(texto, segundos = 3.5) {
+  const a = el('aviso');
+  a.textContent = texto;
+  a.hidden = false;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => (a.hidden = true), segundos * 1000);
+}
+
+function opcoesSelect(sel, itens, atual, vazio) {
+  sel.replaceChildren();
+  if (vazio) sel.append(new Option(vazio, ''));
+  for (const [v, texto] of itens) sel.append(new Option(texto, v));
+  sel.value = atual ?? '';
+}
+
+function painelLote() {
+  const l = estado.lote;
+  el('lote-info').textContent = l
+    ? t('Lote ^1 · zona ^2 · ^3 m²', l.id, l.zone, l.area_m2) + (l.mine ? ` · ${t('seu')}` : '')
+    : t('Nenhum lote aberto.');
+  el('login').textContent = estado.mundo.logado
+    ? t('Entrou pelo jogo: o world orça, guarda e constrói.')
+    : t(
+        'Sem login: dá para montar e exportar; para orçar e construir, abra pelo jogo (dono do lote).'
+      );
+}
+
+function painelProjeto() {
+  const p = estado.projeto;
+  if (!p) return;
+  el('largura').value = p.vaosLargura;
+  el('largura-v').textContent = `${p.vaosLargura * kit.vao} m`;
+  el('profundidade').value = p.vaosProfundidade;
+  el('profundidade-v').textContent = `${p.vaosProfundidade * kit.vao} m`;
+  el('andares').value = p.andares;
+  el('andares-v').textContent = String(p.andares);
+  el('pos-x').value = p.x;
+  el('pos-z').value = p.z;
+  el('rotacao').value = p.rotacao;
+  opcoesSelect(
+    el('parede'),
+    materiaisDo('parede').map((m) => [m.id, m.rotulo]),
+    p.parede
+  );
+  opcoesSelect(
+    el('moldura'),
+    materiaisDo('esquadria').map((m) => [m.id, m.rotulo]),
+    p.moldura
+  );
+  opcoesSelect(
+    el('telha'),
+    materiaisDo('cobertura').map((m) => [m.id, m.rotulo]),
+    p.telha
+  );
+  opcoesSelect(
+    el('cobertura'),
+    opcoes('cobertura', zona()).map((x) => [x.id, x.rotulo]),
+    p.cobertura
+  );
+  const comercio = zona() === 'mixed' || zona() === 'commercial';
+  el('terreo-linha').hidden = !comercio;
+  opcoesSelect(
+    el('terreo'),
+    [
+      ['residencial', t('Residencial')],
+      ['comercial', t('Comercial')],
+    ],
+    p.terreo
+  );
+
+  const s = estado.sel;
+  const c = celulaEm(p, s.lado, s.andar, s.vao);
+  el('celula').textContent = t('^1, andar ^2, vão ^3', nomeLado(s.lado), s.andar, s.vao + 1);
+  opcoesSelect(
+    el('peca'),
+    opcoes('fachada', zona(), s.andar).map((x) => [x.id === 'parede_lisa' ? '' : x.id, x.rotulo]),
+    c?.peca ?? ''
+  );
+  const pecaAtual = pecaDe(c?.peca ?? 'parede_lisa');
+  const mats = pecaAtual?.material ? materiaisDo(pecaAtual.material) : [];
+  el('material').disabled = !mats.length;
+  opcoesSelect(
+    el('material'),
+    mats.map((m) => [m.id, m.rotulo]),
+    c?.material ?? '',
+    t('(o do estilo)')
+  );
+  opcoesSelect(
+    el('extra'),
+    opcoes('extra', zona()).map((x) => [x.id, x.rotulo]),
+    c?.extra ?? '',
+    t('(nenhum)')
+  );
+  el('btn-desfazer').disabled = !estado.desfazer.length;
+  el('btn-refazer').disabled = !estado.refazer.length;
+  el('triangulos').textContent = t('^1 triângulos na casa', casa?.triangulos ?? 0);
+}
+
+function linhaChecagem(c) {
+  const marcaOk = c.ok ? '✔' : '✘';
+  switch (c.code) {
+    case 'fits_setback':
+      if (c.inside === false) return `${marcaOk} ${t('Recuo: a casa sai do lote')}`;
+      return `${marcaOk} ${t('Recuo: frente ^1 m (mínimo ^2), lados e fundos ^3 m (mínimo ^4)', fmt(c.front_m), fmt(c.required_front_m), fmt(c.min_distance_m), fmt(c.required_m))}`;
+    case 'height':
+      return `${marcaOk} ${t('Altura: ^1 m (gabarito ^2 m)', fmt(c.value_m), fmt(c.max_m))}`;
+    case 'far':
+      return `${marcaOk} ${t('Área: ^1 m² (até ^2 m² no lote)', fmt(c.gfa_m2), fmt(c.max_m2))}`;
+    case 'triangles':
+      return `${marcaOk} ${t('Triângulos: ^1 (até ^2)', c.value, c.max)}`;
+    default:
+      return `${marcaOk} ${c.code}`;
+  }
+}
+
+const fmt = (n) =>
+  typeof n === 'number' ? n.toLocaleString(locale, { maximumFractionDigits: 2 }) : '—';
+
+function painelOrcamento() {
+  const lista = el('checagens');
+  lista.replaceChildren();
+  const o = estado.orcamento;
+  if (!estado.mundo.logado || !estado.lote?.mine) {
+    el('preco').textContent = t('O orçamento é do world, só para o dono do lote.');
+  } else if (!o) {
+    el('preco').textContent = estado.orcando ? t('Orçando no world…') : t('Sem orçamento.');
+  } else {
+    for (const c of o.checks) {
+      const li = document.createElement('li');
+      li.textContent = linhaChecagem(c);
+      li.className = c.ok ? 'ok' : 'falha';
+      lista.append(li);
+    }
+    const s = o.size;
+    el('preco').textContent = [
+      t(
+        'Medidas: ^1 × ^2 m, ^3 m de altura, ^4 m²',
+        fmt(s.width_m),
+        fmt(s.depth_m),
+        fmt(s.height_m),
+        fmt(s.gfa_m2)
+      ),
+      t('Preço do projeto: ^1 THALER', thaler(total())),
+      cobranca() >= 0
+        ? t('A obra cobra: ^1 THALER (diferença para a casa atual + taxa)', thaler(cobranca()))
+        : '',
+      t('Valores provisórios.'),
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  const podeEditar = estado.mundo.logado && estado.lote?.mine;
+  el('btn-salvar').disabled = !podeEditar;
+  el('btn-construir').disabled = !podeEditar || !o?.valid || estado.orcando;
+}
+
+function abrirConfirmacao() {
+  el('confirmar-texto').textContent = t(
+    'Cobra ^1 THALER da sua conta agora. A diferença não volta se você reformar para um projeto mais barato.',
+    thaler(cobranca())
+  );
+  el('confirmar').hidden = false;
+}
+function fecharConfirmacao() {
+  el('confirmar').hidden = true;
+}
+
+async function listarMeusLotes() {
+  const sel = el('meus-lotes');
+  if (!estado.mundo.logado) return;
+  try {
+    const { lots } = await estado.mundo.meusLotes();
+    opcoesSelect(
+      sel,
+      lots.map((l) => [String(l.id), t('Lote ^1 (^2)', l.id, l.zone)]),
+      '',
+      t('Meus lotes…')
+    );
+    sel.hidden = !lots.length;
+  } catch {
+    sel.hidden = true;
+  }
+}
+
+// ------------------------------------------------------------------ entrada
+
+const raio = new THREE.Raycaster();
+function celulaSob(ev) {
+  if (!casa) return null;
+  const r = tela.getBoundingClientRect();
+  raio.setFromCamera(
+    new THREE.Vector2(
+      ((ev.clientX - r.left) / r.width) * 2 - 1,
+      -((ev.clientY - r.top) / r.height) * 2 + 1
+    ),
+    camera
+  );
+  // O raio no sistema local da casa (o grupo do jogo espelha o z: a matriz inversa leva isso junto).
+  const inv = new THREE.Matrix4().copy(raizCasa.matrixWorld).invert();
+  const o = raio.ray.origin.clone().applyMatrix4(inv);
+  const d = raio.ray.origin.clone().add(raio.ray.direction).applyMatrix4(inv).sub(o).normalize();
+  return acertar(estado.projeto, new THREE.Ray(o, d));
+}
+
+let apertou = null;
+tela.addEventListener('pointerdown', (ev) => (apertou = { x: ev.clientX, y: ev.clientY }));
+tela.addEventListener('pointermove', (ev) => marcar(marcaSob, celulaSob(ev)));
+tela.addEventListener('pointerup', (ev) => {
+  const parado = apertou && Math.hypot(ev.clientX - apertou.x, ev.clientY - apertou.y) < 5;
+  apertou = null;
+  if (!parado || !estado.projeto) return;
+  const c = celulaSob(ev);
+  if (!c) return;
+  if (ev.button === 0) {
+    estado.sel = c;
+    marcar(marcaSel, c);
+    painelProjeto();
+  } else if (ev.button === 2) {
+    if (ev.shiftKey) trocar(c, 'forma');
+    else if (ev.ctrlKey) trocar(c, 'material');
+    else if (ev.altKey) trocar(c, 'extra');
+  }
+});
+tela.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+window.addEventListener('keydown', (ev) => {
+  if (
+    ev.target instanceof HTMLInputElement ||
+    ev.target instanceof HTMLSelectElement ||
+    !estado.projeto
+  )
+    return;
+  const ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && ev.key.toLowerCase() === 'z')
+    return (ev.preventDefault(), voltar(estado.desfazer, estado.refazer));
+  if (ctrl && ev.key.toLowerCase() === 'y')
+    return (ev.preventDefault(), voltar(estado.refazer, estado.desfazer));
+  if (ev.key === 'Escape') return fecharConfirmacao();
+  if (ev.key.toLowerCase() === 'l') return diaNoite(!estado.noite);
+  const r = (estado.projeto.rotacao * Math.PI) / 180;
+  const u = [Math.cos(r), Math.sin(r)];
+  const v = [-Math.sin(r), Math.cos(r)];
+  const d = { ArrowLeft: [-u[0], -u[1]], ArrowRight: u, ArrowUp: [-v[0], -v[1]], ArrowDown: v }[
+    ev.key
+  ];
+  if (d) {
+    ev.preventDefault();
+    return mudar((p) => {
+      p.x += d[0] * PASSO;
+      p.z += d[1] * PASSO;
+    });
+  }
+  if (ev.key.toLowerCase() === 'q')
+    return mudar((p) => (p.rotacao = (p.rotacao - GIRO + 360) % 360));
+  if (ev.key.toLowerCase() === 'e') return mudar((p) => (p.rotacao = (p.rotacao + GIRO) % 360));
+});
+
+function ligar() {
+  const num = (id, campo, inteiro = true) =>
+    el(id).addEventListener('input', () => {
+      const v = Number(el(id).value);
+      if (Number.isFinite(v)) mudar((p) => (p[campo] = inteiro ? Math.round(v) : v));
+    });
+  num('largura', 'vaosLargura');
+  num('profundidade', 'vaosProfundidade');
+  num('andares', 'andares');
+  for (const [id, campo] of [
+    ['pos-x', 'x'],
+    ['pos-z', 'z'],
+    ['rotacao', 'rotacao'],
+  ])
+    el(id).addEventListener('change', () => {
+      const v = Number(el(id).value);
+      if (Number.isFinite(v)) mudar((p) => (p[campo] = v));
+    });
+  for (const campo of ['parede', 'moldura', 'telha', 'cobertura', 'terreo'])
+    el(campo).addEventListener('change', () => mudar((p) => (p[campo] = el(campo).value)));
+  for (const campo of ['peca', 'material', 'extra'])
+    el(campo).addEventListener('change', () => porNaCelula(campo, el(campo).value));
+  for (const o of ['forma', 'material', 'extra'])
+    el(`btn-${o}`).addEventListener('click', () => trocar(estado.sel, o));
+  el('btn-desfazer').addEventListener('click', () => voltar(estado.desfazer, estado.refazer));
+  el('btn-refazer').addEventListener('click', () => voltar(estado.refazer, estado.desfazer));
+  el('btn-noite').addEventListener('click', () => diaNoite(!estado.noite));
+  el('btn-vigente').addEventListener(
+    'click',
+    () => estado.vigente && mudar((p) => Object.assign(p, copiarProjeto(estado.vigente)))
+  );
+  el('btn-salvar').addEventListener('click', salvar);
+  el('btn-construir').addEventListener('click', abrirConfirmacao);
+  el('btn-confirmar').addEventListener('click', construir);
+  el('btn-cancelar').addEventListener('click', fecharConfirmacao);
+  el('btn-glb').addEventListener('click', exportarGlb);
+  el('btn-json').addEventListener('click', exportarJson);
+  el('arquivo').addEventListener(
+    'change',
+    (ev) => ev.target.files?.[0] && importarJson(ev.target.files[0])
+  );
+  el('form-lote').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const id = Number(el('lote-id').value);
+    if (Number.isInteger(id) && id >= 0) abrirLote(id);
+  });
+  el('meus-lotes').addEventListener(
+    'change',
+    () => el('meus-lotes').value && abrirLote(Number(el('meus-lotes').value))
+  );
+  for (const id of ['largura', 'profundidade']) el(id).max = String(MAX_VAOS);
+  el('andares').max = String(MAX_ANDARES);
+}
+
+async function iniciar() {
+  aplicarNoDom();
+  ligar();
+  ajustarTamanho();
+  diaNoite(false);
+  painelLote();
+  requestAnimationFrame(quadro);
+  try {
+    aplicarKit(await estado.mundo.kit());
+  } catch (e) {
+    avisar(t('O kit não veio do world: ^1', e.message), 8);
+  }
+  estado.projeto = lerProjeto(kit.prontos.t1) ?? novoProjeto();
+  estado.vigente = copiarProjeto(estado.projeto);
+  remontar(false);
+  enquadrar();
+  listarMeusLotes();
+  const lote = Number(new URLSearchParams(location.search).get('lote'));
+  if (Number.isInteger(lote) && lote > 0) {
+    el('lote-id').value = String(lote);
+    abrirLote(lote);
+  }
+}
+
+// Exposto só para os testes de ponta a ponta e para depurar no console.
+window.sccProjeto = { estado, abrirLote, trocar, mudar, LADOS };
+
+iniciar();

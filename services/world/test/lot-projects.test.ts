@@ -182,6 +182,10 @@ describe('projeto da casa de ponta a ponta (world + economy)', () => {
 
     // O público vê o projeto vigente, e a lista do bairro traz o projeto de cada casa.
     const pub = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/1/project' })).json().project;
+    // O lote público leva o polígono e as regras da zona (o editor do SCC Builder desenha o lote).
+    const lote = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/lots/1' })).json().lot;
+    expect(lote.polygon.length).toBeGreaterThanOrEqual(3);
+    expect(lote.rules).toMatchObject({ setback_m: expect.any(Number), max_height_m: expect.any(Number), far: expect.any(Number) });
     expect(pub).toMatchObject({ version: 1, kit: '2026.12.1', project: { andares: 2 } });
     const bairro = (await world.inject({ method: 'GET', url: '/v1/world/cities/teste/districts/0/properties' })).json().properties;
     expect(bairro.find((p: { lot_id: number }) => p.lot_id === 1).project).toMatchObject({ version: 1, data: { andares: 2 } });
