@@ -64,6 +64,30 @@ describe('projeto paramétrico: geometria', () => {
     expect(setbackCheck(fora, lot20x30.polygon, 0)).toMatchObject({ ok: false, inside: false });
   });
 
+  it('pede o recuo da zona só na frente da fachada e 1,5 m nos lados e fundos', () => {
+    // Lote estreito de 15 × 33 m, a rua em z = 0. Casa de 9 m de largura: sobram 3 m de cada lado.
+    const estreito: Polygon = [[0, 0], [15, 0], [15, 33], [0, 33]];
+    const planta = (z: number, rotacao = 0) => footprintCorners({ vaos_largura: 3, vaos_profundidade: 3, x: 7.5, z, rotacao }, 3);
+    // Fachada em z = 4 (centro 8,5): 4 m de jardim, 3 m nos lados.
+    expect(setbackCheck(planta(8.5), estreito, 4, 1.5)).toMatchObject({ ok: true, min_distance_m: 3, required_m: 1.5, front_m: 4, required_front_m: 4 });
+    // A regra antiga (4 m em volta) não deixava a casa caber.
+    expect(setbackCheck(planta(8.5), estreito, 4).ok).toBe(false);
+    // Fachada a 3 m da rua: falta jardim, embora os lados passem.
+    expect(setbackCheck(planta(7.5), estreito, 4, 1.5)).toMatchObject({ ok: false, front_m: 3, min_distance_m: 3 });
+    // Fundos a 1 m da divisa de trás: reprova pelos lados e fundos.
+    expect(setbackCheck(planta(27.5), estreito, 4, 1.5)).toMatchObject({ ok: false, min_distance_m: 1 });
+    // A frente é a da fachada: virada para os fundos (180°), o jardim conta até a divisa de trás.
+    expect(setbackCheck(planta(24.5, 180), estreito, 4, 1.5)).toMatchObject({ ok: true, front_m: 4 });
+  });
+
+  it('mede o jardim da frente até a divisa torta', () => {
+    // A divisa da frente sobe 1 m a cada 10 m: a ponta da fachada mais perto dela decide.
+    const torto: Polygon = [[0, 0], [20, 2], [20, 40], [0, 40]];
+    const corners = footprintCorners({ vaos_largura: 2, vaos_profundidade: 2, x: 10, z: 10, rotacao: 0 }, 3);
+    // Fachada em z = 7, de x = 7 a 13: a divisa passa em z = 0,7 e 1,3 ali.
+    expect(setbackCheck(corners, torto, 4, 1.5).front_m).toBeCloseTo(5.7, 1);
+  });
+
   it('reprova a planta que uma ponta do lote côncavo atravessa', () => {
     // Lote em U: a ponta do meio (de z = 0 a z = 20, entre x = 9 e x = 11) corta a planta, que tem os 4 cantos dentro.
     const u: Polygon = [[0, 0], [9, 0], [9, 20], [11, 20], [11, 0], [20, 0], [20, 30], [0, 30]];

@@ -37,6 +37,10 @@ export class MemoryProjectStore implements ProjectStore {
     return { ...row };
   }
 
+  async dropDraft(city: string, lotId: number) {
+    for (const d of this.ofLot(city, lotId)) if (d.status === 'draft') this.rows.delete(d.id);
+  }
+
   async dropPending(id: string) {
     if (this.rows.get(id)?.status === 'pending') this.rows.delete(id);
   }

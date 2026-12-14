@@ -51,6 +51,8 @@ export interface Kit {
   maxTriangles: Record<string, number>;
   /** Triângulos de cada laje (por vão da planta, por andar). */
   slabTrianglesPerBay: number;
+  /** Recuo nos lados e nos fundos da casa (m), limitado ao recuo da zona. Na frente vale o recuo da zona. */
+  sideSetbackM: number;
   /** Zonas em que o térreo pode ser comercial. */
   commercialGroundZones: string[];
   /** Peça usada nas células que o projeto não lista. */
@@ -70,6 +72,7 @@ export const KIT_2026_12_1: Kit = {
   centsPerM2: { residential: 50_00, rural: 40_00, mixed: 70_00, commercial: 90_00 },
   maxTriangles: { residential: 60_000, rural: 60_000, mixed: 200_000, commercial: 200_000 },
   slabTrianglesPerBay: 4,
+  sideSetbackM: 1.5,
   commercialGroundZones: CITY,
   defaultFacade: 'parede_lisa',
   materials: [
@@ -124,6 +127,7 @@ export const kitDto = (kit: Kit) => ({
   cents_per_m2: kit.centsPerM2,
   max_triangles: kit.maxTriangles,
   slab_triangles_per_bay: kit.slabTrianglesPerBay,
+  side_setback_m: kit.sideSetbackM,
   commercial_ground_zones: kit.commercialGroundZones,
   default_facade: kit.defaultFacade,
   materials: kit.materials,

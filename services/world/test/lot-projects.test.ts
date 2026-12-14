@@ -170,8 +170,12 @@ describe('projeto da casa de ponta a ponta (world + economy)', () => {
     await credit(20_000_00n);
     const presetCents = 81 * 50_00 + (5 * 40 + 80) * 100;
     const casaCents = 216 * 50_00 + 380_00;
+    const draftUrl = '/v1/world/cities/teste/lots/1/project/draft';
+    await world.inject({ method: 'PUT', url: draftUrl, headers: await auth(), payload: casa() });
 
     const r = await build(1, casa());
+    // A obra feita apaga o rascunho do lote.
+    expect((await world.inject({ method: 'GET', url: draftUrl, headers: await auth() })).statusCode).toBe(404);
     expect(r.statusCode).toBe(201);
     expect(r.json().project).toMatchObject({ version: 1, status: 'active', total_cents: casaCents, charged_cents: casaCents - presetCents + REFORM_FEE_CENTS });
     expect(await thaler()).toBe(20_000_00n - BigInt(casaCents - presetCents + REFORM_FEE_CENTS));

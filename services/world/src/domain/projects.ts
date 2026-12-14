@@ -144,11 +144,42 @@ function segmentDistance(a: P, b: P, c: P, d: P): number {
   return Math.min(pointSegment(a, c, d), pointSegment(b, c, d), pointSegment(c, a, b), pointSegment(d, a, b));
 }
 
+/** Os cantos ficam dentro do polígono e nenhuma divisa cruza a borda? Vale para lote côncavo. */
+function insidePolygon(corners: P[], polygon: Polygon): boolean {
+  for (let i = 0; i < corners.length; i++)
+    for (let j = 0; j < polygon.length; j++)
+      if (segmentsCross(corners[i]!, corners[(i + 1) % corners.length]!, polygon[j] as P, polygon[(j + 1) % polygon.length] as P))
+        return false;
+  return corners.every((c) => pointInPolygon(c, polygon));
+}
+
 /**
- * A planta cabe no lote com o recuo? Os cantos ficam dentro do polígono, nenhuma divisa cruza a planta, e a menor
- * distância entre a borda da planta e as divisas é pelo menos o recuo. Vale para lote côncavo.
+ * Quanto cabe de jardim na frente da fachada (m, até 50): o retângulo da largura da fachada que sai dela para fora
+ * (−v) fica dentro do lote até essa profundidade. Os cantos vêm de footprintCorners (os dois primeiros são a fachada).
  */
-export function setbackCheck(corners: P[], polygon: Polygon, setbackM: number): ProjectCheck {
+export function frontYard(corners: P[], polygon: Polygon): number {
+  const [a, b, , d] = corners as [P, P, P, P];
+  // −v: da fachada para fora (do canto u−v+ para o u−v−), unitário.
+  const len = Math.hypot(a[0] - d[0], a[1] - d[1]);
+  const out: P = [(a[0] - d[0]) / len, (a[1] - d[1]) / len];
+  const yard = (m: number): P[] => [a, b, [b[0] + out[0] * m, b[1] + out[1] * m], [a[0] + out[0] * m, a[1] + out[1] * m]];
+  let lo = 0;
+  let hi = 50;
+  if (insidePolygon(yard(hi), polygon)) return hi;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (insidePolygon(yard(mid), polygon)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * A planta cabe no lote com o recuo? Os cantos ficam dentro do polígono, nenhuma divisa cruza a planta, a menor
+ * distância entre a borda da planta e as divisas é pelo menos o recuo dos lados (`sideM`), e na frente da fachada
+ * cabe um jardim de `frontM` (o recuo da zona). Vale para lote côncavo.
+ */
+export function setbackCheck(corners: P[], polygon: Polygon, frontM: number, sideM: number = frontM): ProjectCheck {
   let crossed = false;
   let min = Infinity;
   for (let i = 0; i < corners.length; i++) {
@@ -163,12 +194,15 @@ export function setbackCheck(corners: P[], polygon: Polygon, setbackM: number): 
   }
   const inside = !crossed && corners.every((c) => pointInPolygon(c, polygon));
   const distance = inside ? min : 0;
+  const front = inside ? frontYard(corners, polygon) : 0;
   return {
     code: 'fits_setback',
-    ok: inside && distance >= setbackM - 1e-6,
+    ok: inside && distance >= sideM - 1e-6 && front >= frontM - 1e-6,
     inside,
     min_distance_m: Math.round(distance * 100) / 100,
-    required_m: setbackM,
+    required_m: sideM,
+    front_m: Math.round(front * 100) / 100,
+    required_front_m: frontM,
   };
 }
 
@@ -292,7 +326,7 @@ export function measureProject(
   const maxGfa = round2(zone.far * lot.areaM2);
 
   const checks: ProjectCheck[] = [
-    setbackCheck(footprintCorners(p.planta, kit.bayM), lot.polygon, zone.setbackM),
+    setbackCheck(footprintCorners(p.planta, kit.bayM), lot.polygon, zone.setbackM, Math.min(kit.sideSetbackM, zone.setbackM)),
     { code: 'height', ok: heightM <= zone.maxHeightM + 1e-6, value_m: heightM, max_m: zone.maxHeightM },
     // MVP (ADR-0018 §3): acima do coeficiente o projeto é reprovado; a outorga entra na fase 2.
     { code: 'far', ok: gfaM2 <= maxGfa + 1e-6, gfa_m2: gfaM2, max_m2: maxGfa },

@@ -54,6 +54,8 @@ export interface ProjectStore {
   getDraft(city: string, lotId: number): Promise<LotProject | null>;
   /** Grava ou troca o rascunho do lote (um por lote). */
   saveDraft(p: LotProject): Promise<void>;
+  /** Apaga o rascunho do lote (a obra feita o substitui). */
+  dropDraft(city: string, lotId: number): Promise<void>;
   activeOf(city: string, lotId: number): Promise<LotProject | null>;
   /** Projetos vigentes nestes lotes (o mapa desenha as casas de um bairro). */
   activeIn(city: string, lotIds: number[]): Promise<LotProject[]>;
@@ -172,6 +174,8 @@ export async function buildProject(
     throw error;
   }
   await store.activate(pending.id, t);
+  // A obra feita substitui o rascunho: na próxima vez o modo obra abre a casa vigente.
+  await store.dropDraft(lot.city, lot.id);
   return { project: { ...pending, status: 'active', activatedAt: t }, quote };
 }
 
