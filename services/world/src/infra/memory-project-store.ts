@@ -1,0 +1,58 @@
+import { AppError } from '@scc/shared';
+
+import type { LotProject, ProjectStore } from '../domain/lot-projects.js';
+
+/** Projetos paramétricos em memória (testes e desenvolvimento sem Postgres). */
+export class MemoryProjectStore implements ProjectStore {
+  private readonly rows = new Map<string, LotProject>();
+
+  private ofLot = (city: string, lotId: number) => [...this.rows.values()].filter((p) => p.city === city && p.lotId === lotId);
+
+  async getDraft(city: string, lotId: number) {
+    const d = this.ofLot(city, lotId).find((p) => p.status === 'draft');
+    return d ? { ...d } : null;
+  }
+
+  async saveDraft(p: LotProject) {
+    for (const d of this.ofLot(p.city, p.lotId)) if (d.status === 'draft') this.rows.delete(d.id);
+    this.rows.set(p.id, { ...p });
+  }
+
+  async activeOf(city: string, lotId: number) {
+    const a = this.ofLot(city, lotId).find((p) => p.status === 'active');
+    return a ? { ...a } : null;
+  }
+
+  async activeIn(city: string, lotIds: number[]) {
+    const ids = new Set(lotIds);
+    return [...this.rows.values()].filter((p) => p.city === city && ids.has(p.lotId) && p.status === 'active').map((p) => ({ ...p }));
+  }
+
+  async beginBuild(p: Omit<LotProject, 'version'>) {
+    const lot = this.ofLot(p.city, p.lotId);
+    if (lot.some((q) => q.status === 'pending')) throw new AppError('work_in_progress', 'Este lote já tem uma obra em andamento.', 409);
+    const version = Math.max(0, ...lot.filter((q) => q.status !== 'draft').map((q) => q.version)) + 1;
+    const row = { ...p, version };
+    this.rows.set(row.id, row);
+    return { ...row };
+  }
+
+  async dropPending(id: string) {
+    if (this.rows.get(id)?.status === 'pending') this.rows.delete(id);
+  }
+
+  async activate(id: string, at: Date) {
+    const p = this.rows.get(id);
+    if (!p || p.status !== 'pending') return;
+    for (const q of this.ofLot(p.city, p.lotId)) if (q.status === 'active') q.status = 'superseded';
+    p.status = 'active';
+    p.activatedAt = at;
+  }
+
+  async stalePending(before: Date, limit: number) {
+    return [...this.rows.values()]
+      .filter((p) => p.status === 'pending' && p.createdAt < before)
+      .slice(0, limit)
+      .map((p) => ({ ...p }));
+  }
+}

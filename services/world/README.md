@@ -264,7 +264,7 @@ Para o envio funcionar, a cidade precisa ter sido importada de novo, porque é a
 
 **Na blockchain (E2.11):** com o alvará, o construtor pede o voucher com `POST /v1/world/buildings/:id/onchain-voucher` e `{wallet}`. O world confere que o prédio é dele e foi aprovado, que tem o hash do GLB (`model_sha256`, devolvido pelo Builder na validação) e que a carteira está ligada à conta; e assina com a mesma chave da posse on-chain do lote. Com o voucher, a carteira chama `BuildingNFT.mint`, e o contrato exige que ela seja dona do lote no `LandNFT`. Ligue com `BUILDING_NFT_ADDRESS` no `.env`.
 
-### Projeto paramétrico: orçamento (ADR-0018, fase 0)
+### Projeto paramétrico da casa (ADR-0018, fases 0 e 1)
 
 O editor de casas e prédios do jogo ([ADR-0018](../../docs/adr/0018-editor-parametrico-casas-predios.md)) manda ao world um projeto `scc.projeto/v1`: vãos de 3 m na largura e na profundidade, andares e ids de peças e materiais do SCC Kit. O world mede, confere o lote e dá o preço. O cliente só desenha (ADR-0002).
 
@@ -272,12 +272,18 @@ O editor de casas e prédios do jogo ([ADR-0018](../../docs/adr/0018-editor-para
 |---|---|
 | `GET /v1/world/building-kit` | O kit vigente ([project-kit.ts](src/domain/project-kit.ts)): peças, materiais, módulo, preço por m² e teto de triângulos por zona |
 | `POST /v1/world/cities/:code/lots/:id/project/quote` | Só o dono do lote. Devolve `valid`, as checagens, as medidas e o preço em THALER. **Não grava nem cobra nada** |
+| `GET`/`PUT /v1/world/cities/:code/lots/:id/project/draft` | Rascunho do dono, um por lote. Segue o kit, mas pode ainda não caber no lote. Não cobra |
+| `POST /v1/world/cities/:code/lots/:id/project/build` | A obra: o projeto vira a aparência da casa pronta do lote, cobrando em THALER |
+| `GET /v1/world/cities/:code/lots/:id/project` | Público: o projeto vigente. A lista do bairro (`.../districts/:order/properties`) traz o de cada casa em `project` |
 
 - **Checagens** ([projects.ts](src/domain/projects.ts)): `fits_setback` (a planta dentro do polígono do lote, sem divisa atravessando, e a pelo menos o recuo da zona de cada divisa; vale para lote côncavo), `height` (térreo + andares + cobertura até o gabarito), `far` (área construída até coeficiente × área do lote; acima disso o projeto é reprovado, e a outorga fica para a fase 2) e `triangles` (somados pelo kit até o teto da zona).
 - **Projeto fora do kit** (peça ou material que não existe, peça no andar ou na zona errada, célula repetida ou fora do prédio): `422 project_invalid`, com a lista em `issues`. Versão de kit desconhecida: `422 unknown_kit`. Acima de 16 KB: `413 project_too_large`.
 - **Preço:** área construída × preço por m² da zona + o custo das peças especiais (portas, janelas, toldos…). A parede lisa e a cobertura já estão no m².
 - **Premissas** (`provisional` na API): módulo de 3 m; térreo de 3,5 m (4,5 m comercial) e andares de 3 m; 50 THALER/m² no residencial, 40 no rural, 70 no misto e 90 no comercial; o custo e os triângulos de cada peça; teto de 60 mil triângulos no residencial e no rural e 200 mil no misto e no comercial.
-- **Ainda não:** salvar o rascunho, construir (cobrar e gravar a versão) e mostrar o projeto aos outros jogadores. Isso é a fase 1, que cria a tabela `lot_project` e a cobrança em THALER.
+- **A obra** ([lot-projects.ts](src/domain/lot-projects.ts)): só na casa do catálogo (T1, T2, T3) pronta do dono, e só com o projeto aprovado em todas as checagens (`422 project_rejected`). Sem casa: `409 no_house`. A renda, o desgaste, o aluguel e o NFT continuam os do tipo: o projeto é a aparência e o tamanho da casa.
+- **Cobrança:** a diferença positiva entre o preço do projeto novo e o do vigente, ou o do projeto pronto do tipo na primeira obra ([project-presets.ts](src/domain/project-presets.ts), que o `building-kit` também devolve em `presets`), mais a taxa de reforma de 100 THALER. Vai para `burn/construction` com a chave `project-build:<projeto>`. Sem THALER, a obra não existe; com o ledger fora, fica pendente (`409 work_in_progress` para outra) e o job `purchases.settle` cobra pela mesma chave e ativa.
+- **Versões:** cada obra é uma versão nova (1, 2…). A vigente é a última paga, e a anterior fica `superseded`. Tabela `lot_project` (migração `0017_projeto_parametrico`), com um rascunho, uma obra pendente e uma vigente por lote no máximo.
+- **Premissas da fase 1:** a taxa de 100 THALER; a reforma é imediata, sem prazo de obra; a diferença não é devolvida quando o projeto novo é mais barato; as medidas e as peças dos projetos prontos (T1 com 81 m², T2 com 108 m², T3 com 216 m²).
 
 ### Aluguel das casas (E2.5)
 
@@ -389,6 +395,10 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | GET | `/v1/world/cities/:code/lots/:id/building` | público | Prédio aprovado do lote, com os artefatos |
 | GET | `/v1/world/building-kit` | público | SCC Kit do editor paramétrico (ADR-0018) |
 | POST | `/v1/world/cities/:code/lots/:id/project/quote` | dono do lote (Bearer) | Orçamento do projeto paramétrico: checagens, medidas e preço; não grava nem cobra |
+| GET | `/v1/world/cities/:code/lots/:id/project/draft` | dono do lote (Bearer) | Rascunho do projeto |
+| PUT | `/v1/world/cities/:code/lots/:id/project/draft` | dono do lote (Bearer) | Grava o rascunho (não cobra) |
+| POST | `/v1/world/cities/:code/lots/:id/project/build` | dono do lote (Bearer) | Obra do projeto na casa pronta, em THALER |
+| GET | `/v1/world/cities/:code/lots/:id/project` | público | Projeto vigente do lote |
 | POST | `/internal/v1/buildings/:id/review` | ferramenta interna (`x-service-token`) | Alvará: aprova ou recusa |
 | POST | `/v1/world/buildings/:id/onchain-voucher` | dono (Bearer) | Voucher EIP-712 do `BuildingNFT` para o prédio aprovado (corpo: `{wallet}`) |
 | GET | `/v1/world/cities/:code/lots/:id/visit` | jogador (Bearer) | Posso entrar no imóvel do lote? `{place: {kind, id, interior, label}, role}` para o dono ou um convidado |
@@ -398,7 +408,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | GET | `/v1/world/me/invitations` | jogador (Bearer) | Imóveis onde fui convidado e o convite ainda vale |
 | GET | `/healthz` | — | `{status: "ok"}` |
 
-Erros com código estável: `sale_not_open`, `queue_required`, `queue_waiting`, `queue_expired`, `queue_not_open`, `sale_ended`, `sale_limit`, `no_sale`, `wallet_required`, `lot_not_for_sale`, `lot_reserved`, `district_closed`, `other_district`, `area_cap`, `insufficient_scity`, `reservation_lost`, `ledger_unavailable`, `not_found`, `not_lot_owner`, `wallet_not_linked`, `unknown_property_type`, `zone_not_allowed`, `lot_has_property`, `insufficient_thaler`, `property_not_ready`, `nothing_to_claim`, `claim_in_progress`, `nothing_to_repair`, `max_level`, `already_regularized`, `utility_prepaid`, `type_unavailable`, `units_disabled`, `units_exist`, `invalid_units`, `unit_not_for_sale`, `unit_not_for_rent`, `own_unit`, `sale_in_progress`, `unit_rented`, `invalid_lease`, `lease_prepaid`, `not_residential`, `type_by_upgrade`, `no_next_type`, `max_level_first`, `work_in_progress`, `lot_not_owned`, `nothing_to_upgrade`, `tax_default`, `taxes_disabled`, `auctions_disabled`, `own_auction`, `auction_closed`, `bid_too_low`, `other_district`, `area_cap`, `building_invalid`, `lot_has_building`, `lot_without_polygon`, `project_invalid`, `unknown_kit`, `project_too_large`, `building_not_in_review`, `builder_unavailable`, `model_not_found`, `building_not_approved`, `model_hash_missing`, `pool_empty`, `properties_disabled`, `city_not_onchain`, `onchain_disabled`, `gateway_unavailable`, `missing_credentials`, `invalid_token`, `token_expired`.
+Erros com código estável: `sale_not_open`, `queue_required`, `queue_waiting`, `queue_expired`, `queue_not_open`, `sale_ended`, `sale_limit`, `no_sale`, `wallet_required`, `lot_not_for_sale`, `lot_reserved`, `district_closed`, `other_district`, `area_cap`, `insufficient_scity`, `reservation_lost`, `ledger_unavailable`, `not_found`, `not_lot_owner`, `wallet_not_linked`, `unknown_property_type`, `zone_not_allowed`, `lot_has_property`, `insufficient_thaler`, `property_not_ready`, `nothing_to_claim`, `claim_in_progress`, `nothing_to_repair`, `max_level`, `already_regularized`, `utility_prepaid`, `type_unavailable`, `units_disabled`, `units_exist`, `invalid_units`, `unit_not_for_sale`, `unit_not_for_rent`, `own_unit`, `sale_in_progress`, `unit_rented`, `invalid_lease`, `lease_prepaid`, `not_residential`, `type_by_upgrade`, `no_next_type`, `max_level_first`, `work_in_progress`, `lot_not_owned`, `nothing_to_upgrade`, `tax_default`, `taxes_disabled`, `auctions_disabled`, `own_auction`, `auction_closed`, `bid_too_low`, `other_district`, `area_cap`, `building_invalid`, `lot_has_building`, `lot_without_polygon`, `project_invalid`, `unknown_kit`, `project_too_large`, `project_rejected`, `no_house`, `building_not_in_review`, `builder_unavailable`, `model_not_found`, `building_not_approved`, `model_hash_missing`, `pool_empty`, `properties_disabled`, `city_not_onchain`, `onchain_disabled`, `gateway_unavailable`, `missing_credentials`, `invalid_token`, `token_expired`.
 
 ## Visitas: entrar nos imóveis pelo street view
 

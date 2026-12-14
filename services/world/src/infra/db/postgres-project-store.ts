@@ -1,0 +1,97 @@
+import { AppError } from '@scc/shared';
+import { and, asc, eq, inArray, lt, max, ne } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { Pool } from 'pg';
+
+import type { LotProject, LotProjectStatus, ProjectStore } from '../../domain/lot-projects.js';
+import type { Project } from '../../domain/projects.js';
+import { lot as lotT, lotProject as t } from './schema.js';
+
+const toProject = (r: typeof t.$inferSelect): LotProject => ({
+  ...r,
+  status: r.status as LotProjectStatus,
+  data: r.data as Project,
+  totalCents: Number(r.totalCents),
+  chargedCents: Number(r.chargedCents),
+});
+const toRow = (p: LotProject) => ({ ...p, totalCents: String(p.totalCents), chargedCents: String(p.chargedCents) });
+
+/** Violação de índice único do Postgres. */
+const isUnique = (e: unknown) => (e as { code?: string; cause?: { code?: string } }).code === '23505' || (e as { cause?: { code?: string } }).cause?.code === '23505';
+
+/** Projetos paramétricos no Postgres (esquema `world`, tabela `lot_project`). */
+export class PostgresProjectStore implements ProjectStore {
+  private readonly db;
+
+  constructor(pool: Pool) {
+    this.db = drizzle(pool);
+  }
+
+  async getDraft(city: string, lotId: number) {
+    const [r] = await this.db.select().from(t).where(and(eq(t.city, city), eq(t.lotId, lotId), eq(t.status, 'draft'))).limit(1);
+    return r ? toProject(r) : null;
+  }
+
+  async saveDraft(p: LotProject) {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(t).where(and(eq(t.city, p.city), eq(t.lotId, p.lotId), eq(t.status, 'draft')));
+      await tx.insert(t).values(toRow(p));
+    });
+  }
+
+  async activeOf(city: string, lotId: number) {
+    const [r] = await this.db.select().from(t).where(and(eq(t.city, city), eq(t.lotId, lotId), eq(t.status, 'active'))).limit(1);
+    return r ? toProject(r) : null;
+  }
+
+  async activeIn(city: string, lotIds: number[]) {
+    if (!lotIds.length) return [];
+    const rows = await this.db.select().from(t).where(and(eq(t.city, city), inArray(t.lotId, lotIds), eq(t.status, 'active')));
+    return rows.map(toProject);
+  }
+
+  async beginBuild(p: Omit<LotProject, 'version'>) {
+    try {
+      return await this.db.transaction(async (tx) => {
+        // O lote travado: duas obras ao mesmo tempo não pegam a mesma versão.
+        await tx.select({ id: lotT.id }).from(lotT).where(and(eq(lotT.city, p.city), eq(lotT.id, p.lotId))).for('update');
+        const [last] = await tx
+          .select({ v: max(t.version) })
+          .from(t)
+          .where(and(eq(t.city, p.city), eq(t.lotId, p.lotId), ne(t.status, 'draft')));
+        const row = { ...p, version: (last?.v ?? 0) + 1 };
+        await tx.insert(t).values(toRow(row));
+        return row;
+      });
+    } catch (error) {
+      if (isUnique(error)) throw new AppError('work_in_progress', 'Este lote já tem uma obra em andamento.', 409);
+      throw error;
+    }
+  }
+
+  async dropPending(id: string) {
+    await this.db.delete(t).where(and(eq(t.id, id), eq(t.status, 'pending')));
+  }
+
+  async activate(id: string, at: Date) {
+    await this.db.transaction(async (tx) => {
+      const [p] = await tx.select().from(t).where(and(eq(t.id, id), eq(t.status, 'pending'))).for('update');
+      if (!p) return;
+      await tx
+        .update(t)
+        .set({ status: 'superseded' })
+        .where(and(eq(t.city, p.city), eq(t.lotId, p.lotId), eq(t.status, 'active')));
+      await tx.update(t).set({ status: 'active', activatedAt: at }).where(eq(t.id, id));
+    });
+  }
+
+  async stalePending(before: Date, limit: number) {
+    const rows = await this.db
+      .select()
+      .from(t)
+      .where(and(eq(t.status, 'pending'), lt(t.createdAt, before)))
+      .orderBy(asc(t.createdAt))
+      .limit(limit);
+    return rows.map(toProject);
+  }
+}

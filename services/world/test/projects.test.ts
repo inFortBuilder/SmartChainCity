@@ -173,6 +173,7 @@ describe('projeto paramétrico: API', () => {
     const k = r.json().kit;
     expect(k).toMatchObject({ version: '2026.12.1', provisional: true, bay_m: 3, default_facade: 'parede_lisa' });
     expect(k.pieces.find((p: { id: string }) => p.id === 'sacada')).toMatchObject({ slot: 'fachada', min_floor: 1, cost_cents: 150_00 });
+    expect(r.json()).toMatchObject({ reform_fee_cents: 100_00, presets: { t1: { formato: 'scc.projeto/v1' } } });
   });
 
   it('orça o projeto no lote do dono, sem gravar', async () => {
