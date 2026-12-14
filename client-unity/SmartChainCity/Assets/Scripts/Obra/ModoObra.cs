@@ -8,8 +8,12 @@
 // - A cada mudança o world orça (POST .../project/quote, meio segundo depois): recuo, gabarito, coeficiente,
 //   triângulos e preço. "Salvar rascunho" guarda sem cobrar; "Construir" cobra em THALER e vira a casa de todos.
 //
-// PREMISSAS: até 8 vãos por lado e 6 andares no controle (o world corta pelo gabarito); o meio dia e as 21 h do
-// botão de dia e noite.
+// Fase 2 (comércio e prédios): no lote sem casa das zonas mista e comercial, o O abre o projeto pronto da zona (loja,
+// prédio), que vira o prédio do lote. Acima do coeficiente, o painel mostra a outorga em SCITY que a obra cobra antes
+// do THALER; a área paga fica no lote.
+//
+// PREMISSAS: até 8 vãos por lado e 6 andares no controle na casa, 20 no prédio (o world corta pelo gabarito); o meio
+// dia e as 21 h do botão de dia e noite.
 using System.Collections;
 using System.Collections.Generic;
 using SmartChainCity.Cidade;
@@ -29,10 +33,11 @@ namespace SmartChainCity.Obra
         public CidadePittsburg cidade;
         public StreetViewCidade streetView;
 
-        const int MaxVaos = 8, MaxAndares = 6;
+        const int MaxVaos = 8, MaxAndaresCasa = 6, MaxAndaresPredio = 20;
         const float Passo = 0.5f, Giro = 15f;
 
-        // A casa do jogador em que ele está de pé (de me/properties), para mostrar o convite "O: modo obra".
+        // A casa do jogador em que ele está de pé (de me/properties), para mostrar o convite "O: modo obra"; e, na fase 2,
+        // os lotes dele sem casa nas zonas de prédio, com o pronto da zona (loja, prédio).
         readonly Dictionary<int, string> minhasCasas = new Dictionary<int, string>();
         float casasEm = -999;
         bool lendoCasas;
@@ -42,6 +47,9 @@ namespace SmartChainCity.Obra
         int lote = -1;
         string zona = "residential", tipoCasa;
         long baseCentavos = -1; // preço do projeto vigente (ou do pronto do tipo): a obra cobra a diferença
+        long taxaCentavos; // a taxa de reforma; 0 na primeira obra do prédio do projeto
+        bool predio; // o lote sem casa nas zonas de prédio (fase 2)
+        int MaxAndares => predio ? MaxAndaresPredio : MaxAndaresCasa;
         GameObject casa, destaque, selecao;
         LineRenderer linhaLote, linhaPlanta;
         float yChao;
@@ -125,16 +133,28 @@ namespace SmartChainCity.Obra
             lendoCasas = true;
             Api.Resposta r = null;
             yield return Api.Chamar(Api.World, "/v1/world/me/properties", "GET", null, S.Token, x => r = x);
-            lendoCasas = false;
             casasEm = Time.time;
-            if (r == null || !r.Ok) yield break;
+            if (r == null || !r.Ok) { lendoCasas = false; yield break; }
             minhasCasas.Clear();
+            var comCasa = new HashSet<int>();
             foreach (var p in Json.Lista(r.dados, "properties"))
             {
                 var tipo = Json.Texto(p, "type");
-                if (Json.Texto(p, "phase") == "ready" && (tipo == "t1" || tipo == "t2" || tipo == "t3"))
-                    minhasCasas[(int)Json.Numero(p, "lot_id", -1)] = tipo;
+                var l = (int)Json.Numero(p, "lot_id", -1);
+                comCasa.Add(l);
+                if (Json.Texto(p, "phase") == "ready" && (tipo == "t1" || tipo == "t2" || tipo == "t3")) minhasCasas[l] = tipo;
             }
+            // Fase 2: os lotes do jogador sem casa nas zonas de prédio abrem com o pronto da zona.
+            yield return KitObra.Ler();
+            Api.Resposta lotes = null;
+            yield return Api.Chamar(Api.World, "/v1/world/me/lots", "GET", null, S.Token, x => lotes = x);
+            if (lotes != null && lotes.Ok)
+                foreach (var lt in Json.Lista(lotes.dados, "lots"))
+                {
+                    var l = (int)Json.Numero(lt, "id", -1);
+                    if (!comCasa.Contains(l) && KitObra.ProntosZona.TryGetValue(Json.Texto(lt, "zone"), out var pronto)) minhasCasas[l] = pronto;
+                }
+            lendoCasas = false;
         }
 
         // ------------------------------------------------------------ abrir e fechar
@@ -166,6 +186,10 @@ namespace SmartChainCity.Obra
             if (ativo == null) imoveis.NaFrente(pronto, l);
             vigente = ativo ?? pronto;
             projeto = (rascunho ?? vigente).Copia();
+            // O prédio do projeto (fase 2): a primeira obra cobra o prédio inteiro, sem a taxa de reforma.
+            predio = tipo != "t1" && tipo != "t2" && tipo != "t3";
+            taxaCentavos = predio && ativo == null ? 0 : KitObra.TaxaReformaCentavos;
+            if (predio && ativo == null) baseCentavos = 0;
             if (baseCentavos < 0)
             {
                 // Sem projeto vigente, a base da cobrança é o preço do projeto pronto do tipo neste lote.
@@ -191,6 +215,7 @@ namespace SmartChainCity.Obra
             }
             noite = ciclo && ciclo.Noite;
             yaw = (float)projeto.rotacao + 20f; // de frente, um pouco de lado
+            dist = 26f + Mathf.Max(0, MontadorProjeto.AlturaCorpo(projeto) - 8f) * 1.4f; // o prédio alto cabe na tela
             ContornoDoLote();
             Remontar(false);
             Avisar(rascunho != null ? "Rascunho aberto." : "Modo obra: clique numa parede da casa para escolher a peça.");
@@ -484,6 +509,9 @@ namespace SmartChainCity.Obra
                 Avisar(r.erroCodigo switch
                 {
                     "insufficient_thaler" => "THALER insuficiente para a obra.",
+                    "insufficient_scity" => "SCITY insuficiente para a outorga onerosa.",
+                    "units_lock_size" => "O prédio já tem unidades: a reforma não muda a planta, os andares nem o térreo.",
+                    "lot_has_building" => "Este lote já tem um prédio de construtor.",
                     "project_rejected" => r.erro,
                     "work_in_progress" => "Já há uma obra em andamento neste lote.",
                     "tax_default" => "O lote tem imposto vencido: pague para construir.",
@@ -492,9 +520,11 @@ namespace SmartChainCity.Obra
                 yield break;
             }
             var cobrado = (long)Json.Numero(r.dados, "project.charged_cents");
+            var outorgaPaga = Json.Numero(r.dados, "project.outorga_scity");
             baseCentavos = (long)Json.Numero(r.dados, "project.total_cents");
+            taxaCentavos = KitObra.TaxaReformaCentavos;
             vigente = projeto.Copia();
-            Avisar($"Obra feita (versão {Json.Numero(r.dados, "project.version")}): {Thaler(cobrado)} THALER.", 6);
+            Avisar($"Obra feita (versão {Json.Numero(r.dados, "project.version")}): {Thaler(cobrado)} THALER" + (outorgaPaga > 0 ? $" e {outorgaPaga:N2} SCITY de outorga." : "."), 6);
             imoveis.Recarregar();
         }
 
@@ -506,7 +536,8 @@ namespace SmartChainCity.Obra
         }
 
         long Total => orcamento == null ? -1 : (long)Json.Numero(orcamento, "cost.total_cents", -1);
-        long Cobranca => Total < 0 || baseCentavos < 0 ? -1 : System.Math.Max(0, Total - baseCentavos) + KitObra.TaxaReformaCentavos;
+        long Cobranca => Total < 0 || baseCentavos < 0 ? -1 : System.Math.Max(0, Total - baseCentavos) + taxaCentavos;
+        double OutorgaScity => orcamento == null ? 0 : Json.Numero(orcamento, "outorga.scity");
         bool Valido => orcamento != null && Json.Em(orcamento, "valid") is true;
 
         // ------------------------------------------------------------ tela
@@ -539,7 +570,8 @@ namespace SmartChainCity.Obra
             GUI.depth = -6;
             if (!Aberto)
             {
-                var texto = Time.time < mensagemAte ? mensagem : CasaAqui != null ? "O: modo obra (editar a casa)" : null;
+                var aqui = CasaAqui;
+                var texto = Time.time < mensagemAte ? mensagem : aqui == null ? null : aqui.StartsWith("t") ? "O: modo obra (editar a casa)" : "O: modo obra (projetar o prédio)";
                 if (texto != null) GUI.Label(new Rect(Screen.width / 2f - 170 * esc, Screen.height - 120 * esc, 340 * esc, 36 * esc), texto, sAviso);
                 return;
             }
@@ -577,7 +609,12 @@ namespace SmartChainCity.Obra
             {
                 foreach (var c in Json.Lista(orcamento, "checks")) GUILayout.Label(Linha(c), sTexto);
                 GUILayout.Label($"Medidas: {Json.Numero(orcamento, "size.width_m"):0} × {Json.Numero(orcamento, "size.depth_m"):0} m, {Json.Numero(orcamento, "size.height_m"):0.0} m de altura, {Json.Numero(orcamento, "size.gfa_m2"):0} m²", sTexto);
-                GUILayout.Label($"Preço do projeto: <b>{Thaler(Total)} THALER</b>" + (Cobranca >= 0 ? $"\nA obra cobra: <b>{Thaler(Cobranca)} THALER</b> (diferença para a casa atual + taxa)" : "") + "\n<i>Valores provisórios.</i>", sTexto);
+                var porque = taxaCentavos > 0 ? "diferença para a casa atual + taxa" : "o prédio novo inteiro";
+                GUILayout.Label($"Preço do projeto: <b>{Thaler(Total)} THALER</b>" + (Cobranca >= 0 ? $"\nA obra cobra: <b>{Thaler(Cobranca)} THALER</b> ({porque})" : "") + "\n<i>Valores provisórios.</i>", sTexto);
+                if (OutorgaScity > 0)
+                    GUILayout.Label($"<color=#F5B942>Outorga onerosa: <b>{OutorgaScity:N2} SCITY</b></color> ({Json.Numero(orcamento, "outorga.m2"):0.##} m² a {Json.Numero(orcamento, "outorga.scity_per_m2"):0.##} SCITY/m²)", sTexto);
+                if (Json.Numero(orcamento, "outorga.credit_m2") > 0)
+                    GUILayout.Label($"Outorga já paga no lote: {Json.Numero(orcamento, "outorga.credit_m2"):0.##} m²", sTexto);
             }
             GUILayout.FlexibleSpace();
             GUI.enabled = !enviando;
@@ -596,10 +633,11 @@ namespace SmartChainCity.Obra
 
             if (confirmando)
             {
-                var r = new Rect(Screen.width / 2f - 190 * esc, Screen.height / 2f - 70 * esc, 380 * esc, 140 * esc);
+                var r = new Rect(Screen.width / 2f - 190 * esc, Screen.height / 2f - 80 * esc, 380 * esc, (OutorgaScity > 0 ? 180 : 140) * esc);
                 GUILayout.BeginArea(r, sCaixa);
                 GUILayout.Label("Construir este projeto?", sTitulo);
                 GUILayout.Label($"Cobra <b>{Thaler(Cobranca)} THALER</b> da sua conta agora. A diferença não volta se você reformar para um projeto mais barato.", sTexto);
+                if (OutorgaScity > 0) GUILayout.Label($"Antes, cobra <b>{OutorgaScity:N2} SCITY</b> de outorga onerosa. A área paga fica no lote.", sTexto);
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Construir", sBotao)) StartCoroutine(Construir());
@@ -640,7 +678,10 @@ namespace SmartChainCity.Obra
                     if (Json.Em(c, "inside") is false) return $"{marca} Recuo: a casa sai do lote";
                     return $"{marca} Recuo: frente {Json.Numero(c, "front_m"):0.0} m (mínimo {Json.Numero(c, "required_front_m"):0.#}), lados e fundos {Json.Numero(c, "min_distance_m"):0.0} m (mínimo {Json.Numero(c, "required_m"):0.#})";
                 case "height": return $"{marca} Altura: {Json.Numero(c, "value_m"):0.0} m (gabarito {Json.Numero(c, "max_m"):0} m)";
-                case "far": return $"{marca} Área: {Json.Numero(c, "gfa_m2"):0} m² (até {Json.Numero(c, "max_m2"):0} m² no lote)";
+                case "far":
+                    if (Json.Texto(c, "severity") == "fee")
+                        return $"<color=#F5B942>⚠</color> Área: {Json.Numero(c, "gfa_m2"):0} m² (até {Json.Numero(c, "max_m2"):0} m² no lote): {Json.Numero(c, "outorga_m2"):0.##} m² pagam outorga";
+                    return $"{marca} Área: {Json.Numero(c, "gfa_m2"):0} m² (até {Json.Numero(c, "max_m2"):0} m² no lote)";
                 case "triangles": return $"{marca} Triângulos: {Json.Numero(c, "value"):0} (até {Json.Numero(c, "max"):0})";
                 default: return $"{marca} {Json.Texto(c, "code")}";
             }
@@ -649,7 +690,7 @@ namespace SmartChainCity.Obra
         static string Thaler(long centavos) => centavos < 0 ? "…" : (centavos / 100.0).ToString("N2", Formato.Br);
         static string Rotulo(string id) => KitObra.PecaDe(id)?.rotulo ?? id;
         static string RotuloMaterial(string id) => KitObra.MaterialDe(id)?.rotulo ?? id;
-        static string NomeTipo(string t) => t == "t1" ? "Casa T1" : t == "t2" ? "Casa T2" : t == "t3" ? "Casa T3" : t;
+        static string NomeTipo(string t) => t == "t1" ? "Casa T1" : t == "t2" ? "Casa T2" : t == "t3" ? "Casa T3" : t == "loja" ? "Loja" : t == "predio" ? "Prédio" : t;
         static string NomeLado(string l) => l == "frente" ? "Frente" : l == "fundos" ? "Fundos" : l == "esquerda" ? "Esquerda" : "Direita";
 
         void Avisar(string texto, float segundos = 3.5f)

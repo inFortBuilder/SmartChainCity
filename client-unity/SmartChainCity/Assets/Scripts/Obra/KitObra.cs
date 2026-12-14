@@ -31,6 +31,10 @@ namespace SmartChainCity.Obra
         public static readonly List<Peca> Pecas = new List<Peca>();
         public static readonly List<MaterialKit> Materiais = new List<MaterialKit>();
         public static readonly Dictionary<string, object> Prontos = new Dictionary<string, object>();
+        /// <summary>Fase 2: o projeto pronto do lote sem casa em cada zona de prédio (misto: loja; comercial: prédio).</summary>
+        public static readonly Dictionary<string, string> ProntosZona = new Dictionary<string, string>();
+        /// <summary>Outorga onerosa por m² acima do coeficiente (SCITY), para o texto; quem cobra é o world.</summary>
+        public static double OutorgaScityM2 = 2.5;
         public static string Versao;
         /// <summary>A taxa de cada obra de projeto (centavos de THALER), além da diferença de preço.</summary>
         public static long TaxaReformaCentavos = 100_00;
@@ -107,6 +111,10 @@ namespace SmartChainCity.Obra
             if (Json.Em(r.dados, "presets") is Dictionary<string, object> pr)
                 foreach (var kv in pr) Prontos[kv.Key] = kv.Value;
             TaxaReformaCentavos = (long)Json.Numero(r.dados, "reform_fee_cents", 100_00);
+            ProntosZona.Clear();
+            if (Json.Em(r.dados, "zone_presets") is Dictionary<string, object> pz)
+                foreach (var kv in pz) ProntosZona[kv.Key] = kv.Value as string;
+            OutorgaScityM2 = Json.Numero(r.dados, "outorga_scity_per_m2", 2.5);
             Versao = Json.Texto(k, "version");
         }
 

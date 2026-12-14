@@ -38,7 +38,7 @@ namespace SmartChainCity.Cidade
 
         public const float Raio = 250f, RefazS = 60f, Ocupa = 0.8f, Porta = 1.2f, Alcance = 3.5f, Recuo = 4f, Caminho = 2.4f, EscalaModelo = 1.3f;
 
-        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3" };
+        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3", ["projeto"] = "Prédio" };
 
         sealed class Imovel
         {
@@ -179,6 +179,21 @@ namespace SmartChainCity.Cidade
                     fase = Json.Texto(p, "phase", "building"),
                     versao = (int)Json.Numero(p, "project.version", 0),
                     projeto = ProjetoCasa.Ler(Json.Em(p, "project.data")),
+                });
+            }
+            // Fase 2 (ADR-0018): o prédio do projeto, no lote sem casa das zonas de comércio, só pelo projeto.
+            foreach (var p in Json.Lista(r.dados, "projects"))
+            {
+                var lote = (int)Json.Numero(p, "lot_id", -1);
+                nova.Add(new Imovel
+                {
+                    id = $"projeto:{lote}",
+                    lote = lote,
+                    tipo = "projeto",
+                    rotulo = "Prédio",
+                    fase = "ready",
+                    versao = (int)Json.Numero(p, "version", 0),
+                    projeto = ProjetoCasa.Ler(Json.Em(p, "data")),
                 });
             }
             lista = nova;
