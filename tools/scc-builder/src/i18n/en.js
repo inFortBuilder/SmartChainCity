@@ -745,4 +745,32 @@ export default {
   '^1, andar ^2, vão ^3': '^1, floor ^2, bay ^3',
   seu: 'yours',
   'Área: ^1 m² (até ^2 m² no lote)': 'Floor area: ^1 m² (up to ^2 m² on the lot)',
+  // Editor: prédios, outorga e unidades (ADR-0018, fase 2).
+  'Gerar unidades…': 'Generate units…',
+  'Por andar': 'Per floor',
+  'THALER por m²': 'THALER per m²',
+  'Térreo comercial': 'Commercial ground floor',
+  Unidades: 'Units',
+  'A obra cobra: ^1 THALER (o prédio novo inteiro)':
+    'The build charges: ^1 THALER (the whole new building)',
+  'Antes, cobra ^1 SCITY de outorga onerosa. A área paga fica no lote.':
+    'First it charges ^1 SCITY of building-rights fee. The paid area stays with the lot.',
+  'Gerar as unidades?': 'Generate the units?',
+  'Gerar unidades': 'Generate units',
+  'O prédio ainda não tem unidades.': 'The building has no units yet.',
+  'O prédio já tem unidades: a reforma não muda a planta, os andares nem o térreo.':
+    'The building already has units: a renovation cannot change the plan, the floors or the ground floor.',
+  'O prédio tem ^1 unidades. A reforma não muda mais a planta, os andares nem o térreo.':
+    'The building has ^1 units. Renovations can no longer change the plan, the floors or the ground floor.',
+  'Obra feita (versão ^1): ^2 THALER e ^3 SCITY de outorga.':
+    'Build done (version ^1): ^2 THALER and ^3 SCITY of building-rights fee.',
+  'Outorga já paga no lote: ^1 m²': 'Building rights already paid on the lot: ^1 m²',
+  'Outorga onerosa: ^1 SCITY (^2 m² a ^3 SCITY/m²)':
+    'Building-rights fee: ^1 SCITY (^2 m² at ^3 SCITY/m²)',
+  'SCITY insuficiente para a outorga onerosa.': 'Not enough SCITY for the building-rights fee.',
+  '^1 unidades geradas.': '^1 units generated.',
+  '^1 unidades por andar, a ^2 THALER/m². Depois disso, a reforma não muda mais a planta, os andares nem o térreo. Não cobra nada.':
+    '^1 units per floor, at ^2 THALER/m². After this, renovations can no longer change the plan, the floors or the ground floor. Nothing is charged.',
+  'Área: ^1 m² (até ^2 m² no lote): ^3 m² pagam outorga':
+    'Floor area: ^1 m² (up to ^2 m² on the lot): ^3 m² pay the building-rights fee',
 };
