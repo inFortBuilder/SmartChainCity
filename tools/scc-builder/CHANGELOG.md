@@ -9,6 +9,9 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Pista de acesso ao Centro de Convenções** (`city-convention.js --acesso`,
+  `tracarAcesso`): a pista dupla da rua lateral até a entrada do
+  estacionamento, conferida contra rua, lote e a arena, no `convencoes.json`.
 - **Centro de Convenções e Centro Aquático** (`bin/city-convention.js`,
   `bin/lib/convention.js`): limpa o OBJ do projeto (sai o que não é do
   prédio), pinta cada camada pelo nome, gera os LODs do preset `scc`, confere

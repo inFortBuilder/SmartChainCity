@@ -188,3 +188,45 @@ export function separarPorMaterial(obj, opcoes = {}) {
   const r = (v) => Math.round(v * 100) / 100;
   return { materiais, tamanho: [r(w), r(alto), r(d)], fora };
 }
+
+/**
+ * A pista de acesso ao estacionamento: da rua lateral (`de`, um ponto no asfalto da rua) até a entrada (`ate`). Anda
+ * de `de` para `ate` até sair do asfalto; a pista começa 1 m antes (encosta na rua). Depois de 6 m (as curvas da
+ * esquina), a faixa da pista com a folga de cada lado não pode ter lote nem outra rua.
+ *
+ * @param {[number, number]} de ponto no asfalto da rua lateral
+ * @param {[number, number]} ate a entrada do estacionamento
+ * @param {number} largura largura total da pista (calçadas, pistas e canteiro), em metros
+ * @param {{isRoad: (x: number, z: number) => boolean, lotAt?: (x: number, z: number) => number, folga?: number, passo?: number}} o
+ * @returns {{de: [number, number], ate: [number, number], comprimento: number} | {erro: string}}
+ */
+export function tracarAcesso(de, ate, largura, { isRoad, lotAt = () => -1, folga = 3, passo = 2 }) {
+  const dx = ate[0] - de[0];
+  const dz = ate[1] - de[1];
+  const total = Math.hypot(dx, dz);
+  if (total < 20) return { erro: 'A pista de acesso precisa de pelo menos 20 m.' };
+  const ux = dx / total;
+  const uz = dz / total;
+  if (!isRoad(de[0], de[1]))
+    return { erro: 'O início da pista precisa estar no asfalto da rua lateral.' };
+  let s = 0;
+  while (s < total && isRoad(de[0] + ux * s, de[1] + uz * s)) s += 0.5;
+  if (s >= total) return { erro: 'A pista não sai do asfalto da rua até a entrada.' };
+  const meia = largura / 2 + folga;
+  for (let t = s + 6; t <= total; t += passo) {
+    for (let o = -meia; o <= meia + 1e-6; o += passo) {
+      const x = de[0] + ux * t - uz * o;
+      const z = de[1] + uz * t + ux * o;
+      const onde = `${x.toFixed(0)}, ${z.toFixed(0)}`;
+      if (isRoad(x, z)) return { erro: `A pista cruza outra rua em ${onde}.` };
+      if (lotAt(x, z) >= 0) return { erro: `A pista passa por um lote em ${onde}.` };
+    }
+  }
+  const s0 = Math.max(0, s - 1);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  return {
+    de: [r1(de[0] + ux * s0), r1(de[1] + uz * s0)],
+    ate: [r1(ate[0]), r1(ate[1])],
+    comprimento: r1(total - s0),
+  };
+}

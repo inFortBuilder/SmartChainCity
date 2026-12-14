@@ -784,7 +784,62 @@ namespace SmartChainCity.Cidade
             if (t != null && t.Length >= 3) Por(c.centro, c.angulo, t[0], t[2]);
             var a = c?.aquatico;
             if (a?.tamanho_m != null && a.tamanho_m.Length >= 2) Por(a.centro, a.angulo, a.tamanho_m[0], a.tamanho_m[1]);
+            // A pista de acesso: a faixa inteira (calçadas, pistas e canteiro), do ponto na rua até a entrada.
+            var p = c?.acesso;
+            var temPista = p?.de != null && p.de.Length >= 2 && p.ate != null && p.ate.Length >= 2 && p.largura > 0;
+            if (temPista)
+            {
+                float dx = p.ate[0] - p.de[0], dz = p.ate[1] - p.de[1];
+                var comp = Mathf.Sqrt(dx * dx + dz * dz);
+                if (comp > 1) Por(new[] { (p.de[0] + p.ate[0]) / 2, (p.de[1] + p.ate[1]) / 2 }, Mathf.Atan2(dz, dx), comp, p.largura);
+            }
             reservadas = l.ToArray();
+
+            // A paisagem (gramado com desníveis, PaisagemConvencoes): a caixa do complexo, da arena e da pista, com 110 m em volta.
+            float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue;
+            void Caixa(float[] centro, float angulo, float w, float d)
+            {
+                if (centro == null || centro.Length < 2) return;
+                float co = Mathf.Abs(Mathf.Cos(angulo)), si = Mathf.Abs(Mathf.Sin(angulo));
+                float mx = (w * co + d * si) / 2, mz = (w * si + d * co) / 2;
+                x0 = Mathf.Min(x0, centro[0] - mx); x1 = Mathf.Max(x1, centro[0] + mx);
+                z0 = Mathf.Min(z0, centro[1] - mz); z1 = Mathf.Max(z1, centro[1] + mz);
+            }
+            if (t != null && t.Length >= 3) Caixa(c.centro, c.angulo, t[0], t[2]);
+            if (a?.tamanho_m != null && a.tamanho_m.Length >= 2) Caixa(a.centro, a.angulo, a.tamanho_m[0], a.tamanho_m[1]);
+            if (temPista)
+            {
+                Caixa(p.de, 0, p.largura, p.largura);
+                Caixa(p.ate, 0, p.largura, p.largura);
+            }
+            TemPaisagem = x0 < x1;
+            if (TemPaisagem) AreaPaisagem = Rect.MinMaxRect(x0 - MargemPaisagem, z0 - MargemPaisagem, x1 + MargemPaisagem, z1 + MargemPaisagem);
+        }
+
+        /// <summary>Quanto a paisagem do Centro de Convenções passa da caixa do complexo, da arena e da pista (m).</summary>
+        public const float MargemPaisagem = 110f;
+        /// <summary>A caixa (na web: x, z) da paisagem do Centro de Convenções; vale com TemPaisagem.</summary>
+        public Rect AreaPaisagem { get; private set; }
+        public bool TemPaisagem { get; private set; }
+
+        /// <summary>O ponto (web) está na caixa da paisagem do Centro de Convenções (o gramado próprio, sem as árvores da região).</summary>
+        public bool NaPaisagem(float x, float z) => TemPaisagem && AreaPaisagem.Contains(new Vector2(x, z));
+
+        /// <summary>
+        /// O ponto (web) está numa das duas pistas da pista de acesso (o carro do jogador anda nela): da rua até a entrada,
+        /// a até 9 m do eixo, fora do canteiro central (PaisagemConvencoes: o canteiro vai de 10 m do início a 14 m do fim).
+        /// </summary>
+        public bool NaPistaDeAcesso(float x, float z)
+        {
+            var p = ConvencoesInfo?.acesso;
+            if (p?.de == null || p.de.Length < 2 || p.ate == null || p.ate.Length < 2) return false;
+            float dx = p.ate[0] - p.de[0], dz = p.ate[1] - p.de[1];
+            var comp = Mathf.Sqrt(dx * dx + dz * dz);
+            if (comp < 1) return false;
+            float ux = dx / comp, uz = dz / comp, px = x - p.de[0], pz = z - p.de[1];
+            float ao = px * ux + pz * uz, lado = Mathf.Abs(-px * uz + pz * ux);
+            if (ao < 0 || ao > comp + 2 || lado > PaisagemConvencoes.MeiaPista) return false;
+            return !(lado < PaisagemConvencoes.MeioCanteiro + 0.2f && ao > PaisagemConvencoes.CanteiroInicio && ao < comp - PaisagemConvencoes.CanteiroFim);
         }
 
         /// <summary>
@@ -1058,6 +1113,15 @@ namespace SmartChainCity.Cidade
             public float[] centro;
             public float angulo;
             public Aquatico aquatico;
+            public Acesso acesso;
+        }
+
+        [Serializable]
+        public class Acesso
+        {
+            public string nome;
+            public float[] de, ate;
+            public float largura, comprimento;
         }
 
         [Serializable]
