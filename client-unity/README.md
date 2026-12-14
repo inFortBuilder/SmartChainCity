@@ -915,10 +915,30 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 `ImoveisRua.cs` desenha as casas dos jogadores nos lotes do street view, como o `imoveis.js` do mapa web.
 
 - **De onde vem:** a lista é do world, por bairro (`GET /v1/world/cities/:code/districts/:order/properties`), com o tipo, o nível e se a casa está pronta. O bairro é o do lote mais perto do avatar. A lista é refeita a cada 60 s ou quando o avatar muda de bairro, e entram as casas a até 250 m.
-- **Modelo:** a Casa T1 vem de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git. A T2 e a T3 usam o mesmo modelo até terem o próprio. O modelo cresce 30% para o pé-direito ficar com uns 3 m. Sem o arquivo, a casa pronta não aparece. A casa em obra é um tapume laranja.
+- **Modelo:** com o SCC Kit do world (`GET /v1/world/building-kit`, ADR-0018), a casa pronta é montada pelo projeto: o do dono (o vigente, que vem em `project` na lista do bairro) ou o pronto do tipo (T1, T2, T3), na frente do lote. As peças são geradas por código (`Obra/MontadorProjeto.cs`), sem modelo de fora. Só se o kit não vier, a casa usa o GLB de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git e cresce 30%. A casa em obra é um tapume laranja.
 - **No lote:** a casa fica na frente do lote, com a fachada a 4 m da divisa e de frente para a rua mais perto. Em lote pequeno, ela encolhe até ocupar 80% dele. A casa tem colisor, então o avatar não a atravessa. Um caminho de concreto de 2,4 m liga a porta à calçada e para no meio-fio.
 - **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados, e o avatar vai para dentro da casa. Para quem não pode entrar, aparece o motivo, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
 - **Dentro:** veja "A casa por dentro" e "A visita", abaixo.
+
+### Modo obra: editar a casa (ADR-0018, fase 1)
+
+`Obra/ModoObra.cs` deixa o dono editar a casa pronta do lote dele, no próprio lugar, com as peças do SCC Kit. O world mede, confere e cobra; o cliente só desenha.
+
+- **Abrir:** de pé no lote da sua casa pronta (T1, T2 ou T3), aparece "O: modo obra". O O abre. O avatar fica parado, e a câmera gira em volta da casa: botão direito arrastando gira, a roda aproxima. O Esc sai.
+- **Forma da casa:** controles deslizantes de largura e profundidade (de 1 a 8 vãos de 3 m) e de andares (de 1 a 6; o gabarito corta). Há botões para a parede, as esquadrias, o telhado (duas águas, quatro águas, laje com platibanda), as telhas e, nas zonas mista e comercial, o térreo comercial. As setas movem a planta de 0,5 em 0,5 m, e Q/E giram de 15 em 15°.
+- **Peças na fachada:** o clique escolhe a célula, que fica marcada em azul. Shift + botão direito troca a forma: parede, pilastra, janelas, sacada, portas, garagem e, no comércio, vitrine e entrada. Ctrl + botão direito troca o material. Alt + botão direito troca o extra: toldo, floreira ou marquise. Os botões Forma, Material e Extra do painel fazem o mesmo. Ctrl+Z e Ctrl+Y desfazem e refazem.
+- **Controle:** a cruz escolhe a célula, LB/RB trocam a fachada, X troca a forma, Y o material, e B sai.
+- **Dia e noite:** o L, ou o botão do painel, mostra a casa ao meio-dia ou às 21 h, só na tela. Parte das janelas acende à noite pelo `JanelasNoite`. Ao sair, o relógio do jogo volta ao que era.
+- **Orçamento:** meio segundo depois de cada mudança, o world orça (`POST .../project/quote`). O painel mostra:
+  - o recuo, a altura, a área e os triângulos, com ✔ ou ✘;
+  - as medidas e o preço do projeto;
+  - quanto a obra cobra: a diferença para a casa atual mais a taxa. Os valores são provisórios.
+
+  A planta fica verde quando cabe no recuo e vermelha quando não cabe, e as divisas do lote aparecem em branco.
+- **Salvar e construir:** "Salvar rascunho" guarda sem cobrar (`PUT .../project/draft`), e o rascunho volta na próxima vez. "Construir…" só fica ativo com tudo ✔. Ele pede confirmação com o valor e cobra em THALER (`POST .../project/build`). A casa nova aparece para todos na próxima leitura do bairro. "Voltar à atual" descarta as mudanças.
+- **Ainda não:** o interior continua o da Casa T1, qualquer que seja o projeto. As peças têm cor lisa, sem textura. Não há LOD nem exportação, que ficam para as fases 3 e 4.
+
+**Testado em 2026-12-14, só fora do Play:** o código compila contra o projeto aberto no Editor (`script run --dry-run`). As quatro casas de teste (T1, T2, T3 e uma loja de 3 andares) montaram, com 414 a 1.288 triângulos, e foram fotografadas. Os cantos da planta no mapa batem com os que o world confere, nas rotações 0°, 30°, 90° e 217,5°. O clique acertou todas as células. **O modo obra ainda não foi aberto no Play com o world desta versão.**
 
 ### A casa por dentro
 

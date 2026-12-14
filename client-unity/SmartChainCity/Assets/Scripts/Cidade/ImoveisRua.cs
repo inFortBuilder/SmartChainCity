@@ -10,12 +10,16 @@
 // - Perto da porta (3,5 m) aparece "Entrar": o E pergunta ao world se pode entrar (GET .../lots/:id/visit; quem
 //   entra é o dono, o morador e os convidados). Liberada, o avatar entra no interior da casa (InteriorCasa.cs); se não,
 //   aparece o motivo.
+// - Com o SCC Kit do world (ADR-0018), a casa é montada pelo projeto: o do dono (o vigente, que vem na lista do bairro)
+//   ou o pronto do tipo, na frente do lote. O modelo de .local/ só fica para quando o kit não vem. O modo obra
+//   (Obra/ModoObra.cs) edita a casa do dono no lugar.
 //
 // PREMISSAS (as da web): casas a até 250 m do avatar; lista refeita a cada 60 s; recuo de 4 m; a porta 1,2 m à frente da
 // fachada; caminho de 2,4 m.
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using SmartChainCity.Obra;
 using SmartChainCity.Servicos;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -39,7 +43,9 @@ namespace SmartChainCity.Cidade
         sealed class Imovel
         {
             public string id, tipo, rotulo, fase;
-            public int lote;
+            public int lote, versao;
+            /// <summary>O projeto vigente da casa (null: o pronto do tipo).</summary>
+            public ProjetoCasa projeto;
         }
 
         /// <summary>Onde a casa fica no lote (coordenadas web): o centro, o rumo da frente, a escala e a porta.</summary>
@@ -86,6 +92,11 @@ namespace SmartChainCity.Cidade
             interior.streetView = streetView;
             interior.celular = FindAnyObjectByType<Celular>();
             interior.materialBase = materialBase;
+            var obra = gameObject.AddComponent<ModoObra>();
+            obra.imoveis = this;
+            obra.cidade = cidade;
+            obra.streetView = streetView;
+            StartCoroutine(KitObra.Ler());
             var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             tapume = new Material(lit) { color = new Color(0.976f, 0.451f, 0.086f) };
             concreto = new Material(lit) { color = new Color(0.812f, 0.792f, 0.761f) };
@@ -128,7 +139,7 @@ namespace SmartChainCity.Cidade
                 var d = (f.lugar.porta - eu).magnitude;
                 if (d < melhor) { melhor = d; perto = f; }
             }
-            var e = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto;
+            var e = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto && !ModoObra.Aberto;
             if (perto != null && e && !perguntando) StartCoroutine(Visitar(perto));
         }
 
@@ -166,6 +177,8 @@ namespace SmartChainCity.Cidade
                     tipo = tipo,
                     rotulo = Json.Texto(p, "label", Tipos.TryGetValue(tipo, out var t) ? t : tipo),
                     fase = Json.Texto(p, "phase", "building"),
+                    versao = (int)Json.Numero(p, "project.version", 0),
+                    projeto = ProjetoCasa.Ler(Json.Em(p, "project.data")),
                 });
             }
             lista = nova;
@@ -183,7 +196,7 @@ namespace SmartChainCity.Cidade
             // Saiu do raio, sumiu ou mudou (ficou pronto, trocou de tipo): tira para refazer.
             var tirar = new List<string>();
             foreach (var kv in feitas)
-                if (!quer.TryGetValue(kv.Key, out var p) || p.fase != kv.Value.imovel.fase || p.tipo != kv.Value.imovel.tipo) tirar.Add(kv.Key);
+                if (!quer.TryGetValue(kv.Key, out var p) || p.fase != kv.Value.imovel.fase || p.tipo != kv.Value.imovel.tipo || p.versao != kv.Value.imovel.versao) tirar.Add(kv.Key);
             foreach (var id in tirar)
             {
                 Destroy(feitas[id].go);
@@ -195,7 +208,9 @@ namespace SmartChainCity.Cidade
                 if (feitas.ContainsKey(kv.Key)) continue;
                 Feita f = null;
                 yield return Montar(kv.Value, x => f = x);
-                if (f != null) feitas[kv.Key] = f;
+                if (f == null) continue;
+                feitas[kv.Key] = f;
+                if (escondido == kv.Value.lote) f.go.SetActive(false);
             }
             montando = false;
         }
@@ -220,6 +235,18 @@ namespace SmartChainCity.Cidade
                 go.transform.SetPositionAndRotation(CidadePittsburg.ParaUnity(lugar.centro.x, y + 1.1f, lugar.centro.y), Quaternion.Euler(0, -lugar.rumo * Mathf.Rad2Deg, 0));
                 go.transform.localScale = new Vector3(10 * lugar.escala, 2.2f, 10 * lugar.escala);
             }
+            else if (ProjetoDa(p) is ProjetoCasa proj)
+            {
+                // A casa pelo projeto (o do dono ou o pronto do tipo), no lugar que o projeto diz.
+                var feita = MontadorProjeto.Montar(proj, transform, $"{p.rotulo} no lote {p.lote}");
+                go = feita.go;
+                MontadorProjeto.Posicionar(go.transform, proj, y);
+                var r = (float)proj.rotacao * Mathf.Deg2Rad;
+                var rumo = Mathf.PI - r; // a frente (−v) fica virada para (sin rumo, cos rumo)
+                var frente = new Vector2(Mathf.Sin(rumo), Mathf.Cos(rumo));
+                var porta = CidadePittsburg.ParaWeb(go.transform.TransformPoint(feita.portaLocal));
+                lugar = new Lugar { centro = new Vector2((float)proj.x, (float)proj.z), rumo = rumo, escala = 1, porta = porta + frente * Porta };
+            }
             else
             {
                 if (gltf == null && !semModelo) yield return Carregar();
@@ -238,7 +265,49 @@ namespace SmartChainCity.Cidade
             }
             var f = new Feita { imovel = p, go = go, lugar = lugar };
             if (p.fase == "ready" && tipoConhecido) f.caminho = CaminhoDeEntrada(lugar, y);
+            if (f.caminho && escondido == p.lote) f.caminho.SetActive(false);
             pronto(f);
+        }
+
+        /// <summary>O projeto da casa: o vigente do dono ou, com o kit lido, o pronto do tipo na frente do lote.</summary>
+        ProjetoCasa ProjetoDa(Imovel p)
+        {
+            if (p.projeto != null) return p.projeto;
+            if (!KitObra.Prontos.TryGetValue(p.tipo, out var j)) return null;
+            var pronto = ProjetoCasa.Ler(j);
+            NaFrente(pronto, p.lote);
+            return pronto;
+        }
+
+        /// <summary>Põe o projeto na frente do lote, de frente para a rua mais perto (a fachada a `Recuo` m da divisa).</summary>
+        public void NaFrente(ProjetoCasa p, int lote)
+        {
+            var anel = Anel(lote);
+            var l = NoLote(anel, RuaPerto(Centro(anel), 80), p.vaosLargura * KitObra.Vao, p.vaosProfundidade * KitObra.Vao);
+            p.x = System.Math.Round(l.centro.x * 2) / 2;
+            p.z = System.Math.Round(l.centro.y * 2) / 2;
+            p.rotacao = System.Math.Round(Mathf.Repeat(180f - l.rumo * Mathf.Rad2Deg, 360f));
+        }
+
+        int escondido = -1;
+
+        /// <summary>Esconde a casa do lote (o modo obra desenha a dele no lugar).</summary>
+        public void Esconder(int lote, bool sim)
+        {
+            escondido = sim ? lote : -1;
+            foreach (var f in feitas.Values)
+                if (f.imovel.lote == lote)
+                {
+                    if (f.go) f.go.SetActive(!sim);
+                    if (f.caminho) f.caminho.SetActive(!sim);
+                }
+        }
+
+        /// <summary>Lê o bairro de novo (depois de uma obra).</summary>
+        public void Recarregar()
+        {
+            listaEm = -999;
+            proximaChecagem = 0;
         }
 
         IEnumerator Carregar()
@@ -397,7 +466,7 @@ namespace SmartChainCity.Cidade
 
         void OnGUI()
         {
-            if (!streetView || !streetView.Ativo || Celular.Aberto || InteriorCasa.Dentro) return;
+            if (!streetView || !streetView.Ativo || Celular.Aberto || InteriorCasa.Dentro || ModoObra.Aberto) return;
             var texto = Aviso ?? (perto != null ? $"Entrar: {perto.imovel.rotulo}" : null);
             if (texto == null) return;
             esc = Mathf.Max(1f, Screen.height / 820f);
