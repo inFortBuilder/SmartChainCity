@@ -472,6 +472,7 @@ namespace SmartChainCity.Cidade
             if (id == "moradia" && aba != null) abaCasa = aba;
             if (id == "mercado" && aba != null) abaMercado = aba;
             if (id == "fazenda" && aba != null) abaFazenda = aba;
+            if (id == "carro" && aba != null) abaCarro = aba;
         }
 
         void Abrir(string id)
@@ -480,7 +481,7 @@ namespace SmartChainCity.Cidade
             conversa = null;
             rolagem = Vector2.zero;
             if (id == "carteira" && sessao && sessao.Logado) sessao.Recarregar();
-            if (id == "carro" && carroJogador) carroJogador.Atualizar();
+            if (id == "carro") AbrirCarro();
             if (id == "trabalho") StartCoroutine(turno.Atualizar(sessao));
             if (id == "moradia") AbrirMoradia();
             if (id == "mercado") AbrirMercado();
@@ -583,41 +584,6 @@ namespace SmartChainCity.Cidade
                 Fechar();
                 streetView.Sair();
             }
-        }
-
-        /// <summary>O app Carro: os carros da conta (game-core), "Chamar" e a situação do carro na rua.</summary>
-        void CarroApp(Rect a)
-        {
-            var y = Cabecalho(a, "Carro");
-            if (!Logado(a, ref y)) return;
-            var c = carroJogador;
-            if (!c)
-            {
-                GUI.Label(new Rect(a.x, y, a.width, 40), "Sem o carro nesta cena.", mudo);
-                return;
-            }
-            if (c.Dirigindo || c.Estacionado)
-            {
-                var r = new Rect(a.x, y, a.width, 56);
-                GUI.Box(r, GUIContent.none, cartao);
-                GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 20), c.Atual?.rotulo ?? "Meu carro", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
-                GUI.Label(new Rect(r.x + 14, r.y + 30, r.width - 28, 20), c.Dirigindo ? $"Dirigindo · {Mathf.Abs(c.Velocidade) * 3.6f:0} km/h" : "Estacionado: chegue perto e aperte E", mudo);
-                y += 64;
-            }
-            if (c.Ocupado) GUI.Label(new Rect(a.x, y, a.width, 20), "Lendo...", mudo);
-            foreach (var v in c.Veiculos)
-            {
-                var r = new Rect(a.x, y, a.width, 50);
-                GUI.Box(r, GUIContent.none, cartao);
-                GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 20), v.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold });
-                GUI.Label(new Rect(r.x + 14, r.y + 26, r.width - 28, 18), v.estado == "ok" ? "em dia" : v.estado, mudo);
-                y += 56;
-            }
-            GUI.enabled = !c.Ocupado && !c.Dirigindo;
-            if (GUI.Button(new Rect(a.x, y + 4, a.width, 36), c.Estacionado ? "Chamar de novo" : "Chamar meu carro", botao)) c.Chamar();
-            GUI.enabled = true;
-            y += 48;
-            if (!string.IsNullOrEmpty(c.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), c.Mensagem, texto);
         }
 
         /// <summary>
