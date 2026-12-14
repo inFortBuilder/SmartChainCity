@@ -729,11 +729,16 @@ O `RegiaoCidade.cs` também lê o `rural.json` (`tools/scc-builder/bin/city-rura
 - **Desempenho:** só o andar onde o avatar está fica ligado, com as luzes, os móveis e os atendentes. Os atendentes de um andar nascem na primeira visita.
 - **Placas:** `TextMesh` com a fonte embutida e o shader `SmartChainCity/TextoMundo` (`Assets/Shaders`). O shader de texto da fonte desenha por cima de tudo.
 
-**App da Prefeitura** (no celular, `CelularPrefeitura.cs`, com os dados em `ServicosPrefeitura.cs`):
+**App da Prefeitura** (no celular, `CelularPrefeitura.cs`, com os dados em `ServicosPrefeitura.cs`; as abas de impostos em `CelularImpostos.cs` e `Impostos.cs`). As abas ficam em duas linhas: os atendimentos em cima, os impostos embaixo.
 
 - **Serviços:** os protocolos pedidos nos guichês, com a etapa (recebido, em análise, concluído) e o detalhe com a linha do tempo, o guichê e o atendente. O andamento é simulado pelo tempo: em análise 2 min depois do pedido, concluído 8 min depois.
 - **Agendar:** o órgão, o serviço, o dia (os próximos 7 dias úteis), o horário (8h às 16h30, de 30 em 30 min; os ocupados apagados) e a confirmação, com o código e o andar.
 - **Agenda:** os atendimentos marcados, com o cancelamento. No dia, o guichê do órgão mostra o horário marcado e atende na hora ("Ser atendido agora"); o agendamento vira protocolo.
+- **Impostos (E2.6):** as contas do world (`GET /v1/world/me/taxes`): o PT do lote vazio, o IPTU do lote com imóvel e, nos prédios, o IPTU e o condomínio da unidade.
+  - **Resumo:** o total a pagar, em vermelho quando há atraso, e "Pagar tudo" com confirmação em dois toques (`POST /v1/world/me/taxes/pay`). Os avisos mudam com o atraso: multa, lote travado aos 90 dias e leilão aos 120 dias.
+  - **Contas:** as pendentes primeiro (a mais atrasada no topo), depois as 12 pagas mais novas, com o valor, a multa, o selo (atraso, a vencer, paga), o lote, a data e "Ver no mapa". No fim, as regras.
+- **Leilões:** os leilões abertos (`GET /v1/world/auctions`), com o lote, a dívida, o maior lance, o número de lances e o tempo que falta. O selo mostra "Você lidera" ou "Seu lote". O lance (`POST /v1/world/auctions/:id/bids`) é o mínimo ou 10% acima, com confirmação; no próprio lote não há botão, e sim o aviso de que pagar os impostos cancela o leilão.
+- **Ver no mapa:** fecha o celular, sai do street view e mostra o lote com a ficha aberta.
 - **Onde fica:** no aparelho (PlayerPrefs, o localStorage no navegador), por conta (a carteira, ou "convidado"). Quando os serviços do jogo tiverem a Prefeitura, o registro passa para o servidor com a mesma forma.
 
 `MontarPredio.cs` (Editor) liga ao prédio:

@@ -473,6 +473,12 @@ namespace SmartChainCity.Cidade
             if (id == "mercado" && aba != null) abaMercado = aba;
             if (id == "fazenda" && aba != null) abaFazenda = aba;
             if (id == "carro" && aba != null) abaCarro = aba;
+            if (id == "prefeitura" && (aba == "impostos" || aba == "leiloes"))
+            {
+                abaPref = aba == "impostos" ? 3 : 4;
+                prefDetalhe = null;
+                AbrirImpostos();
+            }
         }
 
         void Abrir(string id)

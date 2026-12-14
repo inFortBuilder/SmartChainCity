@@ -5,6 +5,7 @@
 // - Agendar: o órgão, o serviço, o dia (os próximos dias úteis), o horário (os livres) e a confirmação, com o código e
 //   o andar do órgão.
 // - Agenda: os agendamentos marcados, com o cancelamento; no dia, o guichê do andar atende na hora (prioridade).
+// - Impostos e Leilões: as contas do PT e do IPTU, o pagamento e os leilões de lotes inadimplentes (CelularImpostos.cs).
 //
 // PREMISSAS: o visual dos outros apps (modo escuro do iOS): título grande, abas segmentadas, cartões arredondados, as
 // etapas em pílulas coloridas (azul, laranja, verde), botões azuis; os horários em grade de 3 colunas.
@@ -61,19 +62,26 @@ namespace SmartChainCity.Cidade
         {
             EstilosPrefeitura();
             var y = Cabecalho(a, "Prefeitura");
-            // As abas, como o controle segmentado do iOS.
-            var abas = new[] { "Serviços", "Agendar", "Agenda" };
-            var wAba = (a.width - 4) / abas.Length;
-            GUI.Box(new Rect(a.x, y - 2, a.width, 30), GUIContent.none, cartao);
+            // As abas, como o controle segmentado do iOS, em duas linhas: os atendimentos e os impostos.
+            var abas = new[] { "Serviços", "Agendar", "Agenda", "Impostos", "Leilões" };
             for (var i = 0; i < abas.Length; i++)
-                if (GUI.Button(new Rect(a.x + 2 + i * wAba, y, wAba, 26), abas[i], i == abaPref ? segAtivo : segInativo))
+            {
+                var linha = i < 3 ? 0 : 1;
+                var n = linha == 0 ? 3 : 2;
+                var k = linha == 0 ? i : i - 3;
+                var wAba = (a.width - 4) / n;
+                var yl = y + linha * 32;
+                if (k == 0) GUI.Box(new Rect(a.x, yl - 2, a.width, 30), GUIContent.none, cartao);
+                if (GUI.Button(new Rect(a.x + 2 + k * wAba, yl, wAba, 26), abas[i], i == abaPref ? segAtivo : segInativo))
                 {
                     abaPref = i;
                     prefDetalhe = null;
                     rolagem = Vector2.zero;
                     if (i == 1 && agFeito != null) { agPasso = 0; agFeito = null; }
+                    if (i >= 3) AbrirImpostos();
                 }
-            y += 38;
+            }
+            y += 70;
             var resto = new Rect(a.x, y, a.width, a.yMax - y);
             switch (abaPref)
             {
@@ -83,6 +91,8 @@ namespace SmartChainCity.Cidade
                     break;
                 case 1: Agendar(resto); break;
                 case 2: Agenda(resto); break;
+                case 3: AbaImpostos(resto); break;
+                case 4: AbaLeiloes(resto); break;
             }
         }
 
