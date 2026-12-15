@@ -778,7 +778,6 @@ export default {
   'Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa.':
     'Projects built in the city. Copying brings the shape and the pieces to your lot, free of charge: then quote, save or build.',
   'Mais projetos': 'More projects',
-  Fechar: 'Close',
   'Carregando…': 'Loading…',
   'Nenhum projeto construído na cidade ainda.': 'No projects built in the city yet.',
   'A galeria não veio do world: ^1': 'The gallery did not come from the world: ^1',
@@ -789,4 +788,27 @@ export default {
   'Copiar para o meu lote': 'Copy to my lot',
   'Projeto do lote ^1 copiado. Nada foi cobrado.':
     'Project from lot ^1 copied. Nothing was charged.',
+  // Biblioteca do editor de projetos (fase 4)
+  Biblioteca: 'Library',
+  'Janelas e paredes': 'Windows and walls',
+  'Portas e vitrines': 'Doors and shopfronts',
+  'Toldos e floreiras': 'Awnings and planters',
+  Telhados: 'Roofs',
+  Paredes: 'Walls',
+  'Projetos prontos': 'Ready-made projects',
+  'Casa T1': 'House T1',
+  'Casa T2': 'House T2',
+  'Casa T3': 'House T3',
+  Loja: 'Shop',
+  Prédio: 'Building',
+  'Não vale na zona deste lote.': "Not allowed in this lot's zone.",
+  'Só no térreo: escolha uma célula do andar 0.': 'Ground floor only: pick a cell on floor 0.',
+  'Só a partir do 1º andar.': 'From the 1st floor up only.',
+  'Só nas zonas mista e comercial.': 'Mixed and commercial zones only.',
+  'Vai na célula escolhida: ^1, andar ^2, vão ^3. Clique na casa para escolher outra.':
+    'Goes in the selected cell: ^1, floor ^2, bay ^3. Click the house to pick another.',
+  'Vale para o prédio inteiro.': 'Applies to the whole building.',
+  'Troca o projeto inteiro e mantém a posição no lote.':
+    'Replaces the whole project and keeps its position on the lot.',
+  'Projeto pronto aplicado. Nada foi cobrado.': 'Ready-made project applied. Nothing was charged.',
 };

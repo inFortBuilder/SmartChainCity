@@ -14,6 +14,8 @@
  *   "Salvar rascunho" grava sem cobrar; "Construir…" cobra em THALER, com confirmação.
  * - Exporta o GLB da casa (para ver em outro programa) e o JSON do projeto; abre um JSON salvo.
  * - Galeria (fase 4): os projetos construídos na cidade, com miniatura; "Copiar" traz um deles para o lote, sem cobrar.
+ * - Biblioteca (fase 4): o catálogo do kit em cartões com miniatura; o clique põe a peça na célula escolhida, troca o
+ *   estilo do prédio ou começa de um projeto pronto. Nada é cobrado até construir.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -21,6 +23,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { aplicarNoDom, locale, t } from '../i18n/index.js';
 import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
+import { amostraDo, CAMPO_PREDIO, GRUPOS, itensDo } from './biblioteca.js';
 import { criarMiniaturista } from './miniatura.js';
 import { criarMundo } from './mundo.js';
 import {
@@ -615,6 +618,143 @@ function cartaoGaleria(g) {
   return cartao;
 }
 
+// ------------------------------------------------------------------ biblioteca (fase 4)
+
+const biblioteca = { aba: 'fachada', miniaturas: null, fotos: new Map() };
+
+const nomeAba = (id) =>
+  ({
+    fachada: t('Janelas e paredes'),
+    terreo: t('Portas e vitrines'),
+    extra: t('Toldos e floreiras'),
+    cobertura: t('Telhados'),
+    parede: t('Paredes'),
+    esquadria: t('Esquadrias'),
+    telha: t('Telhas'),
+    pronto: t('Projetos prontos'),
+  })[id];
+
+const nomePronto = (id) =>
+  ({ t1: t('Casa T1'), t2: t('Casa T2'), t3: t('Casa T3'), loja: t('Loja'), predio: t('Prédio') })[
+    id
+  ] ?? id;
+
+const motivoBloqueio = (m) =>
+  ({
+    zona: t('Não vale na zona deste lote.'),
+    terreo: t('Só no térreo: escolha uma célula do andar 0.'),
+    andar: t('Só a partir do 1º andar.'),
+    comercio: t('Só nas zonas mista e comercial.'),
+  })[m] ?? '';
+
+async function abrirBiblioteca() {
+  const b = el('biblioteca');
+  b.hidden = !b.hidden;
+  if (b.hidden) return;
+  biblioteca.miniaturas ??= criarMiniaturista(200, 150);
+  await biblioteca.miniaturas.prontas();
+  desenharBiblioteca();
+}
+
+function desenharBiblioteca() {
+  el('biblioteca-abas').replaceChildren(
+    ...GRUPOS.map((g) => {
+      const botao = document.createElement('button');
+      botao.className = 'btn';
+      botao.classList.toggle('ativa', g.id === biblioteca.aba);
+      botao.textContent = nomeAba(g.id);
+      botao.addEventListener('click', () => {
+        biblioteca.aba = g.id;
+        desenharBiblioteca();
+      });
+      return botao;
+    })
+  );
+  const itens = itensDo(biblioteca.aba, { zona: zona(), andar: estado.sel.andar });
+  el('biblioteca-lista').replaceChildren(...itens.map(cartaoBiblioteca));
+  atualizarBiblioteca();
+}
+
+function cartaoBiblioteca(item) {
+  const botao = document.createElement('button');
+  botao.className = 'item';
+  botao.dataset.id = item.id;
+  const chave = `${item.grupo}:${item.id}`;
+  if (!biblioteca.fotos.has(chave)) {
+    const amostra = amostraDo(item);
+    const perto = item.grupo === 'pronto' ? {} : { lado: 0.1, folga: 0.6 };
+    biblioteca.fotos.set(chave, amostra ? biblioteca.miniaturas.foto(amostra, perto) : null);
+  }
+  const img = document.createElement('img');
+  img.alt = '';
+  const url = biblioteca.fotos.get(chave);
+  if (url) img.src = url;
+  const nome = document.createElement('span');
+  nome.textContent = item.grupo === 'pronto' ? nomePronto(item.id) : item.rotulo;
+  botao.append(img, nome);
+  if (item.custoCentavos) {
+    const custo = document.createElement('span');
+    custo.className = 'fraco';
+    custo.textContent = `${thaler(item.custoCentavos)} THALER`;
+    botao.append(custo);
+  }
+  botao.addEventListener('click', () => usarDaBiblioteca(item));
+  return botao;
+}
+
+/** Acende o item que o projeto usa agora e apaga o que a célula escolhida não aceita, sem redesenhar os cartões. */
+function atualizarBiblioteca() {
+  if (el('biblioteca').hidden || !estado.projeto) return;
+  const p = estado.projeto;
+  const s = estado.sel;
+  const grupo = GRUPOS.find((g) => g.id === biblioteca.aba);
+  el('biblioteca-alvo').textContent =
+    grupo.alvo === 'celula'
+      ? t(
+          'Vai na célula escolhida: ^1, andar ^2, vão ^3. Clique na casa para escolher outra.',
+          nomeLado(s.lado),
+          s.andar,
+          s.vao + 1
+        )
+      : grupo.alvo === 'predio'
+        ? t('Vale para o prédio inteiro.')
+        : t('Troca o projeto inteiro e mantém a posição no lote.');
+  const c = celulaEm(p, s.lado, s.andar, s.vao);
+  const atual =
+    grupo.id === 'extra'
+      ? c?.extra
+      : grupo.alvo === 'celula'
+        ? (c?.peca ?? 'parede_lisa')
+        : grupo.alvo === 'predio'
+          ? p[CAMPO_PREDIO[grupo.id]]
+          : null;
+  const itens = itensDo(grupo.id, { zona: zona(), andar: s.andar });
+  for (const botao of el('biblioteca-lista').children) {
+    const item = itens.find((i) => i.id === botao.dataset.id);
+    botao.disabled = !item?.permitido;
+    botao.title = item?.permitido ? '' : motivoBloqueio(item?.motivo);
+    botao.classList.toggle('atual', botao.dataset.id === atual);
+  }
+}
+
+function usarDaBiblioteca(item) {
+  if (!item.permitido) return;
+  const grupo = GRUPOS.find((g) => g.id === item.grupo);
+  if (grupo.alvo === 'celula') {
+    const c = celulaEm(estado.projeto, estado.sel.lado, estado.sel.andar, estado.sel.vao);
+    if (item.grupo === 'extra') porNaCelula('extra', c?.extra === item.id ? '' : item.id);
+    else porNaCelula('peca', item.id === 'parede_lisa' ? '' : item.id);
+  } else if (grupo.alvo === 'predio') {
+    mudar((p) => (p[CAMPO_PREDIO[item.grupo]] = item.id));
+  } else {
+    const novo = copiarDaGaleria(estado.projeto, kit.prontos[item.id]);
+    if (!novo) return;
+    mudar((atual) => Object.assign(atual, novo));
+    enquadrar();
+    avisar(t('Projeto pronto aplicado. Nada foi cobrado.'), 4);
+  }
+}
+
 // ------------------------------------------------------------------ tela
 
 const el = (id) => document.getElementById(id);
@@ -722,6 +862,7 @@ function painelProjeto() {
   el('btn-desfazer').disabled = !estado.desfazer.length;
   el('btn-refazer').disabled = !estado.refazer.length;
   el('triangulos').textContent = t('^1 triângulos na casa', casa?.triangulos ?? 0);
+  atualizarBiblioteca();
 }
 
 function linhaChecagem(c) {
@@ -968,6 +1109,8 @@ function ligar() {
   el('btn-cancelar').addEventListener('click', fecharConfirmacao);
   el('btn-glb').addEventListener('click', exportarGlb);
   el('btn-galeria').addEventListener('click', abrirGaleria);
+  el('btn-biblioteca').addEventListener('click', abrirBiblioteca);
+  el('btn-biblioteca-fechar').addEventListener('click', () => (el('biblioteca').hidden = true));
   el('btn-galeria-mais').addEventListener('click', maisGaleria);
   el('btn-galeria-fechar').addEventListener('click', () => (el('galeria').hidden = true));
   el('btn-json').addEventListener('click', exportarJson);

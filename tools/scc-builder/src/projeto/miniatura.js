@@ -19,8 +19,11 @@ export function criarMiniaturista(largura = 240, altura = 180) {
   cena.add(espelho);
   const camera = new THREE.PerspectiveCamera(35, largura / altura, 0.1, 1000);
 
-  /** A miniatura do projeto, como data URL PNG (ou null sem WebGL). */
-  function foto(p) {
+  /**
+   * A miniatura do projeto, como data URL PNG (ou null sem WebGL). A biblioteca pede `lado` e `folga` menores: a
+   * amostra de uma peça é uma casinha de um vão, que precisa ser vista de perto e quase de frente.
+   */
+  function foto(p, { lado = 0.45, folga = 2 } = {}) {
     if (!renderer) {
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -33,10 +36,10 @@ export function criarMiniaturista(largura = 240, altura = 180) {
     // A planta no centro e sem giro: a miniatura mostra a casa, não o lote.
     const r = montar({ ...p, x: 0, z: 0, rotacao: 0 });
     espelho.add(r.grupo);
-    const raio = Math.max(r.largura, r.profundidade, r.altura) * 0.75 + 2;
+    const raio = Math.max(r.largura, r.profundidade, r.altura) * 0.75 + folga;
     const dist = raio / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     // A frente da casa fica em -z no jogo, que o espelho leva para +z.
-    camera.position.set(-dist * 0.45, r.altura * 0.55 + dist * 0.35, dist * 0.85);
+    camera.position.set(-dist * lado, r.altura * 0.55 + dist * 0.35, dist * 0.85);
     camera.lookAt(0, r.altura * 0.45, 0);
     renderer.render(cena, camera);
     const url = renderer.domElement.toDataURL('image/png');

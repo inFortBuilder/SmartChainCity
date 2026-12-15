@@ -788,7 +788,6 @@ export default {
   'Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa.':
     'Proyectos construidos en la ciudad. Copiar trae la forma y las piezas a tu lote, sin cobrar: después, cotiza, guarda o construye.',
   'Mais projetos': 'Más proyectos',
-  Fechar: 'Cerrar',
   'Carregando…': 'Cargando…',
   'Nenhum projeto construído na cidade ainda.':
     'Todavía no hay proyectos construidos en la ciudad.',
@@ -800,4 +799,28 @@ export default {
   'Copiar para o meu lote': 'Copiar a mi lote',
   'Projeto do lote ^1 copiado. Nada foi cobrado.':
     'Proyecto del lote ^1 copiado. No se cobró nada.',
+  // Biblioteca do editor de projetos (fase 4)
+  Biblioteca: 'Biblioteca',
+  'Janelas e paredes': 'Ventanas y paredes',
+  'Portas e vitrines': 'Puertas y escaparates',
+  'Toldos e floreiras': 'Toldos y jardineras',
+  Telhados: 'Techos',
+  Paredes: 'Paredes',
+  'Projetos prontos': 'Proyectos listos',
+  'Casa T1': 'Casa T1',
+  'Casa T2': 'Casa T2',
+  'Casa T3': 'Casa T3',
+  Loja: 'Tienda',
+  Prédio: 'Edificio',
+  'Não vale na zona deste lote.': 'No vale en la zona de este lote.',
+  'Só no térreo: escolha uma célula do andar 0.':
+    'Solo en la planta baja: elija una celda del piso 0.',
+  'Só a partir do 1º andar.': 'Solo a partir del 1.er piso.',
+  'Só nas zonas mista e comercial.': 'Solo en las zonas mixta y comercial.',
+  'Vai na célula escolhida: ^1, andar ^2, vão ^3. Clique na casa para escolher outra.':
+    'Va en la celda elegida: ^1, piso ^2, vano ^3. Haga clic en la casa para elegir otra.',
+  'Vale para o prédio inteiro.': 'Vale para todo el edificio.',
+  'Troca o projeto inteiro e mantém a posição no lote.':
+    'Cambia todo el proyecto y mantiene la posición en el lote.',
+  'Projeto pronto aplicado. Nada foi cobrado.': 'Proyecto listo aplicado. No se cobró nada.',
 };
