@@ -696,8 +696,6 @@ export default {
   'Rotação (°)': 'Rotación (°)',
   'SCC Builder — editor de projetos de casa': 'SCC Builder — editor de proyectos de casa',
   'Salvar rascunho': 'Guardar borrador',
-  'Setas movem a planta (0,5 m) e Q/E giram (15°).':
-    'Las flechas mueven la planta (0,5 m) y Q/E la giran (15°).',
   Telhado: 'Techo',
   Telhas: 'Tejas',
   Térreo: 'Planta baja',
@@ -823,4 +821,10 @@ export default {
   'Troca o projeto inteiro e mantém a posição no lote.':
     'Cambia todo el proyecto y mantiene la posición en el lote.',
   'Projeto pronto aplicado. Nada foi cobrado.': 'Proyecto listo aplicado. No se cobró nada.',
+  // Seleção do editor de projetos
+  'Setas movem a planta (0,5 m) e Q/E giram (15°). Shift + setas anda entre as células.':
+    'Las flechas mueven la planta (0,5 m) y Q/E la giran (15°). Shift + flechas recorre las celdas.',
+  térreo: 'planta baja',
+  '^1º andar': 'piso ^1',
+  'vão ^1': 'vano ^1',
 };
