@@ -215,6 +215,36 @@ body.projeto {
   font-size: 0.85rem;
 }
 
+/* Render (path tracing): a tela inteira, com a barra de progresso embaixo. */
+.render {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+}
+
+.render[hidden] {
+  display: none;
+}
+
+.render canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.render-barra {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-lg);
+}
+
 /* O rótulo da célula escolhida, preso ao topo dela; não pega o clique, que é da cena. */
 .rotulo-sel {
   position: absolute;

@@ -58,6 +58,7 @@
           Refazer
         </button>
         <button id="btn-biblioteca" class="btn" data-t="Biblioteca">Biblioteca</button>
+        <button id="btn-render" class="btn btn-primary" data-t="Renderizar">Renderizar</button>
         <button id="btn-noite" class="btn" data-t="Ver à noite">Ver à noite</button>
         <a class="btn" href="./index.html" data-t="Conversor de modelos">Conversor de modelos</a>
       </div>
@@ -231,6 +232,17 @@
           <button id="btn-confirmar" class="btn btn-primary" data-t="Construir">Construir</button>
           <button id="btn-cancelar" class="btn" data-t="Cancelar">Cancelar</button>
         </div>
+      </div>
+    </div>
+
+    <div id="render" class="render" hidden>
+      <canvas id="render-tela"></canvas>
+      <div class="glass render-barra">
+        <span id="render-info" class="info"></span>
+        <button id="btn-render-png" class="btn" data-t="Baixar imagem (PNG)">
+          Baixar imagem (PNG)
+        </button>
+        <button id="btn-render-fechar" class="btn" data-t="Fechar">Fechar</button>
       </div>
     </div>
 
