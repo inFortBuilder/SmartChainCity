@@ -57,6 +57,7 @@
         >
           Refazer
         </button>
+        <button id="btn-biblioteca" class="btn" data-t="Biblioteca">Biblioteca</button>
         <button id="btn-noite" class="btn" data-t="Ver à noite">Ver à noite</button>
         <a class="btn" href="./index.html" data-t="Conversor de modelos">Conversor de modelos</a>
       </div>
@@ -152,6 +153,14 @@
       <section class="vista">
         <canvas id="cena"></canvas>
         <div id="aviso" class="aviso" hidden></div>
+        <div id="biblioteca" class="glass biblioteca" hidden>
+          <div class="biblioteca-topo">
+            <div id="biblioteca-abas" class="abas"></div>
+            <button id="btn-biblioteca-fechar" class="btn" data-t="Fechar">Fechar</button>
+          </div>
+          <p id="biblioteca-alvo" class="info fraco"></p>
+          <div id="biblioteca-lista" class="biblioteca-lista"></div>
+        </div>
       </section>
 
       <aside class="glass painel">

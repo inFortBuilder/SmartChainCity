@@ -9,6 +9,16 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Biblioteca de elementos no editor de projetos** (botão "Biblioteca"): uma
+  gaveta sobre a vista 3D com o catálogo do SCC Kit em cartões com miniatura e
+  preço, por aba (janelas e paredes, portas e vitrines, toldos e floreiras,
+  telhados, paredes, esquadrias, telhas e projetos prontos). O clique põe a
+  peça na célula escolhida, troca o estilo do prédio inteiro ou começa de um
+  projeto pronto, mantendo a posição no lote; nada é cobrado até construir. O
+  que a zona do lote ou o andar da célula não aceitam fica apagado, com o
+  motivo. Em português, inglês e espanhol. Os modelos grátis da Unity Asset
+  Store ficaram de fora pela EULA; os candidatos CC0 para peças realistas estão
+  em `docs/05-BIBLIOTECA_CC0.md`.
 - **Texturas do kit** (ADR-0018, fase 4): reboco, tijolo, concreto, madeira e
   as duas telhas ganham textura CC0 do Poly Haven (512 px, em
   `public/kit/texturas`, com as fontes no `LICENCAS.md`), repetida por metro.
