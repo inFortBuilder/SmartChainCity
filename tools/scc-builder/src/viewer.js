@@ -47,6 +47,10 @@ export class StudioViewer {
     this.renderMode = 'shaded';
     this.disposed = false;
 
+    /** O editor que está com a cena (o de projetos), ou null quando ela é do conversor. */
+    this.modo = null;
+    this.antesDoModo = null;
+
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDownAt = null;
@@ -210,7 +214,8 @@ export class StudioViewer {
   }
 
   #pick(event) {
-    if (!this.currentModel) return;
+    // No modo externo (editor de projetos) o clique é do editor, que escolhe a célula da fachada.
+    if (this.modo || !this.currentModel) return;
 
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -272,6 +277,59 @@ export class StudioViewer {
     }
 
     this.renderer.render(this.scene, this.camera);
+    this.modo?.aCadaQuadro?.();
+  }
+
+  // ── Modo externo (editor de projetos) ──────────────────────────────────
+
+  /**
+   * Entrega a cena a outro editor (o de projetos, ADR-0018) sem trocar de página: esconde o modelo do conversor, a
+   * grade, os eixos e as luzes de estúdio, tira o tone mapping e o ambiente de estúdio (as cores do kit são as do
+   * jogo), passa os botões do mouse ao editor e põe a raiz dele na cena. Sair devolve tudo como estava.
+   *
+   * @param {{ raiz: THREE.Object3D, botoes?: object, enquadrar?: () => void, enquadrarSelecao?: () => void,
+   *   aCadaQuadro?: () => void }} modo
+   */
+  ativarModo(modo) {
+    if (this.modo) this.desativarModo();
+    this.antesDoModo = {
+      grade: this.grid.visible,
+      eixos: this.axes.visible,
+      luzes: this.lights.visible,
+      fundo: this.scene.background,
+      ambiente: this.scene.environment,
+      toneMapping: this.renderer.toneMapping,
+      botoes: { ...this.orbit.mouseButtons },
+      modelo: this.currentModel?.visible,
+    };
+    this.modo = modo;
+    this.gizmo.detach();
+    this.selectionBox.visible = false;
+    this.grid.visible = false;
+    this.axes.visible = false;
+    this.lights.visible = false;
+    this.scene.environment = null;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    if (this.currentModel) this.currentModel.visible = false;
+    if (modo.botoes) Object.assign(this.orbit.mouseButtons, modo.botoes);
+    this.scene.add(modo.raiz);
+    modo.raiz.visible = true;
+  }
+
+  desativarModo() {
+    const a = this.antesDoModo;
+    if (!this.modo || !a) return;
+    this.modo.raiz.visible = false;
+    this.grid.visible = a.grade;
+    this.axes.visible = a.eixos;
+    this.lights.visible = a.luzes;
+    this.scene.background = a.fundo;
+    this.scene.environment = a.ambiente;
+    this.renderer.toneMapping = a.toneMapping;
+    Object.assign(this.orbit.mouseButtons, a.botoes);
+    if (this.currentModel) this.currentModel.visible = a.modelo ?? true;
+    this.modo = null;
+    this.antesDoModo = null;
   }
 
   // ── Modelo ─────────────────────────────────────────────────────────────
@@ -331,11 +389,13 @@ export class StudioViewer {
 
   /** Enquadra o modelo inteiro — o "ambiente". */
   frameCamera() {
+    if (this.modo?.enquadrar) return this.modo.enquadrar();
     this.frameObject(this.currentModel, { adjustScene: true });
   }
 
   /** Enquadra apenas o objeto informado (ou a seleção atual). */
   frameSelection() {
+    if (this.modo?.enquadrarSelecao) return this.modo.enquadrarSelecao();
     const alvo = this.selectedObject ?? this.currentModel;
 
     return this.frameObject(alvo, { padding: 2.1 });
@@ -1009,7 +1069,10 @@ export class StudioViewer {
       boundaryEdges: 0,
     };
 
-    if (!this.currentModel) return empty;
+    // O modo Projeto mede o prédio montado, que não é o modelo do conversor.
+    const alvo = options.object ?? this.currentModel;
+
+    if (!alvo) return empty;
 
     const unitInMeters = options.unitInMeters ?? 1;
 
@@ -1024,9 +1087,9 @@ export class StudioViewer {
     const worldMatrix = new THREE.Matrix4();
     const temp = new THREE.Vector3();
 
-    this.currentModel.updateMatrixWorld(true);
+    alvo.updateMatrixWorld(true);
 
-    this.currentModel.traverse((child) => {
+    alvo.traverse((child) => {
       if (!child.isMesh || !child.geometry) return;
 
       const geometry = child.geometry;
@@ -1060,7 +1123,7 @@ export class StudioViewer {
       if (manifold.boundaryEdges > 0) boundaryEdges += manifold.boundaryEdges;
     });
 
-    const box = new THREE.Box3().setFromObject(this.currentModel);
+    const box = new THREE.Box3().setFromObject(alvo);
     const size = box.getSize(new THREE.Vector3());
 
     return {

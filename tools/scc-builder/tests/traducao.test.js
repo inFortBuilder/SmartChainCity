@@ -50,7 +50,8 @@ function chavesDoCodigo() {
     }
   }
 
-  for (const pagina of ['index.html', 'projeto.html']) {
+  // O editor de prédios mora no index.html (modo Projeto); projeto.html só redireciona.
+  for (const pagina of ['index.html']) {
     const html = readFileSync(join(raiz, pagina), 'utf8');
     for (const m of html.matchAll(/data-t(?:-html|-title|-aria|-placeholder)?="([^"]*)"/g)) {
       chaves.set(decodificarHtml(m[1]), pagina);

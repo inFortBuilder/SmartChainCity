@@ -9,6 +9,15 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Um ambiente 3D só:** o editor de prédios passou a morar no ambiente do
+  conversor (`index.html`), como modo Projeto. O botão "Editor de prédios" no
+  topo troca de modo, e "Conversor de modelos" volta. Os dois modos usam a mesma
+  câmera, as mesmas vistas (isométrica, topo, frente, lado), o zoom, o
+  enquadrar (F) e o HUD de vértices, triângulos e medidas, que no modo Projeto
+  medem o prédio. No lugar da árvore de malhas fica a hierarquia do prédio:
+  fachada › andar › vãos, e o clique num vão escolhe a célula. O modelo do
+  conversor fica guardado enquanto se edita o prédio. `projeto.html` (o link
+  que o jogo abre) redireciona com o lote e o token.
 - **Botão "Renderizar" no editor de projetos:** path tracing na GPU
   (three-gpu-pathtracer, MIT), com luz global, sombras suaves e reflexos,
   iluminado por um céu HDRI CC0 do Poly Haven (`public/kit/ceu`). A imagem

@@ -1,6 +1,8 @@
 import './style.css';
 import { aplicarNoDom, locale, t } from './i18n/index.js';
+import * as THREE from 'three';
 import { StudioViewer } from './viewer.js';
+import { ambiente, editorProjeto } from './projeto/ambiente.js';
 import { ACCEPT_ATTRIBUTE, EXPORT_FORMATS, ModelConverter } from './converter.js';
 import { apiClient } from './api/client.js';
 import { filesFromDrop, pickMainModel } from './utils/assets.js';
@@ -347,7 +349,8 @@ document
 // 5. ESTATÍSTICAS HUD
 // ============================================================
 function refreshStats() {
-  const s = viewer.getStats();
+  // No modo Projeto, o HUD mede o prédio montado pelo editor.
+  const s = viewer.modo ? viewer.getStats({ object: editorProjeto.predio() }) : viewer.getStats();
 
   if (statVerts) statVerts.textContent = formatCount(s.vertices);
   if (statTris) statTris.textContent = formatCount(s.triangles);
@@ -1103,6 +1106,8 @@ aplicarNoDom();
 renderIcons();
 
 setTimeout(() => {
+  // A boas-vindas é do conversor; quem chega pelo jogo (modo Projeto) já sabe o que veio fazer.
+  if (viewer.modo) return;
   showToast(
     t(
       'Bem-vindo ao SCC Builder! Selecione um software de origem ou carregue um modelo de exemplo.'
@@ -1195,6 +1200,9 @@ document.addEventListener('keydown', (event) => {
   }
 
   const ctrl = event.ctrlKey || event.metaKey;
+
+  // No modo Projeto, Q/E, Ctrl+Z, Esc e as setas são do editor; ficam as vistas (1–4), o enquadrar (F) e a ajuda.
+  if (viewer.modo && (ctrl || !/^[1-4f?]$/i.test(event.key))) return;
 
   if (ctrl && event.key.toLowerCase() === 'z' && !event.shiftKey) {
     event.preventDefault();
@@ -1595,7 +1603,9 @@ async function exportToMap() {
       t('Tamanho: ^1 → ^2 (limite 40 MB)', formatSize(r.sourceBytes), formatSize(r.totalBytes)),
     ];
     if (resposta.valid === false) {
-      linhas.push(t('O prédio não cabe no lote escolhido: veja o motivo na ficha do lote, no mapa.'));
+      linhas.push(
+        t('O prédio não cabe no lote escolhido: veja o motivo na ficha do lote, no mapa.')
+      );
     }
     if (r.texturesResized > 0) {
       linhas.push(t('^1 textura(s) reduzida(s) para ^2 px', r.texturesResized, r.textureMax));
@@ -2145,7 +2155,7 @@ document.addEventListener('keydown', (event) => {
   ) {
     return;
   }
-  if (event.ctrlKey || event.metaKey || !currentModel) return;
+  if (event.ctrlKey || event.metaKey || !currentModel || viewer.modo) return;
 
   const tecla = event.key.toLowerCase();
 
@@ -2194,7 +2204,7 @@ viewer.orbit.addEventListener('change', () => {
 });
 
 function exigirModelo() {
-  if (currentModel) return true;
+  if (currentModel || viewer.modo) return true;
 
   showToast(t('Carregue um modelo primeiro.'), 'warn', 2500);
 
@@ -2221,6 +2231,13 @@ document.getElementById('zoom-fit')?.addEventListener('click', () => {
 
 document.getElementById('zoom-selection')?.addEventListener('click', () => {
   if (!exigirModelo()) return;
+
+  if (viewer.modo) {
+    viewer.frameSelection();
+    atualizarIndicadorZoom();
+
+    return;
+  }
 
   const alvo = viewer.selectedObject;
 
@@ -2273,7 +2290,8 @@ document.addEventListener('keydown', (event) => {
 // Duplo clique na viewport enquadra o objeto sob o cursor — o gesto que
 // todo software 3D usa.
 canvasContainer?.addEventListener('dblclick', () => {
-  if (!currentModel) return;
+  // No modo Projeto o clique é do editor (escolhe a célula): o duplo clique não enquadra nada.
+  if (!currentModel || viewer.modo) return;
 
   if (viewer.selectedObject) {
     viewer.frameSelection();
@@ -2953,3 +2971,63 @@ document.getElementById('btn-dividir-bloco')?.addEventListener('click', () => {
     }
   }, 30);
 });
+
+// ============================================================
+// EDITOR DE PRÉDIOS (ADR-0018): o mesmo ambiente 3D, em modo Projeto
+// ============================================================
+// O editor de projetos usa o renderizador, a câmera e a órbita do viewer; a cena dele é um grupo que entra e sai da
+// cena do viewer. O módulo só carrega na primeira entrada no modo (import dinâmico), com o ambiente já preenchido.
+// window.history: neste arquivo, `history` é a pilha de desfazer do conversor.
+let editorCarregado = null;
+
+async function entrarModoProjeto() {
+  document.body.classList.add('modo-projeto');
+  if (!ambiente.raiz) {
+    Object.assign(ambiente, {
+      renderer: viewer.renderer,
+      cena: viewer.scene,
+      camera: viewer.camera,
+      orbita: viewer.orbit,
+      raiz: new THREE.Group(),
+      ativo: () => viewer.modo !== null,
+      aoMudar: () => refreshStats(),
+    });
+    ambiente.raiz.name = 'SccBuilder_Projeto';
+  }
+  viewer.ativarModo({
+    raiz: ambiente.raiz,
+    // Esquerdo escolhe a célula; direito gira; roda aproxima (como no editor desde a fase 1).
+    botoes: { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    enquadrar: () => editorProjeto.enquadrar(),
+    enquadrarSelecao: () => editorProjeto.enquadrarSelecao(),
+    aCadaQuadro: () => editorProjeto.aCadaQuadro(),
+  });
+  editorCarregado ??= import('./projeto/editor.js');
+  await editorCarregado;
+  editorProjeto.enquadrar();
+  refreshStats();
+  const busca = new URLSearchParams(location.search);
+  if (busca.get('modo') !== 'projeto') {
+    busca.set('modo', 'projeto');
+    window.history.replaceState(null, '', `?${busca}${location.hash}`);
+  }
+}
+
+function sairModoProjeto() {
+  viewer.desativarModo();
+  document.body.classList.remove('modo-projeto');
+  const busca = new URLSearchParams(location.search);
+  busca.delete('modo');
+  busca.delete('lote');
+  window.history.replaceState(null, '', `${location.pathname}${busca.size ? `?${busca}` : ''}`);
+  if (currentModel) viewer.frameCamera();
+  refreshStats();
+}
+
+document.getElementById('btn-modo-projeto')?.addEventListener('click', entrarModoProjeto);
+document.getElementById('btn-modo-conversor')?.addEventListener('click', sairModoProjeto);
+
+{
+  const busca = new URLSearchParams(location.search);
+  if (busca.get('modo') === 'projeto' || busca.has('lote')) entrarModoProjeto();
+}
