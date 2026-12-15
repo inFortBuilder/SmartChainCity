@@ -18,11 +18,11 @@
  *   estilo do prédio ou começa de um projeto pronto. Nada é cobrado até construir.
  */
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { aplicarNoDom, locale, t } from '../i18n/index.js';
 import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
+import { ambiente, editorProjeto } from './ambiente.js';
 import { amostraDo, CAMPO_PREDIO, GRUPOS, itensDo } from './biblioteca.js';
 import { criarMiniaturista } from './miniatura.js';
 import { renderizar } from './render.js';
@@ -70,22 +70,11 @@ const estado = {
 
 // ------------------------------------------------------------------ cena
 
-const tela = document.getElementById('cena');
-const renderer = new THREE.WebGLRenderer({
-  canvas: tela,
-  antialias: true,
-  preserveDrawingBuffer: true,
-});
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-renderer.shadowMap.enabled = true;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-const cena = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
-camera.position.set(-22, 16, -26);
-const orbita = new OrbitControls(camera, tela);
-orbita.target.set(0, 3, 0);
-orbita.enableDamping = true;
-orbita.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+// O renderizador, a câmera e a órbita são os do ambiente 3D do conversor (ambiente.js); a cena do editor é um grupo
+// dentro da dele, que o viewer põe e tira ao trocar de modo. O loop de desenho também é o do viewer.
+const { renderer, camera, orbita } = ambiente;
+const tela = renderer.domElement;
+const cena = ambiente.raiz;
 
 const ceu = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.1);
 const sol = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -127,25 +116,10 @@ for (const m of [marcaFachada, marcaSob, marcaSel, linhaPlanta]) m.userData.semR
 /** Um ponto da web (x, z) na cena do jogo (em volta do centro do lote). */
 const naCena = (x, z, y = 0) => new THREE.Vector3(-(x - estado.centro[0]), y, z - estado.centro[1]);
 
-function ajustarTamanho() {
-  const { clientWidth: w, clientHeight: h } = tela.parentElement;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / Math.max(1, h);
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', ajustarTamanho);
-
-function quadro() {
-  orbita.update();
-  renderer.render(cena, camera);
-  rotularSelecao();
-  requestAnimationFrame(quadro);
-}
-
 function diaNoite(acesa) {
   estado.noite = acesa;
   noite(acesa);
-  cena.background = new THREE.Color(acesa ? 0x0b1020 : 0x9ec9ef);
+  ambiente.cena.background = new THREE.Color(acesa ? 0x0b1020 : 0x9ec9ef);
   ceu.intensity = acesa ? 0.15 : 1.1;
   sol.intensity = acesa ? 0.05 : 2.2;
   el('btn-noite').textContent = acesa ? t('Ver de dia') : t('Ver à noite');
@@ -180,6 +154,7 @@ function remontar(orcar = true) {
   );
   marcar(marcaSel, estado.sel);
   painelProjeto();
+  ambiente.aoMudar();
   if (orcar) agendarOrcamento();
 }
 
@@ -209,6 +184,7 @@ const nomeAndar = (a) => (a === 0 ? t('térreo') : t('^1º andar', a));
 const ondeRotulo = new THREE.Vector3();
 function rotularSelecao() {
   const r = el('rotulo-sel');
+  if (!r) return;
   if (!marcaSel.visible) return void (r.hidden = true);
   const s = estado.sel;
   const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(
@@ -220,8 +196,11 @@ function rotularSelecao() {
   if (!deFrente || topo.z > 1) return void (r.hidden = true);
   r.hidden = false;
   r.textContent = `${nomeLado(s.lado)} · ${nomeAndar(s.andar)} · ${t('vão ^1', s.vao + 1)}`;
-  r.style.left = `${((topo.x + 1) / 2) * tela.clientWidth}px`;
-  r.style.top = `${((1 - topo.y) / 2) * tela.clientHeight}px`;
+  // O rótulo mora no contêiner da vista, e o canvas pode não começar no canto dele.
+  const c = tela.getBoundingClientRect();
+  const pai = r.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  r.style.left = `${c.left - pai.left + ((topo.x + 1) / 2) * c.width}px`;
+  r.style.top = `${c.top - pai.top + ((1 - topo.y) / 2) * c.height}px`;
 }
 
 function escolher(c) {
@@ -391,7 +370,7 @@ async function abrirLote(id) {
     }
     if (ativo && daZona) await carregarPredio();
     else painelUnidades();
-    history.replaceState(null, '', `?lote=${id}${location.hash}`);
+    history.replaceState(null, '', `?modo=projeto&lote=${id}${location.hash}`);
     desenharLote();
     remontar();
     enquadrar();
@@ -436,6 +415,8 @@ function noMeio(p, poly) {
 function enquadrar() {
   // De frente para a casa (a frente fica em −z local), um pouco de lado e de cima.
   const p = estado.projeto;
+  // O ambiente pede para enquadrar ao entrar no modo, e o kit pode ainda não ter chegado do world.
+  if (!p) return;
   raizCasa.updateMatrixWorld(true);
   const d = (p.vaosProfundidade * kit.vao) / 2;
   const h = alturaCorpo(p);
@@ -932,6 +913,53 @@ function painelProjeto() {
   el('btn-refazer').disabled = !estado.refazer.length;
   el('triangulos').textContent = t('^1 triângulos na casa', casa?.triangulos ?? 0);
   atualizarBiblioteca();
+  desenharArvore();
+}
+
+/**
+ * A hierarquia do prédio, no lugar da árvore de malhas do conversor: fachada › andar › vãos. Cada vão é um botão com
+ * a peça dele; o clique escolhe a célula, como clicar na parede.
+ */
+function desenharArvore() {
+  const raiz = el('projeto-arvore');
+  const p = estado.projeto;
+  if (!raiz || !p) return;
+  const s = estado.sel;
+  const abertos = new Set(
+    [...raiz.querySelectorAll('details[open]')].map((d) => d.dataset.lado).concat(s.lado)
+  );
+  raiz.replaceChildren(
+    ...LADOS.map((lado) => {
+      const d = document.createElement('details');
+      d.dataset.lado = lado;
+      d.open = abertos.has(lado);
+      const titulo = document.createElement('summary');
+      const pecas = p.fachadas[lado].filter((c) => c.peca || c.extra).length;
+      titulo.textContent = `${nomeLado(lado)} · ${t('^1 peças', pecas)}`;
+      d.append(titulo);
+      for (let andar = p.andares - 1; andar >= 0; andar--) {
+        const linha = document.createElement('div');
+        linha.className = 'arvore-andar';
+        const nome = document.createElement('span');
+        nome.textContent = nomeAndar(andar);
+        linha.append(nome);
+        for (let vao = 0; vao < vaosDo(p, lado); vao++) {
+          const c = celulaEm(p, lado, andar, vao);
+          const b = document.createElement('button');
+          b.className = 'arvore-vao';
+          const peca = pecaDe(c?.peca ?? 'parede_lisa');
+          b.textContent = String(vao + 1);
+          b.title = [peca?.rotulo, c?.extra && pecaDe(c.extra)?.rotulo].filter(Boolean).join(' + ');
+          b.classList.toggle('com-peca', Boolean(c?.peca || c?.extra));
+          b.classList.toggle('escolhida', lado === s.lado && andar === s.andar && vao === s.vao);
+          b.addEventListener('click', () => escolher({ lado, andar, vao }));
+          linha.append(b);
+        }
+        d.append(linha);
+      }
+      return d;
+    })
+  );
 }
 
 function linhaChecagem(c) {
@@ -1078,6 +1106,7 @@ function celulaSob(ev) {
 let apertou = null;
 tela.addEventListener('pointerdown', (ev) => (apertou = { x: ev.clientX, y: ev.clientY }));
 tela.addEventListener('pointermove', (ev) => {
+  if (!ambiente.ativo()) return;
   const c = celulaSob(ev);
   const mesma = c && ['lado', 'andar', 'vao'].every((k) => c[k] === estado.sel[k]);
   marcar(marcaSob, mesma ? null : c);
@@ -1087,7 +1116,7 @@ tela.addEventListener('pointerleave', () => marcar(marcaSob, null));
 tela.addEventListener('pointerup', (ev) => {
   const parado = apertou && Math.hypot(ev.clientX - apertou.x, ev.clientY - apertou.y) < 5;
   apertou = null;
-  if (!parado || !estado.projeto) return;
+  if (!parado || !estado.projeto || !ambiente.ativo()) return;
   const c = celulaSob(ev);
   if (!c) return;
   if (ev.button === 0) escolher(c);
@@ -1097,13 +1126,14 @@ tela.addEventListener('pointerup', (ev) => {
     else if (ev.altKey) trocar(c, 'extra');
   }
 });
-tela.addEventListener('contextmenu', (ev) => ev.preventDefault());
+tela.addEventListener('contextmenu', (ev) => ambiente.ativo() && ev.preventDefault());
 
 window.addEventListener('keydown', (ev) => {
   if (
     ev.target instanceof HTMLInputElement ||
     ev.target instanceof HTMLSelectElement ||
-    !estado.projeto
+    !estado.projeto ||
+    !ambiente.ativo()
   )
     return;
   const ctrl = ev.ctrlKey || ev.metaKey;
@@ -1217,10 +1247,8 @@ function ligar() {
 async function iniciar() {
   aplicarNoDom();
   ligar();
-  ajustarTamanho();
   diaNoite(false);
   painelLote();
-  requestAnimationFrame(quadro);
   try {
     aplicarKit(await estado.mundo.kit());
   } catch (e) {
@@ -1237,6 +1265,24 @@ async function iniciar() {
     abrirLote(lote);
   }
 }
+
+// O ambiente enquadra (F, duplo clique, botões da barra) e mede o prédio por aqui.
+Object.assign(editorProjeto, {
+  predio: () => raizCasa,
+  enquadrar,
+  enquadrarSelecao: () => {
+    const c = estado.sel;
+    const r = retangulo(estado.projeto, c.lado, c.andar, c.vao);
+    const alvo = raizCasa.localToWorld(r.centro.clone());
+    const fora = raizCasa.localToWorld(r.centro.clone().add(r.normal)).sub(alvo).normalize();
+    orbita.target.copy(alvo);
+    camera.position
+      .copy(alvo)
+      .addScaledVector(fora, 9)
+      .add(new THREE.Vector3(0, 2, 0));
+  },
+  aCadaQuadro: rotularSelecao,
+});
 
 // Exposto só para os testes de ponta a ponta e para depurar no console.
 window.sccProjeto = { estado, abrirLote, trocar, mudar, LADOS };

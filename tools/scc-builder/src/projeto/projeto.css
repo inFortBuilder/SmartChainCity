@@ -1,4 +1,68 @@
-/* Editor de projetos de casa (projeto.html): a cena no meio, os painéis dos lados. Usa as variáveis do style.css. */
+/*
+ * Editor de prédios (ADR-0018), no mesmo ambiente 3D do conversor (index.html): o body ganha .modo-projeto, os
+ * painéis e botões do conversor (.so-conversor) saem e os do editor (.so-projeto) entram. Usa as variáveis do
+ * style.css.
+ */
+body.modo-projeto .so-conversor,
+body:not(.modo-projeto) .so-projeto {
+  display: none !important;
+}
+
+/* Hierarquia do prédio: fachada › andar (de cima para baixo, como o prédio) › vãos. */
+.arvore details {
+  margin: 0.2rem 0;
+}
+
+.arvore summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.arvore-andar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.2rem 0 0.2rem 0.8rem;
+}
+
+.arvore-andar span {
+  width: 5.5rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.arvore-vao {
+  min-width: 1.6rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.arvore-vao.com-peca {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.arvore-vao.escolhida {
+  border-color: #19d9ff;
+  background: #19d9ff;
+  color: #04121a;
+}
+
+.projeto-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.projeto-cabecalho .lote-form select {
+  width: auto;
+}
+
 body.projeto {
   display: flex;
   flex-direction: column;
@@ -269,7 +333,8 @@ body.projeto {
   position: absolute;
   left: 0.6rem;
   right: 0.6rem;
-  bottom: 0.6rem;
+  /* Acima do HUD de vértices e triângulos do ambiente 3D. */
+  bottom: 3.4rem;
   padding: 0.6rem 0.8rem;
   border-radius: var(--radius-lg);
 }

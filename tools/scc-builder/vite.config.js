@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
       port: Number(env.VITE_DEV_PORT || 5173),
       open: env.VITE_OPEN !== 'false',
       cors: true,
-      // O editor de projetos (projeto.html) chama o world em /v1/world/...: no desenvolvimento, o Vite repassa ao
+      // O editor de prédios (modo Projeto do index.html) chama o world em /v1/world/...: no desenvolvimento, o Vite repassa ao
       // world local, sem CORS. Em produção, VITE_SCC_WORLD_URL diz onde o world está.
       proxy: {
         '/v1/world': {
@@ -39,7 +39,8 @@ export default defineConfig(({ mode }) => {
       sourcemap: mode !== 'production',
       chunkSizeWarningLimit: 800,
       rollupOptions: {
-        // Duas páginas: o conversor (index.html) e o editor de projetos de casa (projeto.html, ADR-0018).
+        // O conversor e o editor de prédios moram no index.html (modo Projeto, ADR-0018); projeto.html só
+        // redireciona para lá, para os links que já existem (o jogo abre projeto.html?lote=N#token=...).
         input: {
           main: fileURLToPath(new URL('index.html', import.meta.url)),
           projeto: fileURLToPath(new URL('projeto.html', import.meta.url)),

@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%20width%3D%22512%22%20height%3D%22512%22%20role%3D%22img%22%20aria-label%3D%22SCC%20Builder%22%3E%0A%20%20%3Ctitle%3ESCC%20Builder%3C%2Ftitle%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22sccm-a%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%235CC6EB%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234B7FC7%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22sccm-b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2349A6E0%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235D57A8%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22496%22%20height%3D%22496%22%20rx%3D%2288%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%233FA3DF%22%20stroke-width%3D%2216%22%2F%3E%0A%20%20%3Crect%20x%3D%22120%22%20y%3D%22224%22%20width%3D%2272%22%20height%3D%22168%22%20rx%3D%228%22%20fill%3D%22url(%23sccm-b)%22%2F%3E%0A%20%20%3Crect%20x%3D%22220%22%20y%3D%22128%22%20width%3D%2272%22%20height%3D%22264%22%20rx%3D%228%22%20fill%3D%22url(%23sccm-a)%22%2F%3E%0A%20%20%3Crect%20x%3D%22320%22%20y%3D%22184%22%20width%3D%2272%22%20height%3D%22208%22%20rx%3D%228%22%20fill%3D%22url(%23sccm-b)%22%2F%3E%0A%20%20%3Crect%20x%3D%22100%22%20y%3D%22400%22%20width%3D%22312%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%233FA3DF%22%2F%3E%0A%3C%2Fsvg%3E%0A">
   <link rel="stylesheet" href="./src/style.css">
   <!-- Lucide Icons -->
+  <link rel="stylesheet" href="./src/projeto/projeto.css">
 </head>
 <body>
   <div id="app">
@@ -27,7 +28,7 @@
         </div>
       </div>
 
-      <div class="format-badges">
+      <div class="format-badges so-conversor">
         <span class="badge">3DS MAX</span>
         <span class="badge">REVIT</span>
         <span class="badge">SKETCHUP</span>
@@ -38,7 +39,7 @@
 
       <div class="header-actions">
         <!-- Sample Models Selector -->
-        <select id="sample-model-select" style="width: auto; font-weight: 600;">
+        <select id="sample-model-select" class="so-conversor" style="width: auto; font-weight: 600;">
           <option value="" disabled selected data-t="📦 Carregar modelo de exemplo...">📦 Carregar modelo de exemplo...</option>
           <option value="villa" data-t="Casa arquitetônica moderna">Casa arquitetônica moderna</option>
           <option value="skyscraper" data-t="Arranha-céu">Arranha-céu</option>
@@ -46,9 +47,53 @@
           <option value="knot" data-t="Nó toroidal">Nó toroidal</option>
         </select>
 
-        <a id="btn-editor-casa" class="btn" href="./projeto.html">
-          <i data-lucide="house"></i> <span data-t="Editor de casa">Editor de casa</span>
-        </a>
+        <!-- Editor de prédios (ADR-0018): o mesmo ambiente 3D, em modo Projeto. -->
+        <div class="so-projeto projeto-cabecalho">
+          <form id="form-lote" class="lote-form">
+        <label for="lote-id" data-t="Lote">Lote</label>
+        <input
+          id="lote-id"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="57044"
+          data-t-placeholder="número do lote"
+        />
+        <button class="btn btn-primary" type="submit" data-t="Abrir">Abrir</button>
+        <select id="meus-lotes" hidden></select>
+      </form>
+          <div class="topo-acoes">
+        <button
+          id="btn-desfazer"
+          class="btn"
+          disabled
+          title="Desfazer (Ctrl+Z)"
+          data-t-title="Desfazer (Ctrl+Z)"
+          data-t="Desfazer"
+        >
+          Desfazer
+        </button>
+        <button
+          id="btn-refazer"
+          class="btn"
+          disabled
+          title="Refazer (Ctrl+Y)"
+          data-t-title="Refazer (Ctrl+Y)"
+          data-t="Refazer"
+        >
+          Refazer
+        </button>
+        <button id="btn-biblioteca" class="btn" data-t="Biblioteca">Biblioteca</button>
+        <button id="btn-render" class="btn btn-primary" data-t="Renderizar">Renderizar</button>
+        <button id="btn-noite" class="btn" data-t="Ver à noite">Ver à noite</button>
+      </div>
+        </div>
+        <button id="btn-modo-projeto" class="btn so-conversor">
+          <i data-lucide="building-2"></i> <span data-t="Editor de prédios">Editor de prédios</span>
+        </button>
+        <button id="btn-modo-conversor" class="btn so-projeto">
+          <i data-lucide="box"></i> <span data-t="Conversor de modelos">Conversor de modelos</span>
+        </button>
 
         <button id="btn-api-modal" class="btn">
           <i data-lucide="server"></i> <span data-t="API PHP e SDK">API PHP e SDK</span>
@@ -58,11 +103,11 @@
           <i data-lucide="book-open"></i> <span data-t="Guia de exportação">Guia de exportação</span>
         </button>
 
-        <button id="btn-undo" class="btn" disabled aria-label="Desfazer" title="Desfazer (Ctrl+Z)" data-t-aria="Desfazer" data-t-title="Desfazer (Ctrl+Z)">
+        <button id="btn-undo" class="btn so-conversor" disabled aria-label="Desfazer" title="Desfazer (Ctrl+Z)" data-t-aria="Desfazer" data-t-title="Desfazer (Ctrl+Z)">
           <i data-lucide="undo-2"></i>
         </button>
 
-        <button id="btn-redo" class="btn" disabled aria-label="Refazer" title="Refazer (Ctrl+Y)" data-t-aria="Refazer" data-t-title="Refazer (Ctrl+Y)">
+        <button id="btn-redo" class="btn so-conversor" disabled aria-label="Refazer" title="Refazer (Ctrl+Y)" data-t-aria="Refazer" data-t-title="Refazer (Ctrl+Y)">
           <i data-lucide="redo-2"></i>
         </button>
 
@@ -70,7 +115,7 @@
           <i data-lucide="keyboard"></i>
         </button>
 
-        <button id="btn-export-main" class="btn btn-primary">
+        <button id="btn-export-main" class="btn btn-primary so-conversor">
           <i data-lucide="download"></i> <span data-t="Exportar GLB">Exportar GLB</span>
         </button>
       </div>
@@ -80,6 +125,95 @@
     <div class="workspace">
       <!-- Left Sidebar: Upload & Quick Convert -->
       <aside class="sidebar sidebar-left glass">
+        <div class="so-projeto painel">
+        <p id="lote-info" class="info"></p>
+        <p id="login" class="info fraco"></p>
+
+        <h3 data-t="Planta">Planta</h3>
+        <div class="linha">
+          <label for="largura" data-t="Largura">Largura</label
+          ><input id="largura" type="range" min="1" max="8" step="1" /><span id="largura-v"></span>
+        </div>
+        <div class="linha">
+          <label for="profundidade" data-t="Profundidade">Profundidade</label
+          ><input id="profundidade" type="range" min="1" max="8" step="1" /><span
+            id="profundidade-v"
+          ></span>
+        </div>
+        <div class="linha">
+          <label for="andares" data-t="Andares">Andares</label
+          ><input id="andares" type="range" min="1" max="12" step="1" /><span id="andares-v"></span>
+        </div>
+        <div class="linha tres">
+          <label
+            ><span data-t="Centro x">Centro x</span><input id="pos-x" type="number" step="0.5"
+          /></label>
+          <label
+            ><span data-t="Centro z">Centro z</span><input id="pos-z" type="number" step="0.5"
+          /></label>
+          <label
+            ><span data-t="Rotação (°)">Rotação (°)</span
+            ><input id="rotacao" type="number" step="15"
+          /></label>
+        </div>
+        <p
+          class="dica"
+          data-t="Setas movem a planta (0,5 m) e Q/E giram (15°). Shift + setas anda entre as células."
+        >
+          Setas movem a planta (0,5 m) e Q/E giram (15°). Shift + setas anda entre as células.
+        </p>
+
+        <h3 data-t="Estilo">Estilo</h3>
+        <div class="linha">
+          <label for="parede" data-t="Parede">Parede</label
+          ><select id="parede"></select>
+        </div>
+        <div class="linha">
+          <label for="moldura" data-t="Esquadrias">Esquadrias</label
+          ><select id="moldura"></select>
+        </div>
+        <div class="linha">
+          <label for="cobertura" data-t="Telhado">Telhado</label
+          ><select id="cobertura"></select>
+        </div>
+        <div class="linha">
+          <label for="telha" data-t="Telhas">Telhas</label
+          ><select id="telha"></select>
+        </div>
+        <div class="linha" id="terreo-linha" hidden>
+          <label for="terreo" data-t="Térreo">Térreo</label
+          ><select id="terreo"></select>
+        </div>
+
+        <h3 data-t="Célula da fachada">Célula da fachada</h3>
+        <p id="celula" class="info"></p>
+        <div class="linha">
+          <label for="peca" data-t="Forma">Forma</label
+          ><select id="peca"></select>
+        </div>
+        <div class="linha">
+          <label for="material" data-t="Material">Material</label
+          ><select id="material"></select>
+        </div>
+        <div class="linha">
+          <label for="extra" data-t="Extra">Extra</label
+          ><select id="extra"></select>
+        </div>
+        <div class="botoes">
+          <button id="btn-forma" class="btn" data-t="Próxima forma">Próxima forma</button>
+          <button id="btn-material" class="btn" data-t="Próximo material">Próximo material</button>
+          <button id="btn-extra" class="btn" data-t="Próximo extra">Próximo extra</button>
+        </div>
+        <p
+          class="dica"
+          data-t="Clique numa parede para escolher a célula. Shift + botão direito troca a forma, Ctrl + botão direito o material, Alt + botão direito o extra. Botão direito arrastando gira a câmera; a roda aproxima. L: dia e noite."
+        >
+          Clique numa parede para escolher a célula. Shift + botão direito troca a forma, Ctrl +
+          botão direito o material, Alt + botão direito o extra. Botão direito arrastando gira a
+          câmera; a roda aproxima. L: dia e noite.
+        </p>
+      </div>
+        <div class="so-conversor">
         <!-- Import 3D Model Panel -->
         <div class="panel-section" style="padding-bottom: 0;">
           <div class="section-title">
@@ -278,25 +412,38 @@
             <i data-lucide="package"></i> <span data-t="Exportar com preset">Exportar com preset</span>
           </button>
         </div>
+      </div>
       </aside>
 
       <!-- Center WebGL Viewport -->
       <main class="viewport-container">
         <!-- 3D Canvas -->
         <div id="canvas-container"></div>
+        <div class="so-projeto">
+        <div id="aviso" class="aviso" hidden></div>
+        <div id="rotulo-sel" class="rotulo-sel" hidden></div>
+        <div id="biblioteca" class="glass biblioteca" hidden>
+          <div class="biblioteca-topo">
+            <div id="biblioteca-abas" class="abas"></div>
+            <button id="btn-biblioteca-fechar" class="btn" data-t="Fechar">Fechar</button>
+          </div>
+          <p id="biblioteca-alvo" class="info fraco"></p>
+          <div id="biblioteca-lista" class="biblioteca-lista"></div>
+        </div>
+      </div>
 
         <!-- Viewport Overlay Toolbar -->
         <div class="viewport-toolbar glass">
-          <button id="gizmo-select" class="tool-btn active" title="Selecionar (Q)" aria-label="Selecionar" data-t-title="Selecionar (Q)" data-t-aria="Selecionar">
+          <button id="gizmo-select" class="so-conversor tool-btn active" title="Selecionar (Q)" aria-label="Selecionar" data-t-title="Selecionar (Q)" data-t-aria="Selecionar">
             <i data-lucide="mouse-pointer"></i>
           </button>
-          <button id="gizmo-move" class="tool-btn" title="Mover (W)" aria-label="Mover" data-t-title="Mover (W)" data-t-aria="Mover">
+          <button id="gizmo-move" class="so-conversor tool-btn" title="Mover (W)" aria-label="Mover" data-t-title="Mover (W)" data-t-aria="Mover">
             <i data-lucide="move"></i>
           </button>
-          <button id="gizmo-rotate" class="tool-btn" title="Rotacionar (E)" aria-label="Rotacionar" data-t-title="Rotacionar (E)" data-t-aria="Rotacionar">
+          <button id="gizmo-rotate" class="so-conversor tool-btn" title="Rotacionar (E)" aria-label="Rotacionar" data-t-title="Rotacionar (E)" data-t-aria="Rotacionar">
             <i data-lucide="rotate-cw"></i>
           </button>
-          <button id="gizmo-scale" class="tool-btn" title="Escalar (R)" aria-label="Escalar" data-t-title="Escalar (R)" data-t-aria="Escalar">
+          <button id="gizmo-scale" class="so-conversor tool-btn" title="Escalar (R)" aria-label="Escalar" data-t-title="Escalar (R)" data-t-aria="Escalar">
             <i data-lucide="maximize-2"></i>
           </button>
 
@@ -335,10 +482,10 @@
 
           <div style="width: 1px; height: 24px; background: var(--border-color); margin: 0 4px;"></div>
 
-          <button id="toggle-wireframe" class="tool-btn" title="Wireframe (Z)" aria-label="Alternar wireframe" data-t-aria="Alternar wireframe">
+          <button id="toggle-wireframe" class="so-conversor tool-btn" title="Wireframe (Z)" aria-label="Alternar wireframe" data-t-aria="Alternar wireframe">
             <i data-lucide="grid"></i>
           </button>
-          <button id="toggle-slicer" class="tool-btn" title="Corte transversal" aria-label="Alternar corte transversal" data-t-title="Corte transversal" data-t-aria="Alternar corte transversal">
+          <button id="toggle-slicer" class="so-conversor tool-btn" title="Corte transversal" aria-label="Alternar corte transversal" data-t-title="Corte transversal" data-t-aria="Alternar corte transversal">
             <i data-lucide="scissors"></i>
           </button>
         </div>
@@ -355,6 +502,63 @@
 
       <!-- Right Inspector Sidebar -->
       <aside class="sidebar sidebar-right glass">
+        <div class="so-projeto painel">
+        <h3 data-t="Hierarquia do prédio">Hierarquia do prédio</h3>
+        <div id="projeto-arvore" class="arvore"></div>
+        <h3 data-t="No world">No world</h3>
+        <ul id="checagens" class="checagens"></ul>
+        <pre id="preco" class="preco"></pre>
+        <div class="botoes coluna">
+          <button id="btn-salvar" class="btn" disabled data-t="Salvar rascunho">
+            Salvar rascunho
+          </button>
+          <button id="btn-construir" class="btn btn-primary" disabled data-t="Construir…">
+            Construir…
+          </button>
+          <button id="btn-vigente" class="btn" data-t="Voltar à casa atual">
+            Voltar à casa atual
+          </button>
+        </div>
+        <div id="unidades" hidden>
+          <h3 data-t="Unidades">Unidades</h3>
+          <p id="unidades-info" class="info"></p>
+          <div id="unidades-form">
+            <div class="linha">
+              <label for="uni-por-andar" data-t="Por andar">Por andar</label
+              ><input id="uni-por-andar" type="number" min="1" max="20" step="1" value="2" />
+            </div>
+            <div class="linha">
+              <label for="uni-preco" data-t="THALER por m²">THALER por m²</label
+              ><input id="uni-preco" type="number" min="1" step="1" value="100" />
+            </div>
+            <label class="marcar"
+              ><input id="uni-terreo" type="checkbox" checked />
+              <span data-t="Térreo comercial">Térreo comercial</span></label
+            >
+            <div class="botoes coluna">
+              <button id="btn-unidades" class="btn" data-t="Gerar unidades…">
+                Gerar unidades…
+              </button>
+            </div>
+          </div>
+        </div>
+        <h3 data-t="Arquivos">Arquivos</h3>
+        <div class="botoes coluna">
+          <button id="btn-galeria" class="btn" data-t="Galeria de projetos…">
+            Galeria de projetos…
+          </button>
+          <button id="btn-glb" class="btn" data-t="Exportar GLB">Exportar GLB</button>
+          <button id="btn-json" class="btn" data-t="Baixar o projeto (JSON)">
+            Baixar o projeto (JSON)
+          </button>
+          <label class="btn arquivo"
+            ><span data-t="Abrir um projeto (JSON)">Abrir um projeto (JSON)</span
+            ><input id="arquivo" type="file" accept=".json,application/json"
+          /></label>
+        </div>
+        <p id="triangulos" class="info fraco"></p>
+      </div>
+        <div class="so-conversor">
         <!-- Scene Hierarchy Node Tree -->
         <div class="panel-section">
           <div class="section-title">
@@ -627,6 +831,7 @@
             <input type="range" id="slice-z" min="-30" max="30" value="30">
           </div>
         </div>
+      </div>
       </aside>
     </div>
 
@@ -696,6 +901,49 @@ echo "Converted GLB URL: " . $result['output_url'];
       </div>
     </div>
   </div>
+
+  <div id="confirmar" class="modal" hidden>
+      <div class="glass caixa">
+        <h3 id="confirmar-titulo" data-t="Construir este projeto?">Construir este projeto?</h3>
+        <p id="confirmar-texto"></p>
+        <div class="botoes">
+          <button id="btn-confirmar" class="btn btn-primary" data-t="Construir">Construir</button>
+          <button id="btn-cancelar" class="btn" data-t="Cancelar">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="render" class="render" hidden>
+      <canvas id="render-tela"></canvas>
+      <div class="glass render-barra">
+        <span id="render-info" class="info"></span>
+        <button id="btn-render-png" class="btn" data-t="Baixar imagem (PNG)">
+          Baixar imagem (PNG)
+        </button>
+        <button id="btn-render-fechar" class="btn" data-t="Fechar">Fechar</button>
+      </div>
+    </div>
+
+    <div id="galeria" class="modal" hidden>
+      <div class="glass caixa galeria">
+        <h3 data-t="Galeria de projetos">Galeria de projetos</h3>
+        <p
+          class="info fraco"
+          data-t="Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem cobrar: depois, orce, salve ou construa."
+        >
+          Projetos construídos na cidade. Copiar traz a forma e as peças para o seu lote, sem
+          cobrar: depois, orce, salve ou construa.
+        </p>
+        <div id="galeria-lista" class="galeria-lista"></div>
+        <p id="galeria-info" class="info fraco"></p>
+        <div class="botoes">
+          <button id="btn-galeria-mais" class="btn" data-t="Mais projetos" hidden>
+            Mais projetos
+          </button>
+          <button id="btn-galeria-fechar" class="btn" data-t="Fechar">Fechar</button>
+        </div>
+      </div>
+    </div>
 
   <script type="module" src="./src/main.js"></script>
 </body>

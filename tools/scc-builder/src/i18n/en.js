@@ -655,7 +655,6 @@ export default {
   'O mapa recusou o modelo: ^1': 'The map rejected the model: ^1',
 
   // Editor de projetos de casa (projeto.html, ADR-0018).
-  'Editor de casa': 'House editor',
   'Abrir um projeto (JSON)': 'Open a project (JSON)',
   Abrir: 'Open',
   Andares: 'Floors',
@@ -670,7 +669,6 @@ export default {
   'Construir…': 'Build…',
   'Conversor de modelos': 'Model converter',
   'Célula da fachada': 'Façade cell',
-  'Editor de projetos de casa': 'House project editor',
   Esquadrias: 'Frames',
   Estilo: 'Style',
   Extra: 'Extra',
@@ -685,7 +683,6 @@ export default {
   'Próximo extra': 'Next extra',
   'Próximo material': 'Next material',
   'Rotação (°)': 'Rotation (°)',
-  'SCC Builder — editor de projetos de casa': 'SCC Builder — house project editor',
   'Salvar rascunho': 'Save draft',
   Telhado: 'Roof',
   Telhas: 'Roof tiles',
@@ -824,4 +821,7 @@ export default {
   'O render não abriu neste navegador: ^1': 'The render did not open in this browser: ^1',
   'Compilando o render na placa de vídeo (até um minuto na primeira vez)…':
     'Compiling the render on the graphics card (up to a minute the first time)…',
+  'Editor de prédios': 'Building editor',
+  'Hierarquia do prédio': 'Building hierarchy',
+  '^1 peças': '^1 pieces',
 };
