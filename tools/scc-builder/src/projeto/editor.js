@@ -25,6 +25,7 @@ import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
 import { amostraDo, CAMPO_PREDIO, GRUPOS, itensDo } from './biblioteca.js';
 import { criarMiniaturista } from './miniatura.js';
+import { andarCelula, criarMarca, posicionar, retanguloDaFachada } from './selecao.js';
 import { criarMundo } from './mundo.js';
 import {
   aparar,
@@ -115,24 +116,11 @@ const linhaPlanta = new THREE.LineLoop(
 );
 mundoJogo.add(linhaPlanta);
 
-function marca(cor, opacidade) {
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({
-      color: cor,
-      transparent: true,
-      opacity: opacidade,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  m.visible = false;
-  m.renderOrder = 2;
-  raizCasa.add(m);
-  return m;
-}
-const marcaSob = marca(0xffffff, 0.25);
-const marcaSel = marca(0x19d9ff, 0.5);
+// A fachada da célula escolhida (contorno fraco), a célula sob o mouse (branca) e a escolhida (ciano forte).
+const marcaFachada = criarMarca({ cor: 0x19d9ff, preenchimento: 0.05, espessura: 0.06 });
+const marcaSob = criarMarca({ cor: 0xffffff, preenchimento: 0.12, espessura: 0.08 });
+const marcaSel = criarMarca({ cor: 0x19d9ff, preenchimento: 0.22, espessura: 0.16 });
+raizCasa.add(marcaFachada, marcaSob, marcaSel);
 
 /** Um ponto da web (x, z) na cena do jogo (em volta do centro do lote). */
 const naCena = (x, z, y = 0) => new THREE.Vector3(-(x - estado.centro[0]), y, z - estado.centro[1]);
@@ -148,6 +136,7 @@ window.addEventListener('resize', ajustarTamanho);
 function quadro() {
   orbita.update();
   renderer.render(cena, camera);
+  rotularSelecao();
   requestAnimationFrame(quadro);
 }
 
@@ -198,11 +187,45 @@ function marcar(q, c) {
     q.visible = false;
     return;
   }
-  const r = retangulo(p, c.lado, c.andar, c.vao);
-  q.visible = true;
-  q.position.copy(r.centro);
-  q.lookAt(r.centro.clone().add(r.normal));
-  q.scale.set(r.largura - 0.1, r.altura - 0.1, 1);
+  posicionar(q, retangulo(p, c.lado, c.andar, c.vao));
+  if (q !== marcaSel) return;
+  const n = vaosDo(p, c.lado);
+  posicionar(
+    marcaFachada,
+    retanguloDaFachada(
+      retangulo(p, c.lado, 0, 0),
+      retangulo(p, c.lado, 0, n - 1),
+      retangulo(p, c.lado, 0, 0),
+      retangulo(p, c.lado, p.andares - 1, 0)
+    )
+  );
+}
+
+const nomeAndar = (a) => (a === 0 ? t('térreo') : t('^1º andar', a));
+
+/** O rótulo da célula escolhida, preso ao topo dela na tela; some quando a face fica de costas para a câmera. */
+const ondeRotulo = new THREE.Vector3();
+function rotularSelecao() {
+  const r = el('rotulo-sel');
+  if (!marcaSel.visible) return void (r.hidden = true);
+  const s = estado.sel;
+  const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(
+    marcaSel.getWorldQuaternion(new THREE.Quaternion())
+  );
+  const centro = marcaSel.getWorldPosition(new THREE.Vector3());
+  const deFrente = normal.dot(camera.position.clone().sub(centro)) > 0;
+  const topo = marcaSel.userData.barras[0].getWorldPosition(ondeRotulo).project(camera);
+  if (!deFrente || topo.z > 1) return void (r.hidden = true);
+  r.hidden = false;
+  r.textContent = `${nomeLado(s.lado)} · ${nomeAndar(s.andar)} · ${t('vão ^1', s.vao + 1)}`;
+  r.style.left = `${((topo.x + 1) / 2) * tela.clientWidth}px`;
+  r.style.top = `${((1 - topo.y) / 2) * tela.clientHeight}px`;
+}
+
+function escolher(c) {
+  estado.sel = c;
+  marcar(marcaSel, c);
+  painelProjeto();
 }
 
 // ------------------------------------------------------------------ edição
@@ -1008,18 +1031,21 @@ function celulaSob(ev) {
 
 let apertou = null;
 tela.addEventListener('pointerdown', (ev) => (apertou = { x: ev.clientX, y: ev.clientY }));
-tela.addEventListener('pointermove', (ev) => marcar(marcaSob, celulaSob(ev)));
+tela.addEventListener('pointermove', (ev) => {
+  const c = celulaSob(ev);
+  const mesma = c && ['lado', 'andar', 'vao'].every((k) => c[k] === estado.sel[k]);
+  marcar(marcaSob, mesma ? null : c);
+  tela.style.cursor = c ? 'pointer' : '';
+});
+tela.addEventListener('pointerleave', () => marcar(marcaSob, null));
 tela.addEventListener('pointerup', (ev) => {
   const parado = apertou && Math.hypot(ev.clientX - apertou.x, ev.clientY - apertou.y) < 5;
   apertou = null;
   if (!parado || !estado.projeto) return;
   const c = celulaSob(ev);
   if (!c) return;
-  if (ev.button === 0) {
-    estado.sel = c;
-    marcar(marcaSel, c);
-    painelProjeto();
-  } else if (ev.button === 2) {
+  if (ev.button === 0) escolher(c);
+  else if (ev.button === 2) {
     if (ev.shiftKey) trocar(c, 'forma');
     else if (ev.ctrlKey) trocar(c, 'material');
     else if (ev.altKey) trocar(c, 'extra');
@@ -1041,6 +1067,14 @@ window.addEventListener('keydown', (ev) => {
     return (ev.preventDefault(), voltar(estado.refazer, estado.desfazer));
   if (ev.key === 'Escape') return fecharConfirmacao();
   if (ev.key.toLowerCase() === 'l') return diaNoite(!estado.noite);
+  // Shift + setas anda entre as células (← → no vão, virando a esquina; ↑ ↓ no andar); sem Shift, move a planta.
+  if (ev.shiftKey && ev.key.startsWith('Arrow')) {
+    ev.preventDefault();
+    const p = estado.projeto;
+    return escolher(
+      andarCelula(estado.sel, ev.key, { andares: p.andares, vaosDo: (l) => vaosDo(p, l) })
+    );
+  }
   const r = (estado.projeto.rotacao * Math.PI) / 180;
   const u = [Math.cos(r), Math.sin(r)];
   const v = [-Math.sin(r), Math.cos(r)];

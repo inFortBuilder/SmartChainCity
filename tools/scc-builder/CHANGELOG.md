@@ -9,6 +9,12 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Seleção clara no editor de projetos:** a célula sob o mouse ganha um
+  contorno branco; a escolhida, um contorno ciano forte e um rótulo preso a ela
+  ("Frente · 1º andar · vão 2"); a fachada inteira dela fica contornada de leve.
+  Shift + setas anda entre as células (← → no vão, virando a esquina; ↑ ↓ no
+  andar). Antes, a marca da célula girava de lado dentro do grupo espelhado do
+  jogo e aparecia como uma barra fina sem relação com a parede.
 - **Biblioteca de elementos no editor de projetos** (botão "Biblioteca"): uma
   gaveta sobre a vista 3D com o catálogo do SCC Kit em cartões com miniatura e
   preço, por aba (janelas e paredes, portas e vitrines, toldos e floreiras,

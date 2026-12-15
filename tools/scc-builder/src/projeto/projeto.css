@@ -215,6 +215,24 @@ body.projeto {
   font-size: 0.85rem;
 }
 
+/* O rótulo da célula escolhida, preso ao topo dela; não pega o clique, que é da cena. */
+.rotulo-sel {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 0.5rem));
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #19d9ff;
+  color: #04121a;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rotulo-sel[hidden] {
+  display: none;
+}
+
 /* Biblioteca (fase 4): gaveta sobre a parte de baixo da vista, para a casa continuar à vista e a célula continuar
    escolhível com o clique. */
 .biblioteca {
