@@ -127,6 +127,11 @@ Chain City (doc 13 §5), sem vínculo com a aplicação de origem.
 
 ### Corrigido
 
+- **Linha da outorga no orçamento:** a área acima do coeficiente (⚠, em
+  âmbar) saía da lista de checagens e flutuava no canto da tela, porque usava
+  a mesma classe `.aviso` da notificação. Agora fica na lista, entre a altura
+  e os triângulos.
+
 - **Rotatórias em todas as ruas sem saída** (`bin/city-roundabouts.js`): as ruas
   de menos de 6 m no OSM, desenhadas hoje com 10 m, e os trechos curtos ficavam
   sem rotatória; agora são 4.047 em Pittsburg (eram 1.975).

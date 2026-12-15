@@ -759,7 +759,7 @@ function painelOrcamento() {
     for (const c of o.checks) {
       const li = document.createElement('li');
       li.textContent = linhaChecagem(c);
-      li.className = c.ok ? 'ok' : c.severity === 'fee' ? 'aviso' : 'falha';
+      li.className = c.ok ? 'ok' : c.severity === 'fee' ? 'taxa' : 'falha';
       lista.append(li);
     }
     const s = o.size;
