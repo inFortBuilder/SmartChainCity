@@ -836,4 +836,7 @@ export default {
   'Editor de prédios': 'Editor de edificios',
   'Hierarquia do prédio': 'Jerarquía del edificio',
   '^1 peças': '^1 piezas',
+  'Peças realistas': 'Piezas realistas',
+  'Modelos CC0 do Poly Haven no lugar das peças desenhadas por código (só a aparência: o preço não muda)':
+    'Modelos CC0 de Poly Haven en lugar de las piezas dibujadas por código (solo la apariencia: el precio no cambia)',
 };

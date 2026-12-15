@@ -433,3 +433,9 @@ body.projeto {
   gap: 0.4rem;
   margin: 0.4rem 0;
 }
+
+/* Botão que liga e desliga (Peças realistas). */
+.btn.ativo {
+  border-color: #19d9ff;
+  color: #19d9ff;
+}

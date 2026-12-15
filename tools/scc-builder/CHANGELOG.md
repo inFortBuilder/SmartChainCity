@@ -9,6 +9,13 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Peças realistas (piloto):** no editor de prédios, a janela dupla e o portão
+  de garagem viram persianas de enrolar, a floreira vira uma floreira de madeira,
+  e as portas ganham uma luminária ao lado, acesa no modo noite. São modelos CC0
+  do Poly Haven, reduzidos por `bin/kit-modelos.js` (552 a 1.499 triângulos,
+  texturas de 512 px; cerca de 1 MB ao todo). O botão "Peças realistas" volta
+  ao desenho por código. É só a aparência no editor e no render: o preço, a
+  validação do world e o jogo não mudam.
 - **Um ambiente 3D só:** o editor de prédios passou a morar no ambiente do
   conversor (`index.html`), como modo Projeto. O botão "Editor de prédios" no
   topo troca de modo, e "Conversor de modelos" volta. Os dois modos usam a mesma

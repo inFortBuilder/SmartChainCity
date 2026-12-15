@@ -210,6 +210,8 @@ Primeiro passo, feito em 2026-12-14: a galeria e a miniatura no SCC Builder. O w
 
 Texturas, feito em 2026-12-14: uma textura CC0 de 512 px por material, e não um atlas. As peças repetem a textura por metro (o UV é em metros), o que um atlas não faz sem shader próprio no navegador e no Unity. E a casa já é uma malha por material, então o número de chamadas de desenho não muda. A mesma tabela de texturas está no `kit.js` do editor e no `KitObra.cs` do jogo. Faltam as peças modeladas e a miniatura no site.
 
+Peças realistas, piloto feito em 2026-12-15, a pedido do dono do produto: quatro modelos CC0 do Poly Haven (persiana de janela, porta de enrolar, floreira e luminária) entram só no editor web, como aparência da janela dupla, do portão de garagem e da floreira, mais a luminária ao lado das portas. O catálogo do world, o preço e o jogo não mudam. Levá-los ao jogo pede a versão nova do kit, com os triângulos das peças, e o mesmo modelo no `KitObra.cs`.
+
 ## Consequências
 
 - **Fica mais fácil.** O jogador constrói sem saber modelar. O servidor sabe o que tem em cada prédio e o preço de cada peça, sem moderação, sem GLB e sem o SCC Builder no caminho. A casa deixa de depender do modelo `.local/` de licença não confirmada, e o download das casas dos outros jogadores cai de MB para KB.

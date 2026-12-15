@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { aplicarNoDom, locale, t } from '../i18n/index.js';
 import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
+import { carregarModelos, realistas } from './modelos.js';
 import { ambiente, editorProjeto } from './ambiente.js';
 import { amostraDo, CAMPO_PREDIO, GRUPOS, itensDo } from './biblioteca.js';
 import { criarMiniaturista } from './miniatura.js';
@@ -141,7 +142,7 @@ function remontar(orcar = true) {
   const p = estado.projeto;
   if (casa) {
     raizCasa.remove(casa.grupo);
-    casa.grupo.traverse((o) => o.geometry?.dispose());
+    casa.grupo.traverse((o) => !o.userData.doKit && o.geometry?.dispose());
   }
   casa = montar(p);
   raizCasa.add(casa.grupo);
@@ -1196,6 +1197,12 @@ function ligar() {
   el('btn-desfazer').addEventListener('click', () => voltar(estado.desfazer, estado.refazer));
   el('btn-refazer').addEventListener('click', () => voltar(estado.refazer, estado.desfazer));
   el('btn-noite').addEventListener('click', () => diaNoite(!estado.noite));
+  el('btn-realistas').addEventListener('click', () => {
+    realistas.ligado = !realistas.ligado;
+    el('btn-realistas').classList.toggle('ativo', realistas.ligado);
+    el('btn-realistas').setAttribute('aria-pressed', String(realistas.ligado));
+    remontar(false);
+  });
   el('btn-vigente').addEventListener(
     'click',
     () => estado.vigente && mudar((p) => Object.assign(p, copiarProjeto(estado.vigente)))
@@ -1258,6 +1265,8 @@ async function iniciar() {
   estado.vigente = copiarProjeto(estado.projeto);
   remontar(false);
   enquadrar();
+  // Os modelos realistas chegam depois do kit: até lá, as peças são as desenhadas por código.
+  carregarModelos().then(() => estado.projeto && remontar(false));
   listarMeusLotes();
   const lote = Number(new URLSearchParams(location.search).get('lote'));
   if (Number.isInteger(lote) && lote > 0) {
