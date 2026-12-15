@@ -119,7 +119,8 @@ body.projeto {
   color: var(--accent-emerald);
 }
 
-.checagens .aviso {
+/* A área acima do coeficiente paga outorga, mas não reprova: âmbar. Não é .aviso, que é a notificação flutuante. */
+.checagens .taxa {
   color: var(--accent-amber, #f5b942);
 }
 
