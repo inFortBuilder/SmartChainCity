@@ -44,7 +44,7 @@ export function criarMiniaturista(largura = 240, altura = 180) {
     renderer.render(cena, camera);
     const url = renderer.domElement.toDataURL('image/png');
     espelho.remove(r.grupo);
-    r.grupo.traverse((o) => o.geometry?.dispose());
+    r.grupo.traverse((o) => !o.userData.doKit && o.geometry?.dispose());
     return url;
   }
 

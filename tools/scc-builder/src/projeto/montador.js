@@ -15,6 +15,14 @@ import * as THREE from 'three';
 
 import { CORES, kit, TEXTURAS } from './kit.js';
 import { celulaEm, LADOS, vaosDo } from './projeto.js';
+import {
+  copia,
+  LUMINARIA,
+  MODELO_DA_PECA,
+  MODELO_DO_EXTRA,
+  noiteModelos,
+  tamanhoDe,
+} from './modelos.js';
 
 const RECESSO = 0.12;
 const BEIRAL = 0.4;
@@ -149,6 +157,11 @@ export class MalhaObra {
 class Malhas {
   constructor() {
     this.por = new Map();
+    this.modelos = []; // as cópias dos modelos realistas (modelos.js), com os triângulos de cada uma
+  }
+
+  usar(copiaDoModelo) {
+    if (copiaDoModelo) this.modelos.push(copiaDoModelo);
   }
 
   em(material) {
@@ -251,6 +264,10 @@ export function montar(p, materiais = materiaisPadrao()) {
     res.triangulos += malha.triangulos;
     grupo.add(mesh);
   }
+  for (const c of m.modelos) {
+    grupo.add(c.objeto);
+    res.triangulos += c.triangulos;
+  }
   res.grupo = grupo;
   return res;
 }
@@ -304,27 +321,36 @@ function celula(m, p, f, lado, andar, vao, c) {
   const yB = Math.min(y0 + alt - 0.15, yA + ab.altura);
   const mp = m.em(parede);
   const ex = f.eixo.clone().negate();
+  // Com modelo realista, o vão fica mais fundo (o modelo entra na parede) e a moldura é a do modelo.
+  const nomeModelo = MODELO_DA_PECA[peca];
+  const tam = nomeModelo ? tamanhoDe(nomeModelo) : null;
+  const rec = tam ? 0.32 : RECESSO;
   quad(mp, P(s0, y0), P(sA, y0), P(sA, y0 + alt), P(s0, y0 + alt), f.normal);
   quad(mp, P(sB, y0), P(s0 + kit.vao, y0), P(s0 + kit.vao, y0 + alt), P(sB, y0 + alt), f.normal);
   if (yA > y0) quad(mp, P(sA, y0), P(sB, y0), P(sB, yA), P(sA, yA), f.normal);
   quad(mp, P(sA, yB), P(sB, yB), P(sB, y0 + alt), P(sA, y0 + alt), f.normal);
   // O vão da abertura (as faces de dentro da parede).
-  quad(mp, P(sA, yA), P(sA, yA, -RECESSO), P(sA, yB, -RECESSO), P(sA, yB), f.eixo);
-  quad(mp, P(sB, yA), P(sB, yA, -RECESSO), P(sB, yB, -RECESSO), P(sB, yB), ex);
-  quad(mp, P(sA, yB), P(sB, yB), P(sB, yB, -RECESSO), P(sA, yB, -RECESSO), V(0, -1, 0));
-  if (yA > y0) quad(mp, P(sA, yA), P(sB, yA), P(sB, yA, -RECESSO), P(sA, yA, -RECESSO), UP);
+  quad(mp, P(sA, yA), P(sA, yA, -rec), P(sA, yB, -rec), P(sA, yB), f.eixo);
+  quad(mp, P(sB, yA), P(sB, yA, -rec), P(sB, yB, -rec), P(sB, yB), ex);
+  quad(mp, P(sA, yB), P(sB, yB), P(sB, yB, -rec), P(sA, yB, -rec), V(0, -1, 0));
+  if (yA > y0) quad(mp, P(sA, yA), P(sB, yA), P(sB, yA, -rec), P(sA, yA, -rec), UP);
 
   // O vidro (parte acesa à noite) ou o painel da porta.
   const acesa = ab.vidro && sorteio(lado, andar, vao) < FRACAO_ACESA;
   const fundo = ab.vidro ? (acesa ? 'vidro_aceso' : 'vidro') : esquadria;
-  quad(
-    m.em(fundo),
-    P(sA, yA, -RECESSO),
-    P(sB, yA, -RECESSO),
-    P(sB, yB, -RECESSO),
-    P(sA, yB, -RECESSO),
-    f.normal
-  );
+  quad(m.em(fundo), P(sA, yA, -rec), P(sB, yA, -rec), P(sB, yB, -rec), P(sA, yB, -rec), f.normal);
+
+  if (tam) {
+    // A janela mantém a proporção (escala pela largura); a porta de enrolar estica para a abertura da garagem.
+    const largura = sB - sA + 2 * MOLDURA;
+    const kx = largura / tam.x;
+    const ky = peca === 'garagem' ? (yB - y0 + 0.05) / tam.y : kx;
+    const base = peca === 'garagem' ? y0 : yA - 0.05;
+    m.usar(copia(nomeModelo, P((sA + sB) / 2, base), f.normal, V(kx, ky, 1), 0.2));
+    if (peca === 'garagem') luminaria(m, f, P, sB, yB, s0);
+    extra(m, p, f, c, sA, sB, yA, yB, y0, alt);
+    return;
+  }
 
   // A moldura em volta e a divisória do meio.
   const me = m.em(esquadria);
@@ -343,7 +369,15 @@ function celula(m, p, f, lado, andar, vao, c) {
     for (let k = 0; k <= 6; k++)
       caixaNa(me, f, P(sA - 0.3 + (k * (sB - sA + 0.6)) / 6, y0 + 0.58, 0.97), V(0.02, 0.42, 0.02));
   }
+  if (ehPorta(peca)) luminaria(m, f, P, sB, yB, s0);
   extra(m, p, f, c, sA, sB, yA, yB, y0, alt);
+}
+
+/** A luminária ao lado da porta, quando cabe na célula e o modelo está em uso. */
+function luminaria(m, f, P, sB, yB, s0) {
+  const tam = tamanhoDe(LUMINARIA);
+  if (!tam || sB + 0.25 + tam.x / 2 > s0 + kit.vao) return;
+  m.usar(copia(LUMINARIA, P(sB + 0.25, yB - 0.5), f.normal, V(1, 1, 1)));
 }
 
 function extra(m, p, f, c, sA, sB, yA, yB, y0, alt) {
@@ -380,6 +414,23 @@ function extra(m, p, f, c, sA, sB, yA, yB, y0, alt) {
   } else if (c.extra === 'floreira') {
     const largura = Math.max(0.8, sB - sA);
     const y = yA > y0 + 0.3 ? yA - 0.35 : y0;
+    const tam = tamanhoDe(MODELO_DO_EXTRA.floreira);
+    if (tam) {
+      // Floreiras inteiras lado a lado, na escala que completa a largura (sem esticar o modelo).
+      const n = Math.max(1, Math.round(largura / tam.x));
+      const k = largura / n / tam.x;
+      const inicio = (sA + sB) / 2 - largura / 2;
+      for (let i = 0; i < n; i++)
+        m.usar(
+          copia(
+            MODELO_DO_EXTRA.floreira,
+            P(inicio + ((i + 0.5) * largura) / n, y),
+            f.normal,
+            V(k, k, k)
+          )
+        );
+      return;
+    }
     caixaNa(m.em('concreto'), f, P((sA + sB) / 2, y + 0.15, 0.22), V(largura / 2, 0.15, 0.2));
     caixaNa(
       m.em('floreira'),
@@ -510,6 +561,7 @@ export function noite(acesa) {
   const m = materiaisPadrao()('vidro_aceso');
   m.emissive.setHex(acesa ? 0xffc780 : 0x000000);
   m.emissiveIntensity = acesa ? 1.6 : 0;
+  noiteModelos(acesa);
 }
 
 // ------------------------------------------------------------------ escolha da célula

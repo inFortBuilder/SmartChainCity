@@ -2,8 +2,11 @@
 
 A biblioteca do editor de projetos (ADR-0018, fase 4) mostra o SCC Kit: peças
 geradas por código e texturas CC0. Este documento lista os modelos **CC0** que
-podem virar peças mais realistas do kit. É uma lista de candidatos: nada foi
-baixado, e cada download precisa de aprovação.
+podem virar peças mais realistas do kit. Cada download precisa de aprovação.
+
+Em 2026-12-15 entraram, como piloto só no editor web, `rollershutter_window_01`,
+`rollershutter_door`, `planter_box_01` e `industrial_wall_lamp` (ver
+`public/kit/modelos/LICENCAS.md`). Os demais continuam candidatos.
 
 ## Por que não a Unity Asset Store
 
