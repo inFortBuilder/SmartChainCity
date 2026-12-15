@@ -9,6 +9,12 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Botão "Renderizar" no editor de projetos:** path tracing na GPU
+  (three-gpu-pathtracer, MIT), com luz global, sombras suaves e reflexos,
+  iluminado por um céu HDRI CC0 do Poly Haven (`public/kit/ceu`). A imagem
+  melhora até 400 amostras e baixa em PNG na resolução da tela. À noite, as
+  janelas acesas iluminam a cena. Na primeira vez, o shader leva perto de um
+  minuto para compilar (ANGLE no Windows), e a tela avisa.
 - **Seleção clara no editor de projetos:** a célula sob o mouse ganha um
   contorno branco; a escolhida, um contorno ciano forte e um rótulo preso a ela
   ("Frente · 1º andar · vão 2"); a fachada inteira dela fica contornada de leve.

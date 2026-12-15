@@ -827,4 +827,13 @@ export default {
   térreo: 'planta baja',
   '^1º andar': 'piso ^1',
   'vão ^1': 'vano ^1',
+  // Render do editor de projetos
+  Renderizar: 'Renderizar',
+  'Baixar imagem (PNG)': 'Descargar imagen (PNG)',
+  'Preparando a cena…': 'Preparando la escena…',
+  'Pronto: ^1 amostras.': 'Listo: ^1 muestras.',
+  'Renderizando: ^1 de ^2 amostras…': 'Renderizando: ^1 de ^2 muestras…',
+  'O render não abriu neste navegador: ^1': 'El render no se abrió en este navegador: ^1',
+  'Compilando o render na placa de vídeo (até um minuto na primeira vez)…':
+    'Compilando el render en la tarjeta de video (hasta un minuto la primera vez)…',
 };

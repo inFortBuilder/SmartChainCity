@@ -25,6 +25,7 @@ import { aplicarKit, kit, materiaisDo, opcoes, pecaDe } from './kit.js';
 import { acertar, alturaCorpo, montar, noite, retangulo } from './montador.js';
 import { amostraDo, CAMPO_PREDIO, GRUPOS, itensDo } from './biblioteca.js';
 import { criarMiniaturista } from './miniatura.js';
+import { renderizar } from './render.js';
 import { andarCelula, criarMarca, posicionar, retanguloDaFachada } from './selecao.js';
 import { criarMundo } from './mundo.js';
 import {
@@ -121,6 +122,7 @@ const marcaFachada = criarMarca({ cor: 0x19d9ff, preenchimento: 0.05, espessura:
 const marcaSob = criarMarca({ cor: 0xffffff, preenchimento: 0.12, espessura: 0.08 });
 const marcaSel = criarMarca({ cor: 0x19d9ff, preenchimento: 0.22, espessura: 0.16 });
 raizCasa.add(marcaFachada, marcaSob, marcaSel);
+for (const m of [marcaFachada, marcaSob, marcaSel, linhaPlanta]) m.userData.semRender = true;
 
 /** Um ponto da web (x, z) na cena do jogo (em volta do centro do lote). */
 const naCena = (x, z, y = 0) => new THREE.Vector3(-(x - estado.centro[0]), y, z - estado.centro[1]);
@@ -778,6 +780,50 @@ function usarDaBiblioteca(item) {
   }
 }
 
+// ------------------------------------------------------------------ render (path tracing)
+
+let render = null;
+
+async function abrirRender() {
+  const caixa = el('render');
+  caixa.hidden = false;
+  el('render-info').textContent = t('Preparando a cena…');
+  el('btn-render-png').disabled = true;
+  try {
+    render = await renderizar({
+      canvas: el('render-tela'),
+      objetos: [chao, mundoJogo, sol],
+      camera,
+      noite: estado.noite,
+      aoAvancar: (n, total, compilando) => {
+        el('render-info').textContent = compilando
+          ? t('Compilando o render na placa de vídeo (até um minuto na primeira vez)…')
+          : n >= total
+            ? t('Pronto: ^1 amostras.', n)
+            : t('Renderizando: ^1 de ^2 amostras…', n, total);
+        el('btn-render-png').disabled = n < 1;
+      },
+    });
+  } catch (e) {
+    el('render-info').textContent = t('O render não abriu neste navegador: ^1', e.message);
+  }
+}
+
+function fecharRender() {
+  el('render').hidden = true;
+  const r = render;
+  render = null;
+  r?.parar();
+}
+
+function baixarRender() {
+  if (!render) return;
+  const a = document.createElement('a');
+  a.href = render.png();
+  a.download = `lote-${estado.lote?.id ?? 'projeto'}-render.png`;
+  a.click();
+}
+
 // ------------------------------------------------------------------ tela
 
 const el = (id) => document.getElementById(id);
@@ -1065,7 +1111,7 @@ window.addEventListener('keydown', (ev) => {
     return (ev.preventDefault(), voltar(estado.desfazer, estado.refazer));
   if (ctrl && ev.key.toLowerCase() === 'y')
     return (ev.preventDefault(), voltar(estado.refazer, estado.desfazer));
-  if (ev.key === 'Escape') return fecharConfirmacao();
+  if (ev.key === 'Escape') return render ? fecharRender() : fecharConfirmacao();
   if (ev.key.toLowerCase() === 'l') return diaNoite(!estado.noite);
   // Shift + setas anda entre as células (← → no vão, virando a esquina; ↑ ↓ no andar); sem Shift, move a planta.
   if (ev.shiftKey && ev.key.startsWith('Arrow')) {
@@ -1144,6 +1190,9 @@ function ligar() {
   el('btn-glb').addEventListener('click', exportarGlb);
   el('btn-galeria').addEventListener('click', abrirGaleria);
   el('btn-biblioteca').addEventListener('click', abrirBiblioteca);
+  el('btn-render').addEventListener('click', abrirRender);
+  el('btn-render-fechar').addEventListener('click', fecharRender);
+  el('btn-render-png').addEventListener('click', baixarRender);
   el('btn-biblioteca-fechar').addEventListener('click', () => (el('biblioteca').hidden = true));
   el('btn-galeria-mais').addEventListener('click', maisGaleria);
   el('btn-galeria-fechar').addEventListener('click', () => (el('galeria').hidden = true));

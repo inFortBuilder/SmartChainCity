@@ -815,4 +815,13 @@ export default {
   térreo: 'ground floor',
   '^1º andar': 'floor ^1',
   'vão ^1': 'bay ^1',
+  // Render do editor de projetos
+  Renderizar: 'Render',
+  'Baixar imagem (PNG)': 'Download image (PNG)',
+  'Preparando a cena…': 'Preparing the scene…',
+  'Pronto: ^1 amostras.': 'Done: ^1 samples.',
+  'Renderizando: ^1 de ^2 amostras…': 'Rendering: ^1 of ^2 samples…',
+  'O render não abriu neste navegador: ^1': 'The render did not open in this browser: ^1',
+  'Compilando o render na placa de vídeo (até um minuto na primeira vez)…':
+    'Compiling the render on the graphics card (up to a minute the first time)…',
 };
