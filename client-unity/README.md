@@ -846,6 +846,20 @@ O aeroporto (`Aeroporto.cs`) fica ao sul do Parque Ecológico, num vão de 450 m
 
 **O terminal** é um modelo comprado no CGTrader, fora do git, em `Assets/_ThirdParty/CGTrader/Aeroporto` (`TerminalAeroporto.fbx` e as texturas `modernairportterminal3dmodel_*.JPEG`). O menu **SmartChainCity → Montar aeroporto (terminal)** gera o prefab em `Resources/`: o modelo em pé, com 180 m de lado (premissa, pelo tamanho das pontes), os colisores e a malha reduzida de 964 mil para 284 mil triângulos, com Mesh LODs. Sem o modelo, o aeroporto aparece sem o terminal. De perto, a fachada é irregular: o defeito é do modelo, não da redução.
 
+### Bairro de Férias
+
+O bairro (`BairroFerias.cs`) continua a rua que terminava na rotatória ao lado do Parque Ecológico: 20 casas mobiliadas, dez de cada lado, e uma rotatória no fim. Não há lote, sítio nem rua embaixo.
+
+- **Comprar e alugar:** a aba **Férias** do app Casa (`Ferias.cs` e `CelularFerias.cs`) mostra os cards com a foto, o tamanho e o preço, em três listas: Alugar, Comprar e Minhas. O dono muda o preço por dia, tira a casa do aluguel e vê quanto ela já rendeu. As regras e os preços vêm do world.
+- **Placas:** cada casa diz se está para alugar, à venda, alugada ou se é sua. O **E** perto da placa abre o card. As placas atualizam ao chegar e a cada 30 s.
+- **Portas:** abrem sozinhas para o hóspede, para o dono da casa vazia e para quem visita uma casa à venda ou para alugar. A casa alugada para outro fica trancada, mas quem está dentro sempre consegue sair.
+- **Por dentro:** os móveis só existem com a câmera a até 42 m. As luzes de dentro acendem à noite e, de dia, na casa em que a câmera está.
+- **Como chegar:** o botão **Ir ao Bairro de Férias** nas Camadas, "Ver no mapa" no card e o lugar "Bairro de Férias" no app Mapas. O carro anda na rua e na rotatória (`BairroFerias.Dirigivel`).
+
+**As casas** são do pacote "Suburb Neighborhood House Pack Modular" (Finward Studios), comprado na Asset Store e fora do git, em `Assets/_ThirdParty/Finward/SuburbNeighborhoodHousePack`. O menu **SmartChainCity → Montar bairro de férias (casas)** gera os prefabs em `_ThirdParty/Finward/Resources` (as malhas, 76 MB, entram no build). As fotos dos cards são `FeriasFoto_<modelo>.jpg`, na mesma pasta, e não saem do menu. Sem o pacote, aparece só o asfalto da rua; sem as fotos, o card mostra só o texto. A licença vale para uso dentro do jogo: estes modelos não vão para o site, para o SCC Builder nem para NFT.
+
+**Limites:** o porão do casarão ficou de fora, porque o chão da cidade não tem buraco. No Editor, a rua do bairro roda a cerca de 40 quadros por segundo, contra 56 no mesmo ponto sem ele; o build do navegador ainda não foi medido.
+
 ### App Mercado: comer e a despensa
 
 O app Mercado (carrinho verde) no celular usa as rotas de comida do game-core (`Mercado.cs` e `CelularMercado.cs`):

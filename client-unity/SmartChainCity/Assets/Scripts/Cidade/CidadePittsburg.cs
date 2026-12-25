@@ -766,6 +766,8 @@ namespace SmartChainCity.Cidade
             if (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.NaBoca(x, z)) return true;
             // A boca do acesso ao aeroporto, do mesmo jeito.
             if (Aeroporto.NaBoca(x, z)) return true;
+            // E a da rua do bairro de férias, na rotatória.
+            if (BairroFerias.NaBoca(x, z)) return true;
             var c = CivicoInfo;
             if (c?.centro == null || c.modelo?.tamanho_m == null || c.modelo.tamanho_m.Length < 3) return false;
             float dx = x - c.centro[0], dz = z - c.centro[1];
@@ -811,6 +813,9 @@ namespace SmartChainCity.Cidade
             }
             // O aeroporto (Aeroporto.cs): a área toda e o acesso pela rua do parque.
             foreach (var (rc, rw, rd) in Aeroporto.Reservas()) Por(new[] { rc.x, rc.y }, 0f, rw, rd);
+            // O bairro de férias (BairroFerias.cs): a rua inteira, com os lotes dos dois lados.
+            var (bc, bw, bd) = BairroFerias.Reserva;
+            Por(new[] { bc.x, bc.y }, 0f, bw, bd);
             reservadas = l.ToArray();
 
             // A paisagem (gramado com desníveis, PaisagemConvencoes): a caixa do complexo, da arena e da pista, com 110 m em volta.
@@ -847,7 +852,7 @@ namespace SmartChainCity.Cidade
         /// O ponto (web) é chão de carro do Centro de Convenções: as duas pistas do acesso (fora do canteiro), o pátio da
         /// entrada e os corredores e as vagas do estacionamento (PaisagemConvencoes.Dirigivel).
         /// </summary>
-        public bool NaPistaDeAcesso(float x, float z) => (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.Dirigivel(x, z)) || (Aeroporto.Atual && Aeroporto.Dirigivel(x, z));
+        public bool NaPistaDeAcesso(float x, float z) => (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.Dirigivel(x, z)) || (Aeroporto.Atual && Aeroporto.Dirigivel(x, z)) || (BairroFerias.Atual && BairroFerias.Dirigivel(x, z));
 
         /// <summary>
         /// O peso (0 a 1) da área reservada no ponto da web: 1 no Centro de Convenções e no Centro Aquático (com a folga),

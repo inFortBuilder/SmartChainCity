@@ -22,7 +22,7 @@ import { AppError } from '@scc/shared';
  * então vale. Ledger fora: fica pendente, e o job termina.
  *
  * PREMISSAS: 20 casas; até 3 por conta; referência de 0,3% do valor por dia; de 1 a 500 THALER por dia; sem IPTU
- * nem condomínio; a compra de uma casa da Prefeitura alugada respeita o aluguel em curso.
+ * nem condomínio; o casarão sem o porão do modelo original (e sem o preço dele); a compra de uma casa da Prefeitura alugada respeita o aluguel em curso.
  */
 export const VACATION_FEE_BPS = 1000n;
 export const MAX_VACATION_HOUSES = 3;
@@ -46,7 +46,7 @@ export interface VacationModel {
 
 /** Os cinco modelos de casa. Os valores são a soma das peças, com os preços da loja e do kit (50 THALER/m²). */
 export const VACATION_MODELS: readonly VacationModel[] = [
-  { code: 'casarao', label: 'Casarão da Varanda', areaM2: 508, floors: 2, beds: 2, baths: 2, structureCents: 22_454_00, furnitureCents: 16_789_00 },
+  { code: 'casarao', label: 'Casarão da Varanda', areaM2: 508, floors: 2, beds: 2, baths: 2, structureCents: 20_135_00, furnitureCents: 15_633_00 },
   { code: 'sobrado', label: 'Sobrado com Garagem', areaM2: 190, floors: 2, beds: 1, baths: 1, structureCents: 8_196_00, furnitureCents: 6_782_00 },
   { code: 'mansardas', label: 'Casa das Mansardas', areaM2: 166, floors: 1, beds: 1, baths: 1, structureCents: 8_579_00, furnitureCents: 5_941_00 },
   { code: 'tijolinho', label: 'Casa do Tijolinho', areaM2: 171, floors: 1, beds: 2, baths: 1, structureCents: 7_758_00, furnitureCents: 5_948_00 },

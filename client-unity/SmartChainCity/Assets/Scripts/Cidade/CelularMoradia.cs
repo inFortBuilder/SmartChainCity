@@ -5,6 +5,7 @@
 //   jogador da cidade e as casas e os apartamentos de outros jogadores, por 1 a 30 dias; escolher e pagar são dois toques. Sair da
 //   estadia não devolve o valor.
 // - Imóveis: os imóveis e os lotes do jogador (CelularImoveis.cs).
+// - Férias: as casas do bairro de férias, para alugar por dia, comprar e pôr para alugar (CelularFerias.cs).
 // - Prédios: as unidades dos prédios, para comprar, vender e alugar (CelularPredios.cs).
 //
 // PREMISSAS: o visual dos outros apps (modo escuro do iOS, como o New Bank): título grande, abas, cartões e botões azuis.
@@ -36,6 +37,7 @@ namespace SmartChainCity.Cidade
             StartCoroutine(moradia.Atualizar(sessao));
             AbrirImoveis();
             AbrirPredios();
+            AbrirFerias();
         }
 
         void MoradiaApp(Rect a)
@@ -44,7 +46,7 @@ namespace SmartChainCity.Cidade
             if (!Logado(a, ref y)) return;
             var m = moradia;
 
-            var abas = new[] { ("casa", "Casa"), ("morar", "Morar"), ("imoveis", "Imóveis"), ("predios", "Prédios") };
+            var abas = new[] { ("casa", "Casa"), ("morar", "Morar"), ("ferias", "Férias"), ("imoveis", "Imóveis"), ("predios", "Prédios") };
             var la = a.width / abas.Length;
             for (var i = 0; i < abas.Length; i++)
             {
@@ -58,6 +60,9 @@ namespace SmartChainCity.Cidade
                     m.Mensagem = null;
                     imoveis.Mensagem = null;
                     unidades.Mensagem = null;
+                    ferias.Mensagem = null;
+                    casaFerias = 0;
+                    confirmaFerias = null;
                     escolhaCasa = null;
                     confirmaImovel = null;
                     confirmarSaida = false;
@@ -68,18 +73,18 @@ namespace SmartChainCity.Cidade
             y += 32;
 
             // Quem ainda não tem avatar não tem moradia para ler, mas pode ter lotes e imóveis.
-            if (abaCasa != "imoveis" && abaCasa != "predios" && !m.Lido)
+            if (abaCasa != "imoveis" && abaCasa != "predios" && abaCasa != "ferias" && !m.Lido)
             {
                 GUI.Label(new Rect(a.x, y, a.width, 40), sessao.TemAvatar ? "Lendo..." : "Crie o seu avatar para morar na cidade.", mudo);
                 return;
             }
-            var msg = abaCasa == "imoveis" ? imoveis.Mensagem : abaCasa == "predios" ? unidades.Mensagem : m.Mensagem;
+            var msg = abaCasa == "imoveis" ? imoveis.Mensagem : abaCasa == "predios" ? unidades.Mensagem : abaCasa == "ferias" ? ferias.Mensagem : m.Mensagem;
             var msgA = string.IsNullOrEmpty(msg) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
             rolagemCasa = Rolar(caixa, rolagemCasa, new Rect(0, 0, largura, alturaCasa));
             var r = new Rect(0, 0, largura, 10000);
-            var fim = abaCasa == "imoveis" ? CasaImoveis(r) : abaCasa == "predios" ? CasaPredios(r) : abaCasa == "morar" ? CasaMorar(r) : CasaRotina(r);
+            var fim = abaCasa == "imoveis" ? CasaImoveis(r) : abaCasa == "predios" ? CasaPredios(r) : abaCasa == "ferias" ? CasaFerias(r) : abaCasa == "morar" ? CasaMorar(r) : CasaRotina(r);
             alturaCasa = Mathf.Max(fim, caixa.height);
             FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), msg, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
@@ -190,6 +195,25 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(a.x, y, a.width, 44), $"Você já está em: {m.NomeEstadia(m.Atual)}, até {m.Atual.ate?.ToLocalTime():dd/MM}. Pagar a mesma soma os dias (até {m.MaxDias} adiantados); para trocar, saia antes.",
                     new GUIStyle(mudo) { fontSize = 11, wordWrap = true });
                 y += 50;
+            }
+
+            // O bairro de férias vem primeiro: uma casa inteira, no lugar do quarto de hotel.
+            var livres = ferias.Casas.Where(k => k.paraAlugar && !k.alugadaPorMim).ToList();
+            if (livres.Count > 0)
+            {
+                var f = new Rect(a.x, y, a.width, 58);
+                GUI.Box(f, GUIContent.none, cartao);
+                GUI.Label(new Rect(f.x + 14, f.y + 8, f.width - 44, 20), "Casas de férias", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
+                GUI.Label(new Rect(f.x + 14, f.y + 28, f.width - 44, 26), $"{livres.Count} casa(s) mobiliada(s), desde {Ferias.Br(livres.Min(k => k.diaria ?? 0))}/dia", new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
+                GUI.Label(new Rect(f.xMax - 30, f.y + 16, 18, 24), "›", new GUIStyle(mudo) { fontSize = 18, alignment = TextAnchor.MiddleCenter });
+                if (Toque(f, GUIContent.none, GUIStyle.none))
+                {
+                    abaCasa = "ferias";
+                    abaFerias = "alugar";
+                    casaFerias = 0;
+                    rolagemCasa = Vector2.zero;
+                }
+                y += f.height + 8;
             }
 
             // As opções do jogo: o aluguel e os três níveis de hotel.

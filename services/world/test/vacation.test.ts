@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import { AppError } from '@scc/shared';
 import { SignJWT } from 'jose';
@@ -62,7 +63,7 @@ describe('catálogo do bairro de férias', () => {
     expect(specs.map((s) => s.number)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(specs.map((s) => s.model.code)).toEqual(VACATION_HOUSES[city]!.models);
     expect(VACATION_MODELS.map((m) => [m.code, vacationPrice(m), referenceRent(m)])).toEqual([
-      ['casarao', 39_243_00, 118_00],
+      ['casarao', 35_768_00, 107_00],
       ['sobrado', 14_978_00, 45_00],
       ['mansardas', 14_520_00, 44_00],
       ['tijolinho', 13_706_00, 41_00],
@@ -159,6 +160,12 @@ const rules = (name: string, make: () => VacationStore, place: () => string) =>
 function VACATION_HOUSES_TEST(code: string) {
   (VACATION_HOUSES as Record<string, unknown>)[code] ??= VACATION_HOUSES[city];
 }
+
+it('a ordem das casas é a mesma da rua do jogo (BairroFerias.cs)', () => {
+  const cs = readFileSync(new URL('../../../client-unity/SmartChainCity/Assets/Scripts/Cidade/BairroFerias.cs', import.meta.url), 'utf8');
+  const list = /string\[\] Modelos =\s*\{([^}]*)\}/.exec(cs)![1]!;
+  expect([...list.matchAll(/"(\w+)"/g)].map((m) => m[1])).toEqual([...VACATION_HOUSES.pittsburg!.models]);
+});
 
 rules('regras em memória', () => new MemoryVacationStore(), () => city);
 

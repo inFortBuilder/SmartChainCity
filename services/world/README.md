@@ -352,6 +352,26 @@ O dono de uma casa pronta do catálogo (T1, T2, T3) aluga para um avatar de outr
 - **Premissas:** de 1 a 500 THALER por dia; 10% de taxa; até 30 dias adiantado; a renda do imóvel (pool P2E) continua com o dono durante o aluguel; o aluguel pago segue até o fim mesmo se a casa trocar de dono.
 - Tabelas `house_rent_offer` e `house_lease` (migração `0015_aluguel_casas`).
 
+### Bairro de férias (E2.5)
+
+Vinte casas mobiliadas de Pittsburg que o jogador compra da Prefeitura e aluga por dia, como alternativa ao hotel ([vacation.ts](src/domain/vacation.ts)). Não ficam em lote nem viram NFT.
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /v1/world/cities/:code/vacation` | Público (com login, marca as suas) | Os modelos, as casas e as regras |
+| `POST /v1/world/cities/:code/vacation/:number/buy` | Jogador | Compra a casa da Prefeitura; o valor vai para `burn/construction` |
+| `PUT /v1/world/cities/:code/vacation/:number/rent` | Dono | `{cents_per_day}`: o preço por dia; `null` tira do aluguel |
+| `POST /v1/world/cities/:code/vacation/:number/lease` | Jogador | `{avatar_id, days, max_cents_per_day}`: aluga, pago na hora |
+| `GET /v1/world/me/vacation` | Jogador | As casas da conta e quanto cada uma rendeu |
+
+- **Preço:** a soma das peças da casa (estrutura) e dos móveis, de 13.428 a 35.768 THALER.
+- **Aluguel:** de 1 a 500 THALER por dia, de 1 a 30 dias. O dono recebe 90%, e 10% vão para `burn/rent`. A casa que ninguém comprou é alugada pela Prefeitura por 0,3% do valor por dia, e tudo é queimado.
+- **Limite:** 3 casas por conta. Quem compra uma casa alugada respeita o aluguel em curso.
+- **Moradia:** a casa conta como moradia regular do hóspede ou, vazia, do dono. Água, energia e IPTU não são cobrados.
+- **Ordem das casas:** a mesma da rua do cliente Unity (`BairroFerias.cs`); um teste compara as duas.
+
+Todos os valores são provisórios. A revenda entre jogadores ainda não existe.
+
 ### Unidades: venda, revenda e aluguel (E3.11, doc 13 §4)
 
 Fora da blockchain por enquanto: o `UnitNFT` e o `UnitMarket` já existem em [contracts](../../contracts/README.md#voucher-de-unidade-para-o-serviço-world), mas pedem auditoria antes de o world assinar o voucher. Preços em THALER (centavos), pelo ledger:
