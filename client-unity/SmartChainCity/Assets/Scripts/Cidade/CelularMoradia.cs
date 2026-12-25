@@ -2,7 +2,9 @@
 // - Casa: a situação (com moradia regular o turno rende inteiro; sem, metade), a estadia paga e as casas próprias, o
 //   sono (4 ou 8 h), a higiene (banho, ducha, dentes, mãos, cada uma a cada 4 h) e a refeição do hotel.
 // - Morar: o aluguel no residencial da Prefeitura, o hotel do jogo (níveis 1 a 3, com refeições) e os hotéis de
-//   jogador da cidade, por 1 a 30 dias; escolher e pagar são dois toques. Sair da estadia não devolve o valor.
+//   jogador da cidade e as casas de outros jogadores, por 1 a 30 dias; escolher e pagar são dois toques. Sair da
+//   estadia não devolve o valor.
+// - Imóveis: os imóveis e os lotes do jogador (CelularImoveis.cs).
 //
 // PREMISSAS: o visual dos outros apps (modo escuro do iOS, como o New Bank): título grande, abas, cartões e botões azuis.
 using System.Linq;
@@ -31,6 +33,7 @@ namespace SmartChainCity.Cidade
             confirmarSaida = false;
             rolagemCasa = Vector2.zero;
             StartCoroutine(moradia.Atualizar(sessao));
+            AbrirImoveis();
         }
 
         void MoradiaApp(Rect a)
@@ -38,13 +41,8 @@ namespace SmartChainCity.Cidade
             var y = Cabecalho(a, "Casa");
             if (!Logado(a, ref y)) return;
             var m = moradia;
-            if (!m.Lido)
-            {
-                GUI.Label(new Rect(a.x, y, a.width, 20), "Lendo...", mudo);
-                return;
-            }
 
-            var abas = new[] { ("casa", "Casa"), ("morar", "Morar") };
+            var abas = new[] { ("casa", "Casa"), ("morar", "Morar"), ("imoveis", "Imóveis") };
             var la = a.width / abas.Length;
             for (var i = 0; i < abas.Length; i++)
             {
@@ -56,23 +54,32 @@ namespace SmartChainCity.Cidade
                     abaCasa = id;
                     rolagemCasa = Vector2.zero;
                     m.Mensagem = null;
+                    imoveis.Mensagem = null;
                     escolhaCasa = null;
+                    confirmaImovel = null;
                     confirmarSaida = false;
                 }
                 GUI.color = cor;
             }
-            GUI.Box(new Rect(a.x + (abaCasa == "morar" ? 1 : 0) * la + 8, y + 24, la - 16, 2), GUIContent.none, barraCheia);
+            GUI.Box(new Rect(a.x + Mathf.Max(0, System.Array.FindIndex(abas, b => b.Item1 == abaCasa)) * la + 8, y + 24, la - 16, 2), GUIContent.none, barraCheia);
             y += 32;
 
-            var msgA = string.IsNullOrEmpty(m.Mensagem) ? 0 : 46;
+            // Quem ainda não tem avatar não tem moradia para ler, mas pode ter lotes e imóveis.
+            if (abaCasa != "imoveis" && !m.Lido)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 40), sessao.TemAvatar ? "Lendo..." : "Crie o seu avatar para morar na cidade.", mudo);
+                return;
+            }
+            var msg = abaCasa == "imoveis" ? imoveis.Mensagem : m.Mensagem;
+            var msgA = string.IsNullOrEmpty(msg) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
             rolagemCasa = GUI.BeginScrollView(caixa, rolagemCasa, new Rect(0, 0, largura, alturaCasa));
             var r = new Rect(0, 0, largura, 10000);
-            var fim = abaCasa == "morar" ? CasaMorar(r) : CasaRotina(r);
+            var fim = abaCasa == "imoveis" ? CasaImoveis(r) : abaCasa == "morar" ? CasaMorar(r) : CasaRotina(r);
             alturaCasa = Mathf.Max(fim, caixa.height);
             GUI.EndScrollView();
-            if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), m.Mensagem, new GUIStyle(texto) { fontSize = 12 });
+            if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), msg, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
         float CasaRotina(Rect a)
@@ -207,6 +214,8 @@ namespace SmartChainCity.Cidade
                     GUI.enabled = !m.Ocupado;
                 }
             }
+
+            y = CasasDeJogadores(a, y);
 
             // Sair da estadia paga.
             if (m.Atual != null)

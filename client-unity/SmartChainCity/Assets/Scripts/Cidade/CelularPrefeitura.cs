@@ -50,6 +50,7 @@ namespace SmartChainCity.Cidade
         /// <summary>Uma pílula colorida (a etapa, o selo) com o texto branco.</summary>
         void Pilula(Rect r, string s, Color cor)
         {
+            EstilosPrefeitura(); // os outros apps também usam a pílula
             var antes = GUI.backgroundColor;
             pilula.normal.background = Fatia(9, cor).normal.background;
             GUI.Label(r, s, pilula);

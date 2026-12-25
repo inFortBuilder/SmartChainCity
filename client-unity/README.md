@@ -488,14 +488,17 @@ O app **New Bank** do Celular é o banco da cidade. A logo é o "N" dourado com 
 
 Sem conta, o app mostra "Abrir conta no New Bank". A conta também pode ser aberta com um gerente, na agência.
 
-### App Casa: moradia, sono e higiene
+### App Casa: moradia, sono, higiene e imóveis
 
 O app **Casa** do Celular mostra onde o avatar mora e cuida da rotina de casa. O ícone é a casa branca sobre o laranja (`VisualCelular`, ícone `moradia`). O código fica em `Cidade/Moradia.cs` (as chamadas ao game-core: `/v1/avatars/:id/housing`, `/rest`, `/chores`, `/housing/meal`, `/v1/housing/hotels` e `/v1/catalog/routine`) e em `Cidade/CelularMoradia.cs` (a tela). As regras são do servidor: sem moradia regular, o turno e o sono rendem metade.
 
 | Aba | O que tem |
 |---|---|
 | Casa | Onde você mora (estadia paga, casa própria ou nenhuma) e o fator do turno. Dormir 8 h ou cochilar 4 h, com a energia e a hora-limite das 16 h acordado. A higiene (banho, ducha, dentes, mãos; cada uma a cada 4 h, só com moradia regular) e a refeição do hotel |
-| Morar | Os dias (1 a 30), o aluguel no residencial da Prefeitura, o hotel do jogo nos níveis 1 a 3 e os hotéis de jogadores abertos. Um toque escolhe e mostra o total; o segundo paga. "Sair da moradia paga" pede confirmação e não devolve o valor |
+| Morar | Os dias (1 a 30), o aluguel no residencial da Prefeitura, o hotel do jogo nos níveis 1 a 3 os hotéis de jogadores abertos e as casas de outros jogadores para alugar. Um toque escolhe e mostra o total; o segundo paga. "Sair da moradia paga" pede confirmação e não devolve o valor |
+| Imóveis | Os seus imóveis e os lotes sem imóvel (E2.5). Em cada imóvel: a obra e quanto falta, a renda para coletar, a conservação e o reparo, a regularização, a água e a energia, o próximo nível, a troca de tipo e o aluguel da casa para outros jogadores. Em cada lote vazio: o que a zona aceita construir, com o preço, a renda e o tempo da obra. O que custa THALER pede dois toques |
+
+A aba Imóveis usa as rotas do world: `Cidade/MeusImoveis.cs` faz as chamadas e `Cidade/CelularImoveis.cs` desenha a tela. Os custos, a renda e as recusas vêm do servidor. A coleta, as obras e o aluguel atualizam também a moradia (o fator do turno) e as casas da rua.
 
 ### Agência do New Bank
 
