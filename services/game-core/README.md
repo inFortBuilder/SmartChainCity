@@ -512,7 +512,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/vehicles/:id/revision` | jogador (Bearer) | Revisão de 30 dias, com menos panes |
 | POST | `/v1/vehicles/:id/sell` | jogador (Bearer) | Vende para a agência pela depreciação |
 | GET | `/v1/championships/current` | público (com Bearer, marca o seu time) | O campeonato do mês (times, jogadores por time, bolo, prazo, `seed_commit`), as regras e o resultado do mês anterior (`last`) |
-| GET | `/v1/championships/:month` | público | Um campeonato (`AAAA-MM`); disputado, com a semente e o resultado |
+| GET | `/v1/championships/:month` | público (com Bearer, traz o seu pagamento) | Um campeonato (`AAAA-MM`); disputado, com a semente e o resultado. `result.my_payout` (`{cents, reason}` ou `null`) é só o pagamento de quem pergunta; os dos outros não aparecem |
 | POST | `/v1/championships/current/teams` | jogador (Bearer) | Cria o time `{name, avatar_id}` e paga a inscrição |
 | POST | `/v1/championships/current/teams/:teamId/members` | jogador (Bearer) | Entra no time `{avatar_id}` e paga a inscrição |
 | GET | `/v1/catalog/leisure` | público | As atividades, onde acontecem, a direção (+/−) dos efeitos, o intervalo e a parte do dono |

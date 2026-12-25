@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { AppError } from '@scc/shared';
+import type { InjectOptions } from 'fastify';
 import { SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
@@ -289,5 +290,63 @@ describe('API do campeonato', () => {
     expect(payer.burned).toBeGreaterThanOrEqual(4500n);
     // O escrow de novembro zerou; sobra só a inscrição de dezembro.
     expect(payer.escrow).toBe(1000n);
+  });
+
+  it('nenhuma resposta traz o accountId de alguém; o jogador vê só o próprio pagamento', async () => {
+    type P = Awaited<ReturnType<typeof player>>;
+    const everyone: P[] = [];
+    const bodies: string[] = [];
+    const call = async (req: InjectOptions, status = 200) => {
+      const r = await app.inject(req);
+      expect(r.statusCode).toBe(status);
+      bodies.push(r.body);
+      return r.json();
+    };
+    // 3 times completos e um com só o capitão, que recebe a inscrição de volta.
+    for (const [name, size] of [['Azul', 6], ['Verde', 6], ['Branco', 6], ['Sozinho', 1]] as const) {
+      const captain = await player();
+      everyone.push(captain);
+      const created = await call({ method: 'POST', url: '/v1/championships/current/teams', headers: captain.h, payload: { name, avatar_id: captain.a.id } }, 201);
+      const id = created.championship.teams.find((t: { mine: boolean }) => t.mine).id;
+      for (let i = 1; i < size; i++) {
+        const p = await player();
+        everyone.push(p);
+        await call({ method: 'POST', url: `/v1/championships/current/teams/${id}/members`, headers: p.h, payload: { avatar_id: p.a.id } }, 201);
+      }
+    }
+    const outsider = await player();
+    everyone.push(outsider);
+    await call({ url: '/v1/championships/current' });
+
+    clock = new Date('2026-12-01T00:00:01Z');
+    const results = async (headers?: P['h']) => {
+      const last = (await call({ url: '/v1/championships/current', headers })).last.result;
+      const month = (await call({ url: '/v1/championships/2026-11', headers })).championship.result;
+      expect(month).toEqual(last);
+      return last;
+    };
+
+    const anonymous = await results();
+    expect(Object.keys(anonymous).sort()).toEqual(['burnCents', 'my_payout', 'played', 'poolCents', 'ranking']);
+    expect(anonymous).toMatchObject({ played: true, poolCents: '19000', my_payout: null });
+    expect(anonymous.ranking).toHaveLength(4);
+    expect((await results(outsider.h)).my_payout).toBeNull();
+
+    const seen: { cents: string; reason: string }[] = [];
+    for (const p of everyone.slice(0, -1)) {
+      const { my_payout } = await results(p.h);
+      // O que a API mostra é o que o ledger pagou: 5.000 − 1.000 da inscrição + o pagamento.
+      expect(payer.balances.get(p.a.accountId)).toBe(4000n + BigInt(my_payout.cents));
+      seen.push(my_payout);
+    }
+    expect(seen.at(-1)).toEqual({ cents: '1000', reason: 'refund' });
+    expect(seen.slice(0, -1).map((x) => `${x.reason}:${x.cents}`).sort()).toEqual(
+      ['1125', '337', '787'].flatMap((c) => Array(6).fill(`prize:${c}`)),
+    );
+
+    for (const body of bodies) {
+      expect(body).not.toContain('accountId');
+      for (const p of everyone) expect(body).not.toContain(p.a.accountId);
+    }
   });
 });

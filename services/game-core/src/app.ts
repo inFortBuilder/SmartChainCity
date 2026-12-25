@@ -29,6 +29,7 @@ import {
 import { CHANGE_CENTS, CHANGE_MS, CLASS, GRADES, checkChange, checkClass, schoolDto } from './domain/school.js';
 import {
   type ChampionshipPayer,
+  type ChampionshipResult,
   type ChampionshipStore,
   ENTRY_CENTS,
   MIN_TEAMS,
@@ -1809,6 +1810,21 @@ export async function buildApp(
     return monthOf(new Date(Date.UTC(y, m - 2, 1)));
   };
 
+  /**
+   * O resultado como a API mostra, campo a campo: o gravado tem o `accountId` de cada pagamento (o ledger
+   * precisa), e a leitura é pública. O jogador logado vê só o próprio pagamento.
+   */
+  const championshipResultDto = (r: ChampionshipResult, me: string | null) => {
+    const payout = me ? r.payouts.find((p) => p.accountId === me) : undefined;
+    return {
+      played: r.played,
+      ranking: r.ranking,
+      burnCents: r.burnCents,
+      poolCents: r.poolCents,
+      my_payout: payout ? { cents: payout.cents, reason: payout.reason } : null,
+    };
+  };
+
   /** O campeonato como a API mostra. Os outros jogadores aparecem só pelo número no time. */
   const championshipDto = async (c: Championship, me: string | null) => {
     const { store: cs } = championshipsOn();
@@ -1830,7 +1846,7 @@ export async function buildApp(
         return { id: t.id, name: t.name, players: n, full: n >= TEAM_SIZE, mine: mine?.teamId === t.id };
       }),
       me: mine ? { team_id: mine.teamId, avatar_id: mine.avatarId, status: mine.status } : null,
-      result: c.result,
+      result: c.result ? championshipResultDto(c.result, me) : null,
     };
   };
 
