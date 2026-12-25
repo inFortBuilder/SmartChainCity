@@ -409,6 +409,12 @@ paths:
       tags: ["cities"]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/units/for-sale:
+    get:
+      summary: "Prédios com unidades à venda"
+      tags: ["cities"]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/me/units:
     get:
       summary: "Unidades da conta e as alugadas"

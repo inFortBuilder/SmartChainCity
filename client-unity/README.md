@@ -507,6 +507,16 @@ O app **Casa** do Celular mostra onde o avatar mora e cuida da rotina de casa. O
 
 A aba Imóveis usa as rotas do world: `Cidade/MeusImoveis.cs` faz as chamadas e `Cidade/CelularImoveis.cs` desenha a tela. Os custos, a renda e as recusas vêm do servidor. A coleta, as obras e o aluguel atualizam também a moradia (o fator do turno) e as casas da rua.
 
+A aba **Prédios** (E3.11) cuida das [unidades dos prédios](../services/world/README.md#unidades-venda-revenda-e-aluguel-e311-doc-13-4): `Cidade/Unidades.cs` faz as chamadas e `Cidade/CelularPredios.cs` desenha a tela.
+
+| Parte | O que faz |
+|---|---|
+| Meus prédios | A situação do alvará. Com ele, divide o prédio em unidades (por andar, preço por m² e térreo comercial ou não), uma vez só |
+| Minhas unidades | Os preços de venda e de aluguel por dia. Em branco, a unidade sai da oferta |
+| À venda na cidade | Os prédios com unidades à venda, os mais baratos primeiro. Tocar num deles abre as unidades, para comprar ou alugar |
+
+A aba Morar lista também os apartamentos para alugar. Comprar, alugar e dividir pedem dois toques. Os prédios ainda não aparecem desenhados no mapa do Unity.
+
 ### App Lazer: parque, academias e galerias
 
 O app **Lazer** do Celular (E3.3) sobe a felicidade do avatar. O ícone é a bola de basquete sobre o azul-turquesa. `Cidade/Lazer.cs` faz as chamadas ao game-core (`/v1/catalog/leisure`, `/v1/avatars/:id/leisure`) e ao world (`/v1/world/cities/:code/venues`), e `Cidade/CelularLazer.cs` desenha a tela.

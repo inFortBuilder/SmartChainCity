@@ -317,7 +317,7 @@ Fora da blockchain por enquanto: o `UnitNFT` e o `UnitMarket` já existem em [co
 | Comprar | `POST /v1/world/units/:id/buy` | 1ª venda: 95% ao construtor, 5% de taxa (`burn/platform`). Revenda: 2% de royalty ao construtor, o resto ao vendedor |
 | Alugar para morar | `POST /v1/world/units/:id/lease` com `{avatar_id, days}` (1 a 30) | 90% ao dono, 10% de taxa da Prefeitura (`burn/rent`). Um inquilino por vez; o mesmo avatar estende |
 
-- `GET /v1/world/buildings/:id/units` lista as unidades, e `GET /v1/world/cities/:code/units/for-rent` as livres para alugar. `GET /v1/world/me/units` mostra as da conta (`owned`) e as alugadas (`rented`).
+- `GET /v1/world/buildings/:id/units` lista as unidades, e `GET /v1/world/cities/:code/units/for-rent` as livres para alugar. `GET /v1/world/cities/:code/units/for-sale` lista os prédios com unidades à venda (até 100, os mais baratos primeiro), com quantas e o menor preço. `GET /v1/world/me/units` mostra as da conta (`owned`) e as alugadas (`rented`).
 - **Moradia:** a unidade alugada entra em `/internal/v1/accounts/:id/homes` com o `avatar_id` do inquilino. Para o game-core, é moradia regular só desse avatar até o fim do aluguel. A revenda não corta o aluguel pago.
 - Venda e aluguel cobram em duas fases: a unidade (ou a vaga) fica segura, o ledger cobra pela chave da venda ou do aluguel, e só então muda. Com o ledger fora, o job `units.settle` termina.
 - **Premissas:** as taxas (5%, 2% e 10%); até 20 unidades por andar e 1.000 por prédio; e a unidade conta como moradia sem a Prefeitura, porque o prédio já tem alvará.
@@ -383,6 +383,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/world/units/:id/lease` | jogador (Bearer) | Aluga para um avatar morar |
 | GET | `/v1/world/me/units` | jogador (Bearer) | Unidades da conta e as alugadas |
 | GET | `/v1/world/cities/:code/units/for-rent` | público | Unidades livres para alugar |
+| GET | `/v1/world/cities/:code/units/for-sale` | público | Prédios com unidades à venda e o menor preço |
 | POST | `/v1/world/properties/:id/water` | dono (Bearer) | Água por 30 dias |
 | POST | `/v1/world/properties/:id/power` | dono (Bearer) | Energia por 30 dias |
 | GET | `/internal/v1/accounts/:accountId/homes` | `x-service-token` | Casas prontas da conta e até quando são moradia regular |

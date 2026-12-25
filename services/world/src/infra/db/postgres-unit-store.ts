@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -73,6 +73,37 @@ export class PostgresUnitStore implements UnitStore {
       .orderBy(asc(unitT.rentCentsPerDay))
       .limit(limit);
     return rows.map(toUnit);
+  }
+
+  async buildingsWithUnitsForSale(city: string, limit: number) {
+    const onSale = sql`${unitT.priceCents} is not null and ${unitT.pendingSaleId} is null`;
+    const forSale = sql<string>`count(*) filter (where ${onSale})`;
+    const minPrice = sql<string>`min(${unitT.priceCents}) filter (where ${onSale})`;
+    const rows = await this.db
+      .select({
+        buildingId: unitT.buildingId,
+        lotId: unitT.lotId,
+        builderAccountId: unitT.builderAccountId,
+        units: sql<string>`count(*)`,
+        forSale,
+        minPriceCents: minPrice,
+        forRent: sql<string>`count(${unitT.rentCentsPerDay})`,
+        minRentCentsPerDay: sql<string | null>`min(${unitT.rentCentsPerDay})`,
+      })
+      .from(unitT)
+      .where(eq(unitT.city, city))
+      .groupBy(unitT.buildingId, unitT.lotId, unitT.builderAccountId)
+      .having(sql`${forSale} > 0`)
+      .orderBy(minPrice, asc(unitT.lotId))
+      .limit(limit);
+    return rows.map((r) => ({
+      ...r,
+      units: Number(r.units),
+      forSale: Number(r.forSale),
+      minPriceCents: num(r.minPriceCents),
+      forRent: Number(r.forRent),
+      minRentCentsPerDay: num(r.minRentCentsPerDay),
+    }));
   }
 
   async setOffer(id: string, offer: { priceCents: number | null; rentCentsPerDay: number | null }) {

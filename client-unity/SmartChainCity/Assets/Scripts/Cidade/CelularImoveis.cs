@@ -57,7 +57,7 @@ namespace SmartChainCity.Cidade
             GUI.enabled = antes;
             if (!clicou) return false;
             confirmaImovel = armado ? null : chave;
-            if (!armado) imoveis.Mensagem = null;
+            if (!armado) imoveis.Mensagem = unidades.Mensagem = null;
             return armado;
         }
 

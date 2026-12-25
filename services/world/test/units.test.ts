@@ -170,6 +170,10 @@ describe('unidades de ponta a ponta (world + economy)', () => {
     expect(units).toHaveLength(6);
     expect(units[0]).toMatchObject({ code: '0001', area_m2: 200, price_cents: 10_000, mine: true, owned: false });
     const unitId = units[2].id as string;
+    const onSale = async (accountId: string) => (await world.inject({ url: '/v1/world/cities/teste/units/for-sale', headers: await auth(accountId) })).json().buildings;
+    expect(await onSale(builder)).toEqual([
+      { building_id: b.id, lot_id: 4, mine: true, units: 6, for_sale: 6, min_price_cents: 10_000, for_rent: 0, min_rent_cents_per_day: null },
+    ]);
 
     // Venda primária: 95% ao construtor, 5% de taxa.
     await credit(buyer, 20_000n);
@@ -186,6 +190,7 @@ describe('unidades de ponta a ponta (world + economy)', () => {
     expect(offer.json().unit).toMatchObject({ rent_cents_per_day: 4500 });
     const listed = (await world.inject({ url: '/v1/world/cities/teste/units/for-rent' })).json().units;
     expect(listed.map((u: { id: string }) => u.id)).toEqual([unitId]);
+    expect(await onSale(buyer)).toEqual([expect.objectContaining({ mine: false, units: 6, for_sale: 5, for_rent: 1, min_rent_cents_per_day: 4500 })]);
     await credit(tenant, 10_000n);
     const lease = await world.inject({
       method: 'POST',
@@ -256,7 +261,11 @@ describe.skipIf(!pool)('unidades no Postgres', () => {
       status: 'pending' as const,
       createdAt: T0,
     };
+    const [listed] = await store.buildingsWithUnitsForSale(code, 10);
+    expect(listed).toMatchObject({ buildingId: b.id, lotId: b.lotId, units: 3, forSale: 3, minPriceCents: u!.priceCents, forRent: 0, minRentCentsPerDay: null });
     expect(await store.beginSale(sale)).not.toBeNull();
+    // A que está sendo vendida sai da conta.
+    expect(await store.buildingsWithUnitsForSale(code, 10)).toEqual([expect.objectContaining({ forSale: 2 })]);
     expect(await store.beginSale({ ...sale, id: randomUUID() })).toBeNull();
     await store.finishSale(sale.id);
     expect(await store.getUnit(u!.id)).toMatchObject({ ownerAccountId: buyer, priceCents: null, pendingSaleId: null });
