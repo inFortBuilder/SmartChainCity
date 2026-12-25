@@ -49,6 +49,8 @@ namespace SmartChainCity.Cidade
                 new Lugar { id = "mercado", rotulo = "Mercado da Prefeitura", x = -1409.1f, z = 4860.2f },
                 new Lugar { id = "banco", rotulo = "New Bank (agência)", x = AgenciaBanco.FrenteWeb.x, z = AgenciaBanco.FrenteWeb.y },
                 new Lugar { id = "moradia", rotulo = "Residencial e Hotel", x = Residencial.FrenteWeb.x, z = Residencial.FrenteWeb.y },
+                // A entrada do acesso ao aeroporto, na rua do parque (Aeroporto.cs).
+                new Lugar { id = "aeroporto", rotulo = "Aeroporto", x = Aeroporto.Acesso.Cx, z = Aeroporto.Acesso.z0 },
             };
             if (!string.IsNullOrEmpty(profissao) && SetorDaProfissao.TryGetValue(profissao, out var setor))
                 foreach (var s in Setores)

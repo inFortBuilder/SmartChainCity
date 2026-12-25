@@ -777,6 +777,19 @@ Os dois ficam fora do git. Sem eles, o prédio monta com cores lisas e sem móve
 
 O modelo do Centro de Convenções é de terceiros e fica fora do git, na pasta da cidade (`.local/`). Sem o `convencoes.json`, nada muda na cidade.
 
+### Aeroporto
+
+O aeroporto (`Aeroporto.cs`) fica ao sul do Parque Ecológico, num vão de 450 m × 1.900 m em volta de (-448; 7.104), sem lote, sítio rural nem rua embaixo. O terreno fica plano e sem árvores ali (`CidadePittsburg.Reserva`). Tudo é montado em código, menos o terminal:
+
+- **Pista de pouso:** 1.700 m × 45 m, de norte a sul, com as faixas de cabeceira, o eixo tracejado, a zona de toque e as luzes brancas nas bordas.
+- **Pista de táxi:** paralela à de pouso, com o eixo amarelo, as luzes azuis e três ligações.
+- **Pátio e calçadão:** o concreto das aeronaves, ao lado das pontes de embarque, e o piso em volta do terminal.
+- **Estacionamento e acesso:** as vagas pintadas na frente do terminal e a entrada pela rua do parque, sem calçada na boca. O carro do jogador anda no acesso, no estacionamento, no pátio e nas pistas (`Aeroporto.Dirigivel`).
+- **Noite:** acendem as luzes das pistas, os postes e os refletores do terminal (20 spots), só com a câmera a até 2,5 km.
+- **Como chegar:** o botão **Ir ao Aeroporto** nas Camadas e o lugar "Aeroporto" no app Mapas.
+
+**O terminal** é um modelo comprado no CGTrader, fora do git, em `Assets/_ThirdParty/CGTrader/Aeroporto` (`TerminalAeroporto.fbx` e as texturas `modernairportterminal3dmodel_*.JPEG`). O menu **SmartChainCity → Montar aeroporto (terminal)** gera o prefab em `Resources/`: o modelo em pé, com 180 m de lado (premissa, pelo tamanho das pontes), os colisores e a malha reduzida de 964 mil para 284 mil triângulos, com Mesh LODs. Sem o modelo, o aeroporto aparece sem o terminal. De perto, a fachada é irregular: o defeito é do modelo, não da redução.
+
 ### App Mercado: comer e a despensa
 
 O app Mercado (carrinho verde) no celular usa as rotas de comida do game-core (`Mercado.cs` e `CelularMercado.cs`):
@@ -1038,7 +1051,7 @@ O `KitObra.MaterialUnity` põe a textura CC0 de cada material, carregada de `Res
 | **Original pesado** baixado da loja (zip, `.max`, `.blend`, `.c4d`) | `.local/assets-brutos/<loja>/` na raiz do repositório, fora do Unity | Não |
 | GLB carregado **em tempo de execução** (avatar, prédios de construtores) | `SmartChainCity/Assets/StreamingAssets/` | Só o que for CC0 ou próprio |
 
-**Categorias** já criadas em `_ThirdParty/CGTrader/`: `Veiculos`, `MobiliarioUrbano`, `Casas`, `Predios`, `Interiores`, `Vegetacao` e `Pessoas`.
+**Categorias** já criadas em `_ThirdParty/CGTrader/`: `Veiculos`, `MobiliarioUrbano`, `Casas`, `Predios`, `Interiores`, `Vegetacao`, `Pessoas` e `Aeroporto`.
 
 **Cada modelo numa pasta,** com:
 - os arquivos que o Unity importa: `.fbx` (preferido), `.obj`, `.glb` ou `.gltf` (pelo glTFast), e as texturas em `.png`, `.jpg` ou `.tga`;
