@@ -134,6 +134,29 @@ import {
   offerHouse,
   rentableHouse,
 } from './domain/house-rent.js';
+import {
+  MAX_VACATION_CENTS_PER_DAY,
+  MAX_VACATION_HOUSES,
+  MAX_VACATION_LEASE_DAYS,
+  MIN_VACATION_CENTS_PER_DAY,
+  VACATION_FEE_BPS,
+  VACATION_HOUSES,
+  VACATION_MODELS,
+  type VacationLease,
+  type VacationPayments,
+  type VacationSpec,
+  type VacationStore,
+  buyVacationHouse,
+  leaseVacationHouse,
+  setVacationRent,
+  vacationHomeId,
+  vacationHouseDto,
+  vacationLabel,
+  vacationLeaseDto,
+  vacationModelDto,
+  vacationSpec,
+  vacationSpecs,
+} from './domain/vacation.js';
 import { type TaxPayments, type TaxStore, assertNotInDefault, payMyTaxes, totalOf } from './domain/taxes.js';
 import { type Auction, type AuctionStore, minBid, placeBid } from './domain/auctions.js';
 import { rentsHere } from './domain/chain-sync.js';
@@ -164,6 +187,8 @@ export async function buildApp(
     onchain?: { wallets: WalletDirectory; signer: PropertyVoucherSigner; contract: string; chainId: number } | null;
     /** Aluguel das casas (E2.5): oferta por dia e o avatar inquilino. */
     rent?: { store: HouseRentStore; payments: HouseRentPayments | null } | null;
+    /** Bairro de férias (E2.5): casas mobiliadas para comprar e alugar por dia. */
+    vacation?: { store: VacationStore; payments: VacationPayments | null } | null;
   } | null = null,
   taxes: {
     store: TaxStore;
@@ -854,8 +879,38 @@ export async function buildApp(
         };
       }),
     );
+    // Bairro de férias: a casa alugada vale para o avatar inquilino; a comprada, para o dono enquanto está vazia.
+    const vacationStore = properties?.vacation?.store ?? null;
+    const vacationHome = (s: VacationSpec, until: Date | null, lease: VacationLease | null) => ({
+      id: vacationHomeId(s.city, s.number),
+      city: s.city,
+      lot_id: null,
+      type: 'ferias',
+      label: `${vacationLabel(s)} (${lease ? 'férias, alugada' : 'férias'})`,
+      regular: true,
+      regular_until: until?.toISOString() ?? null,
+      regularized: true,
+      water_until: null,
+      power_until: null,
+      ...(lease ? { avatar_id: lease.avatarId, lease: true } : {}),
+    });
+    const vacationHomes = [];
+    if (vacationStore) {
+      for (const l of await vacationStore.activeLeasesOf(accountId, t)) {
+        const s = vacationSpec(l.city, l.number);
+        if (s) vacationHomes.push(vacationHome(s, l.endsAt, l));
+      }
+      const mine = await vacationStore.housesOf(accountId);
+      for (const city of new Set(mine.map((h) => h.city))) {
+        const taken = new Set((await vacationStore.leasesIn(city, t)).filter((l) => l.startsAt <= t).map((l) => l.number));
+        for (const h of mine) {
+          const s = h.city === city && !taken.has(h.number) ? vacationSpec(h.city, h.number) : null;
+          if (s) vacationHomes.push(vacationHome(s, null, null));
+        }
+      }
+    }
     return {
-      homes: [...leased, ...rentedHouses, ...(await Promise.all(
+      homes: [...leased, ...rentedHouses, ...vacationHomes, ...(await Promise.all(
         homes.map(async (p) => {
           // A casa só vale enquanto o dono também tem o lote (doc 07 §2.2).
           const lot = await store.getLot(p.city, p.lotId);
@@ -1344,6 +1399,102 @@ export async function buildApp(
       if (p) out.push({ ...houseLeaseDto(l), city: p.city, lot_id: p.lotId, label: typeOf(p.type)?.label ?? p.type, regular: isRegular(p, t) });
     }
     return { leases: out };
+  });
+
+  // ---------------------------------------------------------------- bairro de férias (E2.5)
+
+  const vacationOn = () => {
+    const v = propertiesOn().vacation;
+    if (!v) throw new AppError('vacation_disabled', 'O bairro de férias está desligado.', 503);
+    return v;
+  };
+  const vacationPay = () => {
+    const v = vacationOn();
+    if (!v.payments) throw new AppError('ledger_unavailable', 'As casas de férias estão sem o ledger.', 503);
+    return { store: v.store, payments: v.payments };
+  };
+  const vacationParams = codeParam.extend({ number: z.coerce.number().int().min(1).max(1000) });
+  const vacationCard = async (s: VacationSpec, me: string) =>
+    vacationHouseDto(
+      s,
+      await vacationOn().store.getHouse(s.city, s.number),
+      (await vacationOn().store.leasesIn(s.city, now())).filter((l) => l.number === s.number),
+      me,
+      now(),
+    );
+
+  // Os cards do bairro: os modelos, as casas (à venda, para alugar, suas) e as regras. Cidade sem bairro: lista vazia.
+  app.get('/v1/world/cities/:code/vacation', async (request) => {
+    const { code } = codeParam.parse(request.params);
+    const me = await maybePlayer(request);
+    const s = vacationOn().store;
+    const t = now();
+    const [owned, leases] = await Promise.all([s.housesIn(code), s.leasesIn(code, t)]);
+    return {
+      name: Object.hasOwn(VACATION_HOUSES, code) ? VACATION_HOUSES[code]!.name : null,
+      models: VACATION_MODELS.map(vacationModelDto),
+      houses: vacationSpecs(code).map((spec) =>
+        vacationHouseDto(spec, owned.find((h) => h.number === spec.number) ?? null, leases.filter((l) => l.number === spec.number), me, t),
+      ),
+      rules: {
+        fee_bps: Number(VACATION_FEE_BPS),
+        max_houses: MAX_VACATION_HOUSES,
+        max_days: MAX_VACATION_LEASE_DAYS,
+        min_cents_per_day: MIN_VACATION_CENTS_PER_DAY,
+        max_cents_per_day: MAX_VACATION_CENTS_PER_DAY,
+        provisional: ['valores das casas', 'referência de 0,3% do valor por dia', 'até 3 casas por conta', 'taxa de 10%', 'sem IPTU'],
+      },
+    };
+  });
+
+  // Compra a casa da Prefeitura, em THALER.
+  app.post('/v1/world/cities/:code/vacation/:number/buy', async (request, reply) => {
+    const me = await player(request);
+    const { code, number } = vacationParams.parse(request.params);
+    const { store: s, payments: p } = vacationPay();
+    await buyVacationHouse(s, p, { city: code, number, accountId: me, requestId: request.id }, now());
+    return reply.status(201).send({ house: await vacationCard(vacationSpec(code, number)!, me) });
+  });
+
+  // O dono põe (ou, com null, tira) o preço do aluguel por dia.
+  app.put('/v1/world/cities/:code/vacation/:number/rent', async (request) => {
+    const me = await player(request);
+    const { code, number } = vacationParams.parse(request.params);
+    const { cents_per_day } = z.object({ cents_per_day: z.number().int().nullable() }).parse(request.body);
+    await setVacationRent(vacationOn().store, { city: code, number, accountId: me, centsPerDay: cents_per_day });
+    return { house: await vacationCard(vacationSpec(code, number)!, me) };
+  });
+
+  // Aluga para um avatar: {avatar_id, days, max_cents_per_day?} (o preço que o jogador viu no card).
+  app.post('/v1/world/cities/:code/vacation/:number/lease', async (request, reply) => {
+    const me = await player(request);
+    const { code, number } = vacationParams.parse(request.params);
+    const body = z
+      .object({ avatar_id: z.uuid(), days: z.number().int(), max_cents_per_day: z.number().int().positive().optional() })
+      .parse(request.body);
+    const { store: s, payments: p } = vacationPay();
+    const lease = await leaseVacationHouse(
+      s,
+      p,
+      { city: code, number, accountId: me, avatarId: body.avatar_id, days: body.days, maxCentsPerDay: body.max_cents_per_day, requestId: request.id },
+      now(),
+    );
+    return reply.status(201).send({ lease: vacationLeaseDto(lease), house: await vacationCard(vacationSpec(code, number)!, me) });
+  });
+
+  // O que as casas da conta já renderam, e os aluguéis em curso dela.
+  app.get('/v1/world/me/vacation', async (request) => {
+    const me = await player(request);
+    const s = vacationOn().store;
+    const [houses, income, leases] = await Promise.all([s.housesOf(me), s.incomeOf(me), s.activeLeasesOf(me, now())]);
+    return {
+      houses: houses.map((h) => {
+        const r = income.find((i) => i.city === h.city && i.number === h.number);
+        return { city: h.city, number: h.number, price_cents: h.priceCents, earned_cents: r?.ownerCents ?? 0, rented_days: r?.days ?? 0 };
+      }),
+      earned_cents: income.reduce((sum, i) => sum + i.ownerCents, 0),
+      leases: leases.map(vacationLeaseDto),
+    };
   });
 
   // Unidades residenciais para alugar na cidade, as mais baratas primeiro.

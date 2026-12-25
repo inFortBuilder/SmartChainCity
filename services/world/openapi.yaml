@@ -426,6 +426,44 @@ paths:
       tags: ["me"]
       security: [{"bearer":[]}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/vacation:
+    get:
+      summary: "Bairro de férias: os modelos, as casas e as regras"
+      tags: ["vacation"]
+      security: [{},{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: vacation_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/vacation/{number}/buy:
+    post:
+      summary: "Compra a casa de férias da Prefeitura, em THALER"
+      tags: ["vacation"]
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"number","in":"path","required":true,"schema":{"type":"integer"}}]
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: house_taken, vacation_limit, insufficient_thaler, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/vacation/{number}/rent:
+    put:
+      summary: "Preço do aluguel por dia da casa de férias"
+      tags: ["vacation"]
+      description: "Preço do aluguel por dia (null tira do aluguel); só o dono"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"number","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"cents_per_day":{"type":["integer","null"]}},"required":["cents_per_day"]}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_owner, invalid_rent)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/vacation/{number}/lease:
+    post:
+      summary: "Aluga a casa de férias para um avatar"
+      tags: ["vacation"]
+      description: "Aluga por dia: 90% ao dono e 10% de taxa; na casa da Prefeitura, tudo vai para a queima"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"number","in":"path","required":true,"schema":{"type":"integer"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"avatar_id":{"type":"string","format":"uuid"},"days":{"type":"integer"},"max_cents_per_day":{"type":"integer"}},"required":["avatar_id","days"]}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: house_rented, house_not_for_rent, own_house, rent_changed, lease_prepaid, insufficient_thaler, ledger_unavailable)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/me/vacation:
+    get:
+      summary: "As casas de férias da conta, o que renderam e os aluguéis em curso"
+      tags: ["me"]
+      security: [{"bearer":[]}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/units/for-rent:
     get:
       summary: "Unidades livres para alugar"
