@@ -8,6 +8,33 @@ export class MemoryUnitStore implements UnitStore {
   private readonly sales = new Map<string, UnitSale>();
   private readonly leases = new Map<string, UnitLease>();
 
+  /** Prédios removidos (E3.12): as unidades deles somem das consultas. */
+  private readonly retired = new Set<string>();
+
+  private live = () => [...this.units.values()].filter((u) => !this.retired.has(u.buildingId));
+
+  /** O que a remoção do prédio precisa ver (memory-removal-store.ts). */
+  removalView(buildingId: string, now: Date) {
+    const units = [...this.units.values()].filter((u) => u.buildingId === buildingId).sort((a, b) => a.floor - b.floor || a.number - b.number);
+    const ids = new Set(units.map((u) => u.id));
+    const sales = [...this.sales.values()].filter((s) => ids.has(s.unitId));
+    const leases = [...this.leases.values()].filter((l) => ids.has(l.unitId));
+    return {
+      units: units.map((u) => ({ ...u })),
+      sales: sales.filter((s) => s.status === 'paid').map((s) => ({ ...s })),
+      leases: leases.filter((l) => l.status === 'paid' && l.endsAt > now).map((l) => ({ ...l })),
+      pending: [...sales, ...leases].filter((x) => x.status === 'pending').length,
+    };
+  }
+
+  retireBuilding(buildingId: string, now: Date) {
+    this.retired.add(buildingId);
+    for (const l of this.leases.values()) {
+      if (l.endsAt > now && this.units.get(l.unitId)?.buildingId === buildingId) l.endsAt = l.startsAt > now ? l.startsAt : now;
+    }
+    for (const u of this.units.values()) if (u.buildingId === buildingId) Object.assign(u, { priceCents: null, rentCentsPerDay: null });
+  }
+
   async createUnits(units: Unit[]) {
     if (!units.length) return;
     if ([...this.units.values()].some((u) => u.buildingId === units[0]!.buildingId)) {
@@ -18,22 +45,22 @@ export class MemoryUnitStore implements UnitStore {
 
   async getUnit(id: string) {
     const u = this.units.get(id);
-    return u ? { ...u } : null;
+    return u && !this.retired.has(u.buildingId) ? { ...u } : null;
   }
 
   async unitsOfBuilding(buildingId: string) {
-    return [...this.units.values()]
+    return this.live()
       .filter((u) => u.buildingId === buildingId)
       .sort((a, b) => a.floor - b.floor || a.number - b.number)
       .map((u) => ({ ...u }));
   }
 
   async allUnits() {
-    return [...this.units.values()].map((u) => ({ ...u }));
+    return this.live().map((u) => ({ ...u }));
   }
 
   async unitsOwnedBy(accountId: string) {
-    return [...this.units.values()].filter((u) => u.ownerAccountId === accountId).map((u) => ({ ...u }));
+    return this.live().filter((u) => u.ownerAccountId === accountId).map((u) => ({ ...u }));
   }
 
   async unitsForRent(city: string, limit: number) {
@@ -101,6 +128,7 @@ export class MemoryUnitStore implements UnitStore {
   }
 
   async beginLease(lease: UnitLease, now: Date) {
+    if (!(await this.getUnit(lease.unitId))) throw new AppError('not_found', 'Unidade não encontrada.', 404);
     const current = [...this.leases.values()]
       .filter((l) => l.unitId === lease.unitId && l.status !== 'failed' && l.endsAt > now)
       .sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime());

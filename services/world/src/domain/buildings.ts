@@ -56,7 +56,7 @@ export interface BuilderClient {
   validate(input: BuilderValidateInput, authorization: string, requestId?: string): Promise<BuilderValidation>;
 }
 
-export type BuildingStatus = 'pending_payment' | 'pending_review' | 'approved' | 'rejected';
+export type BuildingStatus = 'pending_payment' | 'pending_review' | 'approved' | 'rejected' | 'removed';
 
 export interface Building {
   id: string;
@@ -79,6 +79,7 @@ export interface Building {
   /** SHA-256 do GLB aprovado (hex): vai on-chain como `modelHash`. */
   modelSha256: string | null;
   status: BuildingStatus;
+  /** A última decisão da Prefeitura: o alvará, a recusa ou a remoção (removals.ts). */
   reviewNote: string | null;
   createdAt: Date;
   reviewedAt: Date | null;
@@ -88,10 +89,10 @@ export interface Building {
 }
 
 export interface BuildingStore {
-  /** `lot_has_building` (409) se o lote já tem um prédio que não foi recusado. */
+  /** `lot_has_building` (409) se o lote já tem um prédio que não foi recusado nem removido. */
   createBuilding(b: Building): Promise<void>;
   getBuilding(id: string): Promise<Building | null>;
-  /** O prédio vigente do lote (o último que não foi recusado). */
+  /** O prédio vigente do lote (o último que não foi recusado nem removido). */
   buildingOnLot(city: string, lotId: number): Promise<Building | null>;
   buildingsOf(accountId: string): Promise<Building[]>;
   /** Os prédios com alvará nestes lotes, para o mapa desenhar. */
@@ -102,6 +103,8 @@ export interface BuildingStore {
   setModelHidden(id: string, at: Date | null, note: string | null): Promise<void>;
   /** Os prédios com o modelo escondido, do mais recente para o mais antigo. */
   hiddenModels(limit: number): Promise<Building[]>;
+  /** Os prédios removidos pela Prefeitura, do mais recente para o mais antigo; `reviewedAt` é a data. */
+  removedBuildings(limit?: number): Promise<Building[]>;
   dropPendingBuilding(id: string): Promise<void>;
   pendingPaymentBuildings(olderThan: Date): Promise<Building[]>;
   /** Reforma do prédio do projeto (ADR-0018, fase 2): as medidas, a outorga paga e o hash do projeto vigente. */

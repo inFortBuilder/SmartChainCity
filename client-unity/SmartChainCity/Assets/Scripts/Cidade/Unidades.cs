@@ -6,6 +6,7 @@
 // - PUT /v1/world/units/:id/offer {price_cents, rent_cents_per_day}: os preços de venda e de aluguel (null tira);
 // - POST /v1/world/units/:id/buy: a compra (primária ou revenda);
 // - GET e POST /v1/world/buildings/:id/report {reason, details}: se o jogador pode denunciar o prédio, e a denúncia (E3.12);
+// - GET /v1/world/me/refunds: o que volta para o jogador quando a Prefeitura remove um prédio (E3.12);
 // - GET /v1/world/cities/:cidade/units/for-rent e POST /v1/world/units/:id/lease {avatar_id, days}: morar num apartamento.
 // Quem decide é o servidor (ADR-0002): os preços, as taxas e as regras. O app só mostra e pede.
 using System;
@@ -42,13 +43,23 @@ namespace SmartChainCity.Cidade
         /// <summary>Um prédio que o jogador construiu (SCC Builder ou o projeto do lote).</summary>
         public sealed class MeuPredio
         {
-            public string id, situacao; // pending_payment | pending_review | approved | rejected
+            public string id, situacao; // pending_payment | pending_review | approved | rejected | removed
             public int lote, andares;
             public double area;
             public bool Aprovado => situacao == "approved";
             /// <summary>A Prefeitura escondeu o modelo depois de uma denúncia; a observação pode vir vazia.</summary>
             public bool modeloEscondido;
             public string observacao;
+            /// <summary>A observação da Prefeitura no alvará, na recusa ou na remoção; pode vir vazia.</summary>
+            public string parecer;
+        }
+
+        /// <summary>O que volta de um prédio removido: metade da outorga (construtor), o preço da unidade ou os dias de aluguel.</summary>
+        public sealed class Devolucao
+        {
+            public string tipo, unidade, valor, motivo; // outorga | unit | lease
+            public int lote;
+            public bool paga;
         }
 
         public bool Ocupado { get; private set; }
@@ -59,6 +70,7 @@ namespace SmartChainCity.Cidade
         public readonly List<MeuPredio> MeusPredios = new List<MeuPredio>();
         public readonly List<Unidade> Minhas = new List<Unidade>();
         public readonly List<Unidade> Alugadas = new List<Unidade>();
+        public readonly List<Devolucao> Devolucoes = new List<Devolucao>();
         public readonly List<Unidade> ParaAlugar = new List<Unidade>();
 
         /// <summary>O prédio aberto no app e as unidades dele (null: ainda lendo).</summary>
@@ -77,14 +89,16 @@ namespace SmartChainCity.Cidade
         {
             if (!s || !s.Logado || Ocupado) yield break;
             Ocupado = true;
-            Api.Resposta ve = null, pr = null, mi = null, al = null, un = null;
+            Api.Resposta ve = null, pr = null, mi = null, al = null, un = null, dv = null;
             var aberto = Aberto;
             yield return Api.Chamar(Api.World, $"/v1/world/cities/{Cidade}/units/for-sale", "GET", null, s.Token, x => ve = x);
             yield return Api.Chamar(Api.World, "/v1/world/me/buildings", "GET", null, s.Token, x => pr = x);
             yield return Api.Chamar(Api.World, "/v1/world/me/units", "GET", null, s.Token, x => mi = x);
             yield return Api.Chamar(Api.World, $"/v1/world/cities/{Cidade}/units/for-rent", "GET", null, s.Token, x => al = x);
             if (aberto != null) yield return Api.Chamar(Api.World, $"/v1/world/buildings/{aberto}/units", "GET", null, s.Token, x => un = x);
+            yield return Api.Chamar(Api.World, "/v1/world/me/refunds", "GET", null, s.Token, x => dv = x);
             if (pr.Ok) LerMeusPredios(pr.dados);
+            if (dv.Ok) LerDevolucoes(dv.dados); // sem a resposta (servidor antigo), o app só não mostra a lista
             // Quais dos prédios aprovados já foram divididos (não volta atrás, então basta saber uma vez).
             foreach (var p in MeusPredios.Where(p => p.Aprovado && !divididos.Contains(p.id)).ToList())
             {
@@ -226,7 +240,27 @@ namespace SmartChainCity.Cidade
                     andares = andares,
                     modeloEscondido = Json.Em(x, "model_hidden_at") != null,
                     observacao = Json.Texto(x, "model_hidden_note", ""),
+                    parecer = Json.Texto(x, "review_note", ""),
                     area = area > 0 ? area : Json.Numero(x, "footprint_m2") * andares,
+                });
+            }
+        }
+
+        void LerDevolucoes(object d)
+        {
+            Devolucoes.Clear();
+            foreach (var x in Json.Lista(d, "refunds"))
+            {
+                if (Json.Texto(x, "city") != Cidade) continue;
+                var scity = Json.Texto(x, "amount_scity", null);
+                Devolucoes.Add(new Devolucao
+                {
+                    tipo = Json.Texto(x, "kind"),
+                    unidade = Json.Texto(x, "unit", ""),
+                    lote = (int)Json.Numero(x, "lot_id", -1),
+                    valor = scity != null ? scity.Replace('.', ',') + " SCITY" : Fazenda.Br(Reais(x, "amount_cents")) + " THALER",
+                    motivo = Json.Texto(x, "note", ""),
+                    paga = Json.Texto(x, "status") == "paid",
                 });
             }
         }

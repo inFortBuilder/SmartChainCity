@@ -1100,6 +1100,8 @@ Na porta de um prédio, o U ("Ver o prédio") abre o app Casa nele. Em "Denuncia
 
 A Prefeitura analisa na tela do world (`/moderacao`). Se ela esconder o modelo, a rua troca o prédio por um volume simples em até 60 s, e o dono lê o motivo no cartão do prédio, na aba Prédios.
 
+Se ela remover o prédio, ele some da rua em até 60 s. Na aba Prédios, o construtor vê o cartão "Removido" com o motivo, e quem tem dinheiro a receber (construtor, dono de unidade ou inquilino) vê a lista "Devoluções", com o valor e se já foi pago.
+
 ### O prédio por dentro
 
 `InteriorPredio.cs` (a outra parte do `InteriorCasa`) monta o interior dos prédios dos jogadores: os do SCC Builder e os do modo construção. A resposta da visita (`GET .../lots/:id/visit`) traz em `building` os andares, as unidades e a porta que o jogador abre.

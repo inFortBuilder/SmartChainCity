@@ -1,20 +1,20 @@
 import { AppError } from '@scc/shared';
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
 import type { PayStatus, Unit, UnitKind, UnitLease, UnitSale, UnitStore } from '../../domain/units.js';
-import { buildingUnit as unitT, unitLease as leaseT, unitSale as saleT } from './schema.js';
+import { building as buildingT, buildingUnit as unitT, unitLease as leaseT, unitSale as saleT } from './schema.js';
 
 const num = (v: string | null) => (v === null ? null : Number(v));
-const toUnit = (r: typeof unitT.$inferSelect): Unit => ({
+export const toUnit = (r: typeof unitT.$inferSelect): Unit => ({
   ...r,
   kind: r.kind as UnitKind,
   priceCents: num(r.priceCents),
   rentCentsPerDay: num(r.rentCentsPerDay),
 });
-const toSale = (r: typeof saleT.$inferSelect): UnitSale => ({ ...r, status: r.status as PayStatus, priceCents: Number(r.priceCents) });
-const toLease = (r: typeof leaseT.$inferSelect): UnitLease => ({ ...r, status: r.status as PayStatus, centsPerDay: Number(r.centsPerDay) });
+export const toSale = (r: typeof saleT.$inferSelect): UnitSale => ({ ...r, status: r.status as PayStatus, priceCents: Number(r.priceCents) });
+export const toLease = (r: typeof leaseT.$inferSelect): UnitLease => ({ ...r, status: r.status as PayStatus, centsPerDay: Number(r.centsPerDay) });
 const str = (v: number | null) => (v === null ? null : String(v));
 
 const isUniqueViolation = (error: unknown) => {
@@ -29,9 +29,26 @@ export class PostgresUnitStore implements UnitStore {
     this.db = drizzle(pool);
   }
 
+  /** Só as unidades de prédio que não foi removido (E3.12). */
+  private live() {
+    return notInArray(unitT.buildingId, this.db.select({ id: buildingT.id }).from(buildingT).where(eq(buildingT.status, 'removed')));
+  }
+
+  /** Com a unidade já travada: o prédio dela foi removido enquanto esperávamos? */
+  private async removed(tx: Pick<ReturnType<typeof drizzle>, 'select'>, unitId: string) {
+    const [r] = await tx
+      .select({ status: buildingT.status })
+      .from(unitT)
+      .innerJoin(buildingT, eq(buildingT.id, unitT.buildingId))
+      .where(eq(unitT.id, unitId));
+    return r?.status === 'removed';
+  }
+
   async createUnits(units: Unit[]) {
     if (!units.length) return;
     await this.db.transaction(async (tx) => {
+      const [b] = await tx.select({ status: buildingT.status }).from(buildingT).where(eq(buildingT.id, units[0]!.buildingId)).for('share');
+      if (b?.status === 'removed') throw new AppError('building_not_approved', 'O prédio foi removido pela Prefeitura.', 409);
       const [any] = await tx.select({ id: unitT.id }).from(unitT).where(eq(unitT.buildingId, units[0]!.buildingId)).limit(1);
       if (any) throw new AppError('units_exist', 'Este prédio já tem unidades.', 409);
       try {
@@ -48,28 +65,28 @@ export class PostgresUnitStore implements UnitStore {
   }
 
   async getUnit(id: string) {
-    const [r] = await this.db.select().from(unitT).where(eq(unitT.id, id));
+    const [r] = await this.db.select().from(unitT).where(and(eq(unitT.id, id), this.live()));
     return r ? toUnit(r) : null;
   }
 
   async unitsOfBuilding(buildingId: string) {
-    const rows = await this.db.select().from(unitT).where(eq(unitT.buildingId, buildingId)).orderBy(asc(unitT.floor), asc(unitT.number));
+    const rows = await this.db.select().from(unitT).where(and(eq(unitT.buildingId, buildingId), this.live())).orderBy(asc(unitT.floor), asc(unitT.number));
     return rows.map(toUnit);
   }
 
   async allUnits() {
-    return (await this.db.select().from(unitT)).map(toUnit);
+    return (await this.db.select().from(unitT).where(this.live())).map(toUnit);
   }
 
   async unitsOwnedBy(accountId: string) {
-    return (await this.db.select().from(unitT).where(eq(unitT.ownerAccountId, accountId))).map(toUnit);
+    return (await this.db.select().from(unitT).where(and(eq(unitT.ownerAccountId, accountId), this.live()))).map(toUnit);
   }
 
   async unitsForRent(city: string, limit: number) {
     const rows = await this.db
       .select()
       .from(unitT)
-      .where(and(eq(unitT.city, city), eq(unitT.kind, 'residencial'), isNotNull(unitT.rentCentsPerDay)))
+      .where(and(eq(unitT.city, city), eq(unitT.kind, 'residencial'), isNotNull(unitT.rentCentsPerDay), this.live()))
       .orderBy(asc(unitT.rentCentsPerDay))
       .limit(limit);
     return rows.map(toUnit);
@@ -91,7 +108,7 @@ export class PostgresUnitStore implements UnitStore {
         minRentCentsPerDay: sql<string | null>`min(${unitT.rentCentsPerDay})`,
       })
       .from(unitT)
-      .where(eq(unitT.city, city))
+      .where(and(eq(unitT.city, city), this.live()))
       .groupBy(unitT.buildingId, unitT.lotId, unitT.builderAccountId)
       .having(sql`${forSale} > 0`)
       .orderBy(minPrice, asc(unitT.lotId))
@@ -110,7 +127,7 @@ export class PostgresUnitStore implements UnitStore {
     await this.db
       .update(unitT)
       .set({ priceCents: str(offer.priceCents), rentCentsPerDay: str(offer.rentCentsPerDay) })
-      .where(and(eq(unitT.id, id), isNull(unitT.pendingSaleId)));
+      .where(and(eq(unitT.id, id), isNull(unitT.pendingSaleId), this.live()));
   }
 
   async beginSale(sale: UnitSale) {
@@ -121,6 +138,10 @@ export class PostgresUnitStore implements UnitStore {
         .where(and(eq(unitT.id, sale.unitId), isNull(unitT.pendingSaleId), eq(unitT.priceCents, String(sale.priceCents))))
         .returning({ id: unitT.id });
       if (!held.length) return null;
+      if (await this.removed(tx, sale.unitId)) {
+        await tx.update(unitT).set({ pendingSaleId: null }).where(eq(unitT.id, sale.unitId));
+        return null;
+      }
       await tx.insert(saleT).values({ ...sale, priceCents: String(sale.priceCents) });
       return sale;
     });
@@ -154,6 +175,7 @@ export class PostgresUnitStore implements UnitStore {
     return this.db.transaction(async (tx) => {
       // A unidade travada: dois aluguéis ao mesmo tempo não passam juntos.
       await tx.select({ id: unitT.id }).from(unitT).where(eq(unitT.id, lease.unitId)).for('update');
+      if (await this.removed(tx, lease.unitId)) throw new AppError('not_found', 'Unidade não encontrada.', 404);
       const current = await tx
         .select()
         .from(leaseT)

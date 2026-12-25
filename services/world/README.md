@@ -281,6 +281,10 @@ O alvará confere o modelo antes de ele aparecer na cidade. A denúncia vale par
 | `POST /v1/world/buildings/:id/report` | Jogador | Denuncia: `{reason, details?}`. Motivos: `offensive`, `trademark`, `copied` e `other` |
 | `GET /internal/v1/reports` | Prefeitura (`x-service-token`) | A fila por prédio, os mais denunciados primeiro, e os modelos escondidos |
 | `POST /internal/v1/buildings/:id/moderation` | Prefeitura (`x-service-token`) | `{action, note?, seen_until?}`: `dismiss` arquiva, `hide_model` esconde o modelo e `restore_model` o mostra de novo |
+| `GET /internal/v1/buildings/:id/removal` | Prefeitura (`x-service-token`) | Simula a remoção: quem recebe, quanto e de onde sai. Não muda nada |
+| `POST /internal/v1/buildings/:id/removal` | Prefeitura (`x-service-token`) | `{note, quote_id}`: remove o prédio e devolve o dinheiro |
+| `GET /internal/v1/removals` | Prefeitura (`x-service-token`) | Os últimos removidos, com o motivo e quantas devoluções faltam pagar |
+| `GET /v1/world/me/refunds` | Jogador | As devoluções da conta |
 | `GET /moderacao` | Prefeitura | A tela da fila, em `http://localhost:8030/moderacao`. Pede o `INTERNAL_TOKEN`, que fica só na memória da aba. Não existe em produção |
 
 - **Esconder o modelo** tira só o desenho do construtor: a lista do bairro passa a trazer `model_sha256` nulo, a rota do GLB responde 404 e a rua mostra um volume simples. O prédio, as unidades, os aluguéis e o dinheiro não mudam. O dono lê o motivo em `model_hidden_note` (`GET /v1/world/me/buildings`).
@@ -288,7 +292,23 @@ O alvará confere o modelo antes de ele aparecer na cidade. A denúncia vale par
 - **Arquivar** fecha só as denúncias que estavam na tela (`seen_until`). As que chegaram depois continuam na fila.
 - O prédio do projeto (ADR-0018) usa só peças do catálogo e não recebe denúncia.
 - **Premissas:** uma denúncia por conta e prédio, até 10 por dia e 300 caracteres de comentário.
-- **Falta:** a remoção do prédio com reembolso parcial e os termos de UGC. O navegador de quem já baixou o modelo pode guardá-lo por até um dia (`max-age=86400`), mas o jogo deixa de pedi-lo.
+- **Falta:** os termos de UGC. O navegador de quem já baixou o modelo pode guardá-lo por até um dia (`max-age=86400`), mas o jogo deixa de pedi-lo.
+
+#### Remoção com devolução
+
+A Prefeitura remove um prédio de construtor pela tela `/moderacao` ([removals.ts](src/domain/removals.ts)). O prédio sai da cidade (`status: removed`), as unidades deixam de existir, os aluguéis acabam, as denúncias abertas são fechadas e o lote aceita outro prédio.
+
+| Quem | Recebe | De onde sai |
+|---|---|---|
+| Construtor | Metade da outorga que pagou, em SCITY | Prefeitura (`pool/treasury`) |
+| Dono de unidade | O preço que pagou por ela, em THALER | Construtor e, se faltar, Prefeitura |
+| Inquilino | Os dias que faltam, com o de hoje, em THALER | Construtor e, se faltar, Prefeitura |
+
+- **Simular antes:** o `quote_id` da simulação vai na remoção. Se uma devolução mudou no meio, a resposta é `409 quote_changed`. Com uma compra ou um aluguel sendo pago, `409 units_busy`.
+- **Uma transação só:** o prédio, as unidades, os aluguéis e a lista de devoluções (tabela `building_refund`, migração `0020_remocao_predios`) mudam juntos. O pagamento vem depois.
+- **Sem pagar duas vezes:** a chave no ledger é `building-refund:<devolução>`, sem a divisão entre construtor e Prefeitura. A devolução que não passou (ledger fora, Prefeitura sem saldo) fica pendente, e o job `refunds.settle` tenta de novo. Para dar saldo à Prefeitura no jogo local: `pnpm dev:fund-pool <THALER> treasury`.
+- **Imposto de terreno parado (PT):** os meses com o prédio não são cobrados depois da remoção. A conta segue de onde estava.
+- **Premissas:** o construtor não paga a ele mesmo; as taxas queimadas não voltam da queima; o IPTU e o condomínio vencidos antes continuam devidos; o prédio do projeto (ADR-0018) não é removido (`409 project_building`); o `BuildingNFT` já emitido fica na carteira, e só o dono o demole no contrato (`demolish`). Até lá, o contrato não aceita outro prédio on-chain nesse lote.
 
 ### Projeto paramétrico da casa e do prédio (ADR-0018, fases 0 a 2)
 

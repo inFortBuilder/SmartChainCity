@@ -252,11 +252,11 @@ export const building = world.table(
     modelHiddenNote: text('model_hidden_note'),
   },
   (t) => [
-    // Um prédio vigente por lote; os recusados ficam no histórico.
-    uniqueIndex('building_lot_active_idx').on(t.city, t.lotId).where(sql`status <> 'rejected'`),
+    // Um prédio vigente por lote; os recusados e os removidos ficam no histórico.
+    uniqueIndex('building_lot_active_idx').on(t.city, t.lotId).where(sql`status not in ('rejected', 'removed')`),
     index('building_owner_idx').on(t.ownerAccountId),
     index('building_status_idx').on(t.status, t.createdAt),
-    check('building_status_check', sql`${t.status} in ('pending_payment', 'pending_review', 'approved', 'rejected')`),
+    check('building_status_check', sql`${t.status} in ('pending_payment', 'pending_review', 'approved', 'rejected', 'removed')`),
   ],
 );
 
@@ -572,5 +572,37 @@ export const buildingReport = world.table(
     index('building_report_account_idx').on(t.reporterAccountId, t.createdAt),
     check('building_report_reason_check', sql`${t.reason} in ('offensive', 'trademark', 'copied', 'other')`),
     check('building_report_status_check', sql`${t.status} in ('open', 'dismissed', 'upheld')`),
+  ],
+);
+
+/** Devoluções da remoção de um prédio (E3.12), pagas pelo ledger com a chave da devolução. */
+export const buildingRefund = world.table(
+  'building_refund',
+  {
+    id: uuid('id').primaryKey(),
+    buildingId: uuid('building_id')
+      .notNull()
+      .references(() => building.id),
+    kind: text('kind').notNull(),
+    refId: uuid('ref_id').notNull(),
+    unitId: uuid('unit_id').references(() => buildingUnit.id),
+    payeeAccountId: uuid('payee_account_id').notNull(),
+    builderAccountId: uuid('builder_account_id').notNull(),
+    currency: text('currency').notNull(),
+    amount: numeric('amount', { precision: 78, scale: 0 }).notNull(),
+    fromBuilder: numeric('from_builder', { precision: 78, scale: 0 }).notNull(),
+    status: text('status').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+    triedAt: timestamptz('tried_at'),
+    paidAt: timestamptz('paid_at'),
+  },
+  (t) => [
+    uniqueIndex('building_refund_once_idx').on(t.kind, t.refId),
+    index('building_refund_building_idx').on(t.buildingId),
+    index('building_refund_payee_idx').on(t.payeeAccountId, t.createdAt),
+    index('building_refund_pending_idx').on(t.triedAt).where(sql`${t.status} = 'pending'`),
+    check('building_refund_kind_check', sql`${t.kind} in ('outorga', 'unit', 'lease')`),
+    check('building_refund_status_check', sql`${t.status} in ('pending', 'paid')`),
+    check('building_refund_amount_check', sql`${t.amount} > 0 and ${t.fromBuilder} >= 0 and ${t.fromBuilder} <= ${t.amount}`),
   ],
 );

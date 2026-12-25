@@ -19,8 +19,12 @@ import { LedgerOutorgaPayments } from './infra/ledger-outorga-payments.js';
 import { LedgerUnitPayments } from './infra/ledger-unit-payments.js';
 import { MemoryUnitStore } from './infra/memory-unit-store.js';
 import { PostgresReportStore } from './infra/db/postgres-report-store.js';
+import { PostgresRemovalStore } from './infra/db/postgres-removal-store.js';
+import { MemoryRemovalStore } from './infra/memory-removal-store.js';
+import { LedgerRefundPayments } from './infra/ledger-refund-payments.js';
 import { MemoryReportStore } from './infra/memory-report-store.js';
 import { PostgresUnitStore } from './infra/db/postgres-unit-store.js';
+import { settleRefunds } from './domain/removals.js';
 import { settleUnits } from './domain/units.js';
 import { settleHouseLeases } from './domain/house-rent.js';
 import { PostgresHouseRentStore } from './infra/db/postgres-house-rent-store.js';
@@ -132,9 +136,15 @@ const seizureSigners = {
 };
 
 // Prédios de construtores: validação no SCC Builder e outorga em SCITY no ledger.
-const buildingStore = pool ? new PostgresBuildingStore(pool) : new MemoryBuildingStore();
+const memoryBuildings = new MemoryBuildingStore();
+const buildingStore = pool ? new PostgresBuildingStore(pool) : memoryBuildings;
 // Unidades dos prédios (E3.11): venda e aluguel em THALER pelo ledger.
-const unitStore = pool ? new PostgresUnitStore(pool) : new MemoryUnitStore();
+const memoryUnits = new MemoryUnitStore();
+const unitStore = pool ? new PostgresUnitStore(pool) : memoryUnits;
+// Denúncias e remoção com devolução (E3.12).
+const reportStore = pool ? new PostgresReportStore(pool) : new MemoryReportStore();
+const removalStore = pool ? new PostgresRemovalStore(pool) : new MemoryRemovalStore(memoryBuildings, memoryUnits, reportStore);
+const refundPayments = config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerRefundPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 const unitPayments = config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerUnitPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 // IPTU por unidade e condomínio (E3.11), no mesmo ledger.
 const unitBillStore = pool ? new PostgresUnitBillStore(pool) : new MemoryUnitBillStore();
@@ -172,8 +182,8 @@ const app = await buildApp(
   { store: taxStore, payments: taxPayments, auctions: auctionStore },
   {
     store: buildingStore,
-    // Denúncias dos prédios (E3.12).
-    reports: pool ? new PostgresReportStore(pool) : new MemoryReportStore(),
+    reports: reportStore,
+    removals: { store: removalStore, payments: refundPayments },
     units: { store: unitStore, payments: unitPayments, fees: { store: unitBillStore, payments: unitBillPayments } },
     builder,
     models: config.BUILDER_URL && config.BUILDER_API_KEY ? new HttpBuilderModels(config.BUILDER_URL, config.BUILDER_API_KEY) : null,
@@ -262,6 +272,14 @@ if (payments) {
       if (k) out.push(`${k} outorga(s)`);
     }
     return out.length ? `resolvido(s): ${out.join(', ')}` : undefined;
+  });
+}
+
+// Job refunds.settle: devoluções de prédios removidos que ficaram pendentes (E3.12).
+if (refundPayments) {
+  jobs.add('refunds.settle', config.SETTLE_EVERY_SECONDS * 1000, async () => {
+    const n = await settleRefunds(removalStore, refundPayments, new Date());
+    if (n) return `${n} devolução(ões) paga(s)`;
   });
 }
 

@@ -106,7 +106,7 @@ describe('PT do lote com prédio', () => {
     };
     const at = (d: number) => new Date(T0.getTime() + d * DAY_MS);
     expect(billsDue(lot, null, at(95)).length).toBe(3);
-    expect(billsDue(lot, null, at(95), at(40)).map((b) => b.period)).toEqual([1]);
+    expect(billsDue(lot, null, at(95), [{ from: at(40), to: null }]).map((b) => b.period)).toEqual([1]);
   });
 });
 
