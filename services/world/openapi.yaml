@@ -485,6 +485,12 @@ paths:
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"approve":{"type":"boolean"},"note":{"type":"string","maxLength":500}},"required":["approve"]}}}}
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, seizures_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /moderacao:
+    get:
+      summary: "Tela da fila de denúncias"
+      tags: ["interno"]
+      description: "Página HTML que usa as rotas internas com a chave que o moderador cola. Não existe em produção"
+      responses: {"200":{"description":"OK","content":{"text/html":{"schema":{"type":"string"}}}},"404":{"description":"Em produção"}}
   /internal/v1/reports:
     get:
       summary: "Fila de denúncias de prédios"
