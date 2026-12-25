@@ -131,6 +131,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 |---|---|---|---|
 | GET | `/v1/economy/balances` | jogador (Bearer) | Saldos: `{balances: [{currency, amount, decimals}]}` |
 | GET | `/v1/economy/ledger?currency=&cursor=&limit=` | jogador (Bearer) | Extrato do mais recente para o mais antigo; `next_cursor` para a próxima página |
+| GET | `/internal/v1/ledger/balances/:owner_type/:owner_id` | serviços (`X-Service-Token`) | Saldo de um jogador (`player`) ou de um pool (`pool`) |
 | POST | `/internal/v1/ledger/transactions` | serviços (`X-Service-Token` + `Idempotency-Key`) | Lança `{kind, ref_type, ref_id, legs: [{owner_type, owner_id, currency, amount}]}`: 201 novo, 200 repetido |
 | GET | `/internal/v1/economy/panel` | serviços (`X-Service-Token`) | Painel econômico (`?currency=THALER` ou `SCITY`): emissão, dreno, razão, por tipo, pools, duração do P2E e alertas |
 | GET | `/v1/economy/fx` | público | Cotação, spread de saída, freio, mínimo e teto de agora |

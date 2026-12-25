@@ -255,6 +255,16 @@ export async function buildApp(
     return reply.status(result.replayed ? 200 : 201).send({ transaction: txDto(result.tx), replayed: result.replayed });
   });
 
+  // Saldo de um jogador ou de um pool, para os outros serviços (a devolução da remoção de um prédio, E3.12).
+  app.get('/internal/v1/ledger/balances/:owner_type/:owner_id', async (request) => {
+    requireServiceToken(request.headers['x-service-token'], config.INTERNAL_TOKEN);
+    const { owner_type, owner_id } = z
+      .object({ owner_type: z.enum(['player', 'pool']), owner_id: z.string().regex(/^[a-z0-9_-]{1,64}$/i) })
+      .parse(request.params);
+    const balances = await store.balances(owner_type, owner_id);
+    return { balances: balances.map((b) => ({ currency: b.currency, amount: b.amount.toString(), decimals: CURRENCIES[b.currency] })) };
+  });
+
   // ---------------------------------------------------------------- câmbio (passo 11)
 
   const exchangeOn = () => {

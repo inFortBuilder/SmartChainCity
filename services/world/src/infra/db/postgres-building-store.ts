@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, desc, eq, inArray, isNotNull, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lt, notInArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -8,7 +8,7 @@ import { building as buildingT } from './schema.js';
 
 type Db = ReturnType<typeof drizzle>;
 
-const toBuilding = (r: typeof buildingT.$inferSelect): Building => ({
+export const toBuilding = (r: typeof buildingT.$inferSelect): Building => ({
   ...r,
   position: r.position as [number, number],
   outorgaWei: BigInt(r.outorgaWei),
@@ -47,7 +47,7 @@ export class PostgresBuildingStore implements BuildingStore {
     const [r] = await this.db
       .select()
       .from(buildingT)
-      .where(and(eq(buildingT.city, city), eq(buildingT.lotId, lotId), ne(buildingT.status, 'rejected')))
+      .where(and(eq(buildingT.city, city), eq(buildingT.lotId, lotId), notInArray(buildingT.status, ['rejected', 'removed'])))
       .orderBy(desc(buildingT.createdAt))
       .limit(1);
     return r ? toBuilding(r) : null;
@@ -104,8 +104,13 @@ export class PostgresBuildingStore implements BuildingStore {
   }
 
   async hiddenModels(limit: number) {
-    const rows = await this.db.select().from(buildingT).where(isNotNull(buildingT.modelHiddenAt)).orderBy(desc(buildingT.modelHiddenAt)).limit(limit);
+    const rows = await this.db.select().from(buildingT).where(and(isNotNull(buildingT.modelHiddenAt), eq(buildingT.status, 'approved'))).orderBy(desc(buildingT.modelHiddenAt)).limit(limit);
     return rows.map(toBuilding);
+  }
+
+  async removedBuildings(limit?: number) {
+    const q = this.db.select().from(buildingT).where(eq(buildingT.status, 'removed')).orderBy(desc(buildingT.reviewedAt));
+    return (limit === undefined ? await q : await q.limit(limit)).map(toBuilding);
   }
 
   async dropPendingBuilding(id: string) {

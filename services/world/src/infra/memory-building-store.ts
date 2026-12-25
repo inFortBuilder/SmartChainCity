@@ -22,7 +22,7 @@ export class MemoryBuildingStore implements BuildingStore {
 
   async buildingOnLot(city: string, lotId: number) {
     const b = [...this.buildings.values()]
-      .filter((x) => x.city === city && x.lotId === lotId && x.status !== 'rejected')
+      .filter((x) => x.city === city && x.lotId === lotId && x.status !== 'rejected' && x.status !== 'removed')
       .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())[0];
     return b ? this.copy(b) : null;
   }
@@ -43,7 +43,7 @@ export class MemoryBuildingStore implements BuildingStore {
     const b = this.buildings.get(id);
     if (!b || b.status !== from) return false;
     b.status = to;
-    if (to === 'approved' || to === 'rejected') {
+    if (to === 'approved' || to === 'rejected' || to === 'removed') {
       b.reviewNote = note;
       b.reviewedAt = at;
     }
@@ -57,8 +57,16 @@ export class MemoryBuildingStore implements BuildingStore {
 
   async hiddenModels(limit: number) {
     return [...this.buildings.values()]
-      .filter((b) => b.modelHiddenAt)
+      .filter((b) => b.modelHiddenAt && b.status === 'approved')
       .sort((x, y) => y.modelHiddenAt!.getTime() - x.modelHiddenAt!.getTime())
+      .slice(0, limit)
+      .map(this.copy);
+  }
+
+  async removedBuildings(limit = Infinity) {
+    return [...this.buildings.values()]
+      .filter((b) => b.status === 'removed')
+      .sort((x, y) => y.reviewedAt!.getTime() - x.reviewedAt!.getTime())
       .slice(0, limit)
       .map(this.copy);
   }

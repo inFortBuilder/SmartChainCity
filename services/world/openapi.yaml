@@ -507,6 +507,36 @@ paths:
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"action":{"type":"string","enum":["dismiss","hide_model","restore_model"]},"note":{"type":"string","maxLength":500},"seen_until":{"type":"string","format":"date-time"}},"required":["action"]}}}}
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, reports_disabled, not_found, no_open_reports, nothing_to_hide, model_not_hidden)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /internal/v1/buildings/{id}/removal:
+    get:
+      summary: "Simula a remoção do prédio"
+      tags: ["interno"]
+      description: "Quem recebe, quanto e de onde sai (construtor e Prefeitura), sem mudar nada. O quote_id vai no POST"
+      security: [{"service":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, removals_disabled, not_found, project_building)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+    post:
+      summary: "Remove o prédio e devolve o dinheiro"
+      tags: ["interno"]
+      description: "Metade da outorga ao construtor, o preço pago a cada dono de unidade e os dias que faltam a cada inquilino; libera o lote"
+      security: [{"service":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"note":{"type":"string","minLength":3,"maxLength":500},"quote_id":{"type":"string"}},"required":["note","quote_id"]}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, removals_disabled, not_found, project_building, units_busy, quote_changed)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /internal/v1/removals:
+    get:
+      summary: "Os últimos prédios removidos"
+      tags: ["interno"]
+      description: "Com o motivo e quantas devoluções ainda faltam pagar"
+      security: [{"service":[]}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, removals_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/me/refunds:
+    get:
+      summary: "Devoluções da conta por prédios removidos"
+      tags: ["me"]
+      description: "Metade da outorga, preço da unidade ou dias de aluguel, com a situação de cada pagamento"
+      security: [{"bearer":[]}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: buildings_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/me/seizures:
     get:
       summary: "Imóveis e lotes da conta em processo de penhora"

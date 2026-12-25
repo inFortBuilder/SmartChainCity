@@ -78,20 +78,24 @@ export function billsDue(
   lot: Lot,
   property: Property | null,
   now: Date,
-  /** Início do prédio de construtor no lote, se houver: também conta como uso. */
-  buildingSince: Date | null = null,
+  /** Os períodos com prédio de construtor no lote (`to` nulo: ainda está lá): também contam como uso. */
+  buildingUses: { from: Date; to: Date | null }[] = [],
 ): Omit<TaxBill, 'id' | 'createdAt'>[] {
   if (lot.status !== 'sold' || !lot.ownerAccountId || !lot.soldAt) return [];
   const out: Omit<TaxBill, 'id' | 'createdAt'>[] = [];
   const base = { city: lot.city, lotId: lot.id, accountId: lot.ownerAccountId, fineCents: 0, status: 'pending' as const, paidAt: null };
 
-  // PT: períodos de 30 dias desde a compra, até a obra (imóvel ou prédio) começar.
-  const starts = [property?.createdAt, buildingSince].filter((d): d is Date => d instanceof Date);
-  const ptEnd = starts.length ? new Date(Math.min(...starts.map((d) => d.getTime()))) : now;
+  // PT: períodos de 30 dias desde a compra, só os que passaram inteiros sem obra (imóvel ou prédio). O valor sobe
+  // com os meses parados; depois que um prédio é removido (removals.ts), a conta segue de onde estava.
+  const uses = [...buildingUses, ...(property ? [{ from: property.createdAt, to: null }] : [])];
+  let idle = 0;
   for (let n = 1; ; n++) {
+    const start = addDays(lot.soldAt, (n - 1) * PT_PERIOD_DAYS);
     const dueAt = addDays(lot.soldAt, n * PT_PERIOD_DAYS);
-    if (dueAt > now || dueAt > ptEnd) break;
-    out.push({ ...base, kind: 'pt', period: n, amountCents: PT_STEP_CENTS * n, dueAt });
+    if (dueAt > now) break;
+    if (uses.some((u) => u.from < dueAt && (u.to === null || u.to > start))) continue;
+    idle++;
+    out.push({ ...base, kind: 'pt', period: n, amountCents: PT_STEP_CENTS * idle, dueAt });
   }
   // IPTU: períodos de 182 dias desde o fim da obra (imóvel pago).
   if (property && property.status === 'active') {
@@ -132,13 +136,16 @@ export async function chargeTaxes(
   store: TaxStore,
   payments: TaxPayments,
   now: Date,
-  buildings: Pick<BuildingStore, 'buildingOnLot'> | null = null,
+  buildings: Pick<BuildingStore, 'buildingOnLot' | 'removedBuildings'> | null = null,
 ): Promise<{ created: number; paid: number; unpaid: number }> {
   const bills: TaxBill[] = [];
+  const removed = (await buildings?.removedBuildings()) ?? [];
   for (const lot of await lots.soldLots()) {
     const property = await properties.propertyOnLot(lot.city, lot.id);
     const building = buildings ? await buildings.buildingOnLot(lot.city, lot.id) : null;
-    for (const b of billsDue(lot, property, now, building?.createdAt ?? null)) bills.push({ ...b, id: randomUUID(), createdAt: now });
+    const uses = removed.filter((b) => b.city === lot.city && b.lotId === lot.id).map((b) => ({ from: b.createdAt, to: b.reviewedAt }));
+    if (building) uses.push({ from: building.createdAt, to: null });
+    for (const b of billsDue(lot, property, now, uses)) bills.push({ ...b, id: randomUUID(), createdAt: now });
   }
   const created = bills.length ? await store.upsertBills(bills) : 0;
   let paid = 0;

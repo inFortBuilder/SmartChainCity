@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import type { Config } from './config.js';
 import { type QuoteSigner, type WalletDirectory, issueOnchainQuote } from './domain/land-quote.js';
+import { type BuildingRefund, type RefundPayments, type RemovalStore, quoteRemoval, removeBuilding } from './domain/removals.js';
 import {
   type BuildingReport,
   MAX_REPORT_TEXT,
@@ -85,6 +86,8 @@ import {
   unitBuildingDto,
   unitDto,
   unitLabel,
+  type Unit,
+  unitCode,
 } from './domain/units.js';
 import {
   type QueueTicket,
@@ -175,6 +178,8 @@ export async function buildApp(
     models?: BuildingModelSource | null;
     /** Denúncias dos prédios (E3.12). Sem o store, as rotas respondem 503. */
     reports?: ReportStore | null;
+    /** Remoção de prédio com devolução (E3.12). Sem o ledger, fica desligada. */
+    removals?: { store: RemovalStore; payments: RefundPayments | null } | null;
     payments: OutorgaPayments | null;
     /** BuildingNFT (E2.11): voucher para levar o prédio aprovado à blockchain. */
     onchain?: { wallets: WalletDirectory; signer: BuildingVoucherSigner; contract: string; chainId: number } | null;
@@ -1536,6 +1541,92 @@ export async function buildApp(
       now(),
     );
     return { building: moderationDto(r.building), resolved: r.resolved };
+  });
+
+  // ---------------------------------------------------------------- remoção com devolução (E3.12)
+
+  const removalsOn = () => {
+    const r = buildingsOn().removals;
+    if (!r?.payments) throw new AppError('removals_disabled', 'A remoção de prédios está desligada: o ledger não está ligado.', 503);
+    return { store: r.store, payments: r.payments };
+  };
+  const money = (r: Pick<BuildingRefund, 'currency' | 'amount'>) =>
+    r.currency === 'SCITY' ? { amount_scity: scityText(r.amount), amount_cents: null } : { amount_scity: null, amount_cents: Number(r.amount) };
+  // Sem a conta de quem recebe: o moderador vê a unidade e o valor.
+  const refundDto = (r: BuildingRefund, unit: Unit | null) => ({
+    kind: r.kind,
+    unit: unit ? unitCode(unit) : null,
+    ...money(r),
+    status: r.status,
+    paid_at: r.paidAt?.toISOString() ?? null,
+  });
+
+  // Simulação: quem recebe, quanto e de onde sai. O quote_id volta na remoção.
+  app.get('/internal/v1/buildings/:id/removal', async (request) => {
+    internal(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { store: s, payments: p } = removalsOn();
+    const q = await quoteRemoval(s, p, id, now());
+    const units = new Map(q.units.map((u) => [u.id, u]));
+    return {
+      quote_id: q.quoteId,
+      building: moderationDto(q.building),
+      units: q.units.length,
+      busy: q.pending > 0,
+      refunds: q.refunds.map((r) => refundDto(r, units.get(r.unitId ?? '') ?? null)),
+      funding: q.funding && {
+        from_builder_cents: Number(q.funding.fromBuilder),
+        from_treasury_cents: Number(q.funding.fromTreasury),
+        treasury_cents: Number(q.funding.treasury),
+      },
+    };
+  });
+
+  // Remove de vez: {note, quote_id}. O que não puder ser pago agora fica pendente e o job tenta de novo.
+  app.post('/internal/v1/buildings/:id/removal', async (request) => {
+    internal(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const body = z.object({ note: z.string().trim().min(3).max(500), quote_id: z.string().regex(/^[0-9a-f]{32}$/) }).parse(request.body);
+    const { store: s, payments: p } = removalsOn();
+    const r = await removeBuilding(s, p, { buildingId: id, note: body.note, quoteId: body.quote_id }, now(), request.id);
+    return { building: moderationDto(r.building), refunds: r.refunds.length, refunds_pending: r.refunds.filter((x) => x.status === 'pending').length };
+  });
+
+  app.get('/internal/v1/removals', async (request) => {
+    internal(request);
+    const { store: s } = removalsOn();
+    return {
+      removals: await Promise.all(
+        (await s.removedBuildings(50)).map(async (b) => {
+          const refunds = await s.refundsOf(b.id);
+          return {
+            building: moderationDto(b),
+            note: b.reviewNote,
+            removed_at: b.reviewedAt?.toISOString() ?? null,
+            refunds: refunds.length,
+            refunds_pending: refunds.filter((x) => x.status === 'pending').length,
+          };
+        }),
+      ),
+    };
+  });
+
+  // As devoluções da conta: construtor, dono de unidade ou inquilino.
+  app.get('/v1/world/me/refunds', async (request) => {
+    const me = await player(request);
+    const list = (await buildingsOn().removals?.store.refundsTo(me, 100)) ?? [];
+    return {
+      refunds: list.map(({ refund, building, unit }) => ({
+        id: refund.id,
+        building_id: building.id,
+        city: building.city,
+        lot_id: building.lotId,
+        lot_code: lotCode(building.city, building.lotId),
+        ...refundDto(refund, unit),
+        note: building.reviewNote,
+        created_at: refund.createdAt.toISOString(),
+      })),
+    };
   });
 
   // A tela da fila, só no MVP local: em produção a chave interna não passa por um navegador.

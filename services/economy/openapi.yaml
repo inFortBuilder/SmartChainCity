@@ -47,6 +47,14 @@ paths:
       description: "**Só desenvolvimento** (DEV_FAUCET=true, recusado em produção): +1.000 SCITY de teste, como um depósito simulado da ponte"
       security: [{"bearer":[]}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /internal/v1/ledger/balances/{owner_type}/{owner_id}:
+    get:
+      summary: "Saldo de um jogador ou de um pool"
+      tags: ["interno"]
+      description: "Para os outros serviços: {balances: [{currency, amount, decimals}]}"
+      security: [{"service":[]}]
+      parameters: [{"name":"owner_type","in":"path","required":true,"schema":{"type":"string","enum":["player","pool"]}},{"name":"owner_id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /internal/v1/ledger/transactions:
     post:
       summary: "Lança {kind, ref_type, ref_id, legs"

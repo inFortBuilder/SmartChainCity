@@ -2,6 +2,7 @@
 // - os prédios do jogador: a situação do alvará, a divisão em unidades (uma vez) e o atalho para as unidades;
 // - as unidades compradas, com os preços de venda e de aluguel;
 // - os prédios da cidade com unidades à venda; tocar num deles abre a lista das unidades, para comprar ou alugar.
+// - o que voltou de um prédio que a Prefeitura removeu (E3.12);
 // - no prédio aberto, a denúncia à Prefeitura (E3.12): o motivo e um comentário opcional.
 // Na aba Morar, os apartamentos de jogadores para alugar. O que custa THALER pede dois toques.
 //
@@ -66,6 +67,13 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(a.x, y, a.width, 20), "Meus prédios", secao);
                 y += 24;
                 foreach (var p in g.MeusPredios) y = CartaoMeuPredio(new Rect(a.x, y, a.width, 0), p, pequeno) + 8;
+            }
+
+            if (g.Devolucoes.Count > 0)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 20), "Devoluções", secao);
+                y += 24;
+                foreach (var d in g.Devolucoes.Take(UnidadesPorVez)) y = CartaoDevolucao(new Rect(a.x, y, a.width, 0), d, pequeno) + 8;
             }
 
             // As que o jogador comprou; as que ele construiu e ainda não vendeu ficam dentro do prédio.
@@ -341,6 +349,24 @@ namespace SmartChainCity.Cidade
             return true;
         }
 
+        float CartaoDevolucao(Rect a, Unidades.Devolucao d, GUIStyle pequeno)
+        {
+            var w = a.width - 28;
+            var oque = d.tipo switch
+            {
+                "outorga" => "Metade da outorga",
+                "unit" => $"Unidade {d.unidade}, o preço que você pagou",
+                _ => $"Unidade {d.unidade}, os dias de aluguel que faltavam",
+            };
+            var linhas = $"Prédio {CodigoLote(d.lote)} · {oque}" + (string.IsNullOrEmpty(d.motivo) ? "" : $"\nMotivo da remoção: {d.motivo}") + (d.paga ? "" : "\nO valor entra na sua conta assim que for pago.");
+            var h = pequeno.CalcHeight(new GUIContent(linhas), w);
+            GUI.Box(new Rect(a.x, a.y, a.width, h + 42), GUIContent.none, cartao);
+            GUI.Label(new Rect(a.x + 14, a.y + 10, w - 84, 18), d.valor, new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
+            Pilula(new Rect(a.xMax - 94, a.y + 10, 80, 18), d.paga ? "PAGA" : "A PAGAR", d.paga ? VerdeImposto : LaranjaImposto);
+            GUI.Label(new Rect(a.x + 14, a.y + 32, w, h), linhas, pequeno);
+            return a.y + h + 42;
+        }
+
         float CartaoMeuPredio(Rect a, Unidades.MeuPredio p, GUIStyle pequeno)
         {
             var g = unidades;
@@ -354,6 +380,7 @@ namespace SmartChainCity.Cidade
             {
                 "approved" => ("ALVARÁ", VerdeImposto),
                 "rejected" => ("RECUSADO", VermelhoImposto),
+                "removed" => ("REMOVIDO", VermelhoImposto),
                 "pending_payment" => ("PAGANDO", LaranjaImposto),
                 _ => ("ANÁLISE", LaranjaImposto),
             };
@@ -361,6 +388,14 @@ namespace SmartChainCity.Cidade
             y += 20;
             GUI.Label(new Rect(x, y, w, 16), $"{p.andares} andar(es) · {p.area.ToString("N0", Formato.Br)} m²", pequeno);
             y += 20;
+            if (p.situacao == "removed" || p.situacao == "rejected")
+            {
+                var decisao = (p.situacao == "removed" ? "A Prefeitura removeu este prédio e o lote está livre" : "A Prefeitura recusou o prédio")
+                    + (string.IsNullOrEmpty(p.parecer) ? "." : $". Motivo: {p.parecer}");
+                var hd = pequeno.CalcHeight(new GUIContent(decisao), w);
+                GUI.Label(new Rect(x, y, w, hd), decisao, pequeno);
+                return FimDoCartao(a, chave, y + hd + 2);
+            }
             if (!p.Aprovado)
             {
                 GUI.Label(new Rect(x, y, w, 32), "As unidades vêm depois do alvará.", pequeno);
