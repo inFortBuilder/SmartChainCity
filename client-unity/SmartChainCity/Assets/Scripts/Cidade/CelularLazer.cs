@@ -68,7 +68,7 @@ namespace SmartChainCity.Cidade
             Medida(c.x + 26 + w, "Energia", g.Energia, g.Energia < 2 ? VermelhoImposto : AzulImposto);
             if (!g.Pode)
             {
-                var porque = g.Energia < 2 ? "Lazer precisa de 2 de energia: durma ou coma antes." : "O avatar não pode agora: está trabalhando, dormindo, com sono ou internado.";
+                var porque = g.Energia < 2 ? "Lazer precisa de 2 de energia: durma ou coma antes." : "O avatar não pode agora: está trabalhando, na escola, dormindo, com sono ou internado.";
                 GUI.Label(new Rect(c.x + 14, c.y + 68, c.width - 28, 34), porque, new GUIStyle(pequeno) { normal = { textColor = LaranjaImposto } });
             }
             y = c.yMax + 10;
