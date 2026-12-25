@@ -18,6 +18,8 @@ import { PostgresBuildingStore } from './infra/db/postgres-building-store.js';
 import { LedgerOutorgaPayments } from './infra/ledger-outorga-payments.js';
 import { LedgerUnitPayments } from './infra/ledger-unit-payments.js';
 import { MemoryUnitStore } from './infra/memory-unit-store.js';
+import { PostgresReportStore } from './infra/db/postgres-report-store.js';
+import { MemoryReportStore } from './infra/memory-report-store.js';
 import { PostgresUnitStore } from './infra/db/postgres-unit-store.js';
 import { settleUnits } from './domain/units.js';
 import { settleHouseLeases } from './domain/house-rent.js';
@@ -170,6 +172,8 @@ const app = await buildApp(
   { store: taxStore, payments: taxPayments, auctions: auctionStore },
   {
     store: buildingStore,
+    // Denúncias dos prédios (E3.12).
+    reports: pool ? new PostgresReportStore(pool) : new MemoryReportStore(),
     units: { store: unitStore, payments: unitPayments, fees: { store: unitBillStore, payments: unitBillPayments } },
     builder,
     models: config.BUILDER_URL && config.BUILDER_API_KEY ? new HttpBuilderModels(config.BUILDER_URL, config.BUILDER_API_KEY) : null,

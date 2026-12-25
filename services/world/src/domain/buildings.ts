@@ -82,6 +82,9 @@ export interface Building {
   reviewNote: string | null;
   createdAt: Date;
   reviewedAt: Date | null;
+  /** A Prefeitura escondeu o modelo depois de uma denúncia (E3.12): a rua mostra um volume simples. */
+  modelHiddenAt?: Date | null;
+  modelHiddenNote?: string | null;
 }
 
 export interface BuildingStore {
@@ -95,6 +98,10 @@ export interface BuildingStore {
   approvedIn(city: string, lotIds: number[]): Promise<Building[]>;
   /** Muda a situação só se ainda estiver em `from`; devolve se mudou. */
   moveBuilding(id: string, from: BuildingStatus, to: BuildingStatus, note: string | null, at: Date): Promise<boolean>;
+  /** Esconde o modelo (com a data e a observação) ou, com `at` nulo, mostra de novo. */
+  setModelHidden(id: string, at: Date | null, note: string | null): Promise<void>;
+  /** Os prédios com o modelo escondido, do mais recente para o mais antigo. */
+  hiddenModels(limit: number): Promise<Building[]>;
   dropPendingBuilding(id: string): Promise<void>;
   pendingPaymentBuildings(olderThan: Date): Promise<Building[]>;
   /** Reforma do prédio do projeto (ADR-0018, fase 2): as medidas, a outorga paga e o hash do projeto vigente. */

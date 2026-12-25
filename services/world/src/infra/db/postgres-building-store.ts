@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, desc, eq, inArray, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lt, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -97,6 +97,15 @@ export class PostgresBuildingStore implements BuildingStore {
         modelSha256: f.modelSha256,
       })
       .where(eq(buildingT.id, id));
+  }
+
+  async setModelHidden(id: string, at: Date | null, note: string | null) {
+    await this.db.update(buildingT).set({ modelHiddenAt: at, modelHiddenNote: note }).where(eq(buildingT.id, id));
+  }
+
+  async hiddenModels(limit: number) {
+    const rows = await this.db.select().from(buildingT).where(isNotNull(buildingT.modelHiddenAt)).orderBy(desc(buildingT.modelHiddenAt)).limit(limit);
+    return rows.map(toBuilding);
   }
 
   async dropPendingBuilding(id: string) {

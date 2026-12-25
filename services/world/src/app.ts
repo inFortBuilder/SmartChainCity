@@ -5,6 +5,17 @@ import { z } from 'zod';
 
 import type { Config } from './config.js';
 import { type QuoteSigner, type WalletDirectory, issueOnchainQuote } from './domain/land-quote.js';
+import {
+  type BuildingReport,
+  MAX_REPORT_TEXT,
+  REPORT_REASONS,
+  type ReportStore,
+  moderateBuilding,
+  reportBuilding,
+  reportQueue,
+  reportState,
+} from './domain/reports.js';
+import { MODERATION_CSP, MODERATION_PAGE } from './infra/moderation-page.js';
 import { type BuildingVoucherSigner, issueBuildingVoucher } from './domain/building-voucher.js';
 import { type PropertyVoucherSigner, issueLevelVoucher, issuePropertyVoucher } from './domain/property-voucher.js';
 import {
@@ -162,6 +173,8 @@ export async function buildApp(
     builder: BuilderClient | null;
     /** O modelo 3D dos prédios aprovados, para o jogo desenhar. */
     models?: BuildingModelSource | null;
+    /** Denúncias dos prédios (E3.12). Sem o store, as rotas respondem 503. */
+    reports?: ReportStore | null;
     payments: OutorgaPayments | null;
     /** BuildingNFT (E2.11): voucher para levar o prédio aprovado à blockchain. */
     onchain?: { wallets: WalletDirectory; signer: BuildingVoucherSigner; contract: string; chainId: number } | null;
@@ -1040,6 +1053,8 @@ export async function buildApp(
     review_note: b.reviewNote,
     created_at: b.createdAt.toISOString(),
     reviewed_at: b.reviewedAt?.toISOString() ?? null,
+    model_hidden_at: b.modelHiddenAt?.toISOString() ?? null,
+    model_hidden_note: b.modelHiddenNote ?? null,
   });
 
   const buildingBody = z.object({
@@ -1445,6 +1460,90 @@ export async function buildApp(
     const b = await reviewBuilding(buildingsOn().store, id, body.approve, body.note ?? null, now());
     return { building: buildingDto(b) };
   });
+
+  // ---------------------------------------------------------------- denúncias (E3.12)
+
+  const reportsOn = () => {
+    const { store: b, reports } = buildingsOn();
+    if (!reports) throw new AppError('reports_disabled', 'As denúncias estão desligadas.', 503);
+    return { buildings: b, reports };
+  };
+  const internal = (request: FastifyRequest) => {
+    if (!config.INTERNAL_TOKEN) throw new AppError('internal_disabled', 'Rotas internas desligadas: defina INTERNAL_TOKEN.', 503);
+    requireServiceToken(request.headers['x-service-token'], config.INTERNAL_TOKEN);
+  };
+
+  // O jogador pode denunciar este prédio? {state: can_report | already_reported | own_building | nothing_to_report}
+  app.get('/v1/world/buildings/:id/report', async (request) => {
+    const me = await player(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { buildings: b, reports } = reportsOn();
+    return { state: await reportState(b, reports, id, me) };
+  });
+
+  // Denuncia o prédio: {reason: offensive | trademark | copied | other, details?}.
+  app.post('/v1/world/buildings/:id/report', async (request, reply) => {
+    const me = await player(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const body = z.object({ reason: z.enum(REPORT_REASONS), details: z.string().max(MAX_REPORT_TEXT).optional() }).parse(request.body);
+    const { buildings: b, reports } = reportsOn();
+    const r = await reportBuilding(b, reports, { buildingId: id, accountId: me, reason: body.reason, ...(body.details ? { details: body.details } : {}) }, now());
+    return reply.status(201).send({ report: { id: r.id, building_id: r.buildingId, reason: r.reason, created_at: r.createdAt.toISOString() } });
+  });
+
+  const moderationDto = (b: Building) => ({
+    id: b.id,
+    city: b.city,
+    lot_id: b.lotId,
+    lot_code: lotCode(b.city, b.lotId),
+    floors: b.floors,
+    height_m: b.heightM,
+    has_model: hasModel(b),
+    model_hidden_at: b.modelHiddenAt?.toISOString() ?? null,
+    model_hidden_note: b.modelHiddenNote ?? null,
+  });
+  // Sem a conta de quem denunciou: o moderador decide pelo prédio.
+  const reportDto = (r: BuildingReport) => ({ id: r.id, reason: r.reason, details: r.details, created_at: r.createdAt.toISOString() });
+
+  // A fila da Prefeitura e os modelos escondidos. `at` volta na decisão, para não fechar o que chegou depois.
+  app.get('/internal/v1/reports', async (request) => {
+    internal(request);
+    const { buildings: b, reports } = reportsOn();
+    const at = now();
+    const queue = await reportQueue(b, reports);
+    return {
+      at: at.toISOString(),
+      queue: queue.map((q) => ({ building: moderationDto(q.building), reports: q.reports.map(reportDto) })),
+      hidden: (await b.hiddenModels(200)).map(moderationDto),
+    };
+  });
+
+  app.post('/internal/v1/buildings/:id/moderation', async (request) => {
+    internal(request);
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const body = z
+      .object({
+        action: z.enum(['dismiss', 'hide_model', 'restore_model']),
+        note: z.string().max(500).optional(),
+        seen_until: z.iso.datetime().optional(),
+      })
+      .parse(request.body);
+    const { buildings: b, reports } = reportsOn();
+    const r = await moderateBuilding(
+      b,
+      reports,
+      { buildingId: id, action: body.action, note: body.note ?? null, ...(body.seen_until ? { seenUntil: new Date(body.seen_until) } : {}) },
+      now(),
+    );
+    return { building: moderationDto(r.building), resolved: r.resolved };
+  });
+
+  // A tela da fila, só no MVP local: em produção a chave interna não passa por um navegador.
+  if (config.NODE_ENV !== 'production') {
+    app.get('/moderacao', async (_request, reply) =>
+      reply.type('text/html; charset=utf-8').header('content-security-policy', MODERATION_CSP).header('cache-control', 'no-store').send(MODERATION_PAGE),
+    );
+  }
 
   // ---------------------------------------------------------------- apreensão (ADR-0016)
 

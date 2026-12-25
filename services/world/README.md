@@ -271,6 +271,25 @@ Para o envio funcionar, a cidade precisa ter sido importada de novo, porque é a
 
 **Na blockchain (E2.11):** com o alvará, o construtor pede o voucher com `POST /v1/world/buildings/:id/onchain-voucher` e `{wallet}`. O world confere que o prédio é dele e foi aprovado, que tem o hash do GLB (`model_sha256`, devolvido pelo Builder na validação) e que a carteira está ligada à conta; e assina com a mesma chave da posse on-chain do lote. Com o voucher, a carteira chama `BuildingNFT.mint`, e o contrato exige que ela seja dona do lote no `LandNFT`. Ligue com `BUILDING_NFT_ADDRESS` no `.env`.
 
+### Denúncia de prédios (E3.12)
+
+O alvará confere o modelo antes de ele aparecer na cidade. A denúncia vale para depois.
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /v1/world/buildings/:id/report` | Jogador | Diz se ele pode denunciar: `can_report`, `already_reported`, `own_building` ou `nothing_to_report` |
+| `POST /v1/world/buildings/:id/report` | Jogador | Denuncia: `{reason, details?}`. Motivos: `offensive`, `trademark`, `copied` e `other` |
+| `GET /internal/v1/reports` | Prefeitura (`x-service-token`) | A fila por prédio, os mais denunciados primeiro, e os modelos escondidos |
+| `POST /internal/v1/buildings/:id/moderation` | Prefeitura (`x-service-token`) | `{action, note?, seen_until?}`: `dismiss` arquiva, `hide_model` esconde o modelo e `restore_model` o mostra de novo |
+| `GET /moderacao` | Prefeitura | A tela da fila, em `http://localhost:8030/moderacao`. Pede o `INTERNAL_TOKEN`, que fica só na memória da aba. Não existe em produção |
+
+- **Esconder o modelo** tira só o desenho do construtor: a lista do bairro passa a trazer `model_sha256` nulo, a rota do GLB responde 404 e a rua mostra um volume simples. O prédio, as unidades, os aluguéis e o dinheiro não mudam. O dono lê o motivo em `model_hidden_note` (`GET /v1/world/me/buildings`).
+- **Quem denunciou** não aparece nem para o dono nem na fila.
+- **Arquivar** fecha só as denúncias que estavam na tela (`seen_until`). As que chegaram depois continuam na fila.
+- O prédio do projeto (ADR-0018) usa só peças do catálogo e não recebe denúncia.
+- **Premissas:** uma denúncia por conta e prédio, até 10 por dia e 300 caracteres de comentário.
+- **Falta:** a remoção do prédio com reembolso parcial e os termos de UGC. O navegador de quem já baixou o modelo pode guardá-lo por até um dia (`max-age=86400`), mas o jogo deixa de pedi-lo.
+
 ### Projeto paramétrico da casa e do prédio (ADR-0018, fases 0 a 2)
 
 O editor de casas e prédios do jogo ([ADR-0018](../../docs/adr/0018-editor-parametrico-casas-predios.md)) manda ao world um projeto `scc.projeto/v1`: vãos de 3 m na largura e na profundidade, andares e ids de peças e materiais do SCC Kit. O world mede, confere o lote e dá o preço. O cliente só desenha (ADR-0002).

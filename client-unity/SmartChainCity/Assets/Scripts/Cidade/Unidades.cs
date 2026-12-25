@@ -5,6 +5,7 @@
 // - POST /v1/world/buildings/:id/units: o construtor gera as unidades do prédio com alvará (uma vez);
 // - PUT /v1/world/units/:id/offer {price_cents, rent_cents_per_day}: os preços de venda e de aluguel (null tira);
 // - POST /v1/world/units/:id/buy: a compra (primária ou revenda);
+// - GET e POST /v1/world/buildings/:id/report {reason, details}: se o jogador pode denunciar o prédio, e a denúncia (E3.12);
 // - GET /v1/world/cities/:cidade/units/for-rent e POST /v1/world/units/:id/lease {avatar_id, days}: morar num apartamento.
 // Quem decide é o servidor (ADR-0002): os preços, as taxas e as regras. O app só mostra e pede.
 using System;
@@ -45,6 +46,9 @@ namespace SmartChainCity.Cidade
             public int lote, andares;
             public double area;
             public bool Aprovado => situacao == "approved";
+            /// <summary>A Prefeitura escondeu o modelo depois de uma denúncia; a observação pode vir vazia.</summary>
+            public bool modeloEscondido;
+            public string observacao;
         }
 
         public bool Ocupado { get; private set; }
@@ -61,6 +65,9 @@ namespace SmartChainCity.Cidade
         public string Aberto { get; private set; }
         public int LoteAberto { get; private set; }
         public List<Unidade> DoPredio { get; private set; }
+
+        /// <summary>can_report | already_reported | own_building | nothing_to_report (null: ainda não se sabe).</summary>
+        public string Denuncia { get; private set; }
 
         /// <summary>O prédio do jogador já foi dividido em unidades?</summary>
         public bool TemUnidades(string predio) => divididos.Contains(predio);
@@ -106,18 +113,39 @@ namespace SmartChainCity.Cidade
             Aberto = predio;
             LoteAberto = lote;
             DoPredio = null;
+            Denuncia = null;
             Mensagem = null;
-            Api.Resposta r = null;
+            Api.Resposta r = null, de = null;
             yield return Api.Chamar(Api.World, $"/v1/world/buildings/{predio}/units", "GET", null, s.Token, x => r = x);
             if (Aberto != predio) yield break;
             if (r.Ok) LerUnidades(r.dados, "units", DoPredio = new List<Unidade>());
             else Mensagem = Erro(r);
+            // Sem a resposta (servidor antigo), o app só não mostra a denúncia.
+            yield return Api.Chamar(Api.World, $"/v1/world/buildings/{predio}/report", "GET", null, s.Token, x => de = x);
+            if (Aberto == predio && de.Ok) Denuncia = Json.Texto(de.dados, "state", null);
+        }
+
+        /// <summary>Denuncia o prédio aberto: motivo offensive | trademark | copied | other, com um comentário opcional.</summary>
+        public IEnumerator Denunciar(Sessao s, string motivo, string comentario)
+        {
+            if (!s || !s.Logado || Ocupado || Aberto == null) yield break;
+            Ocupado = true;
+            var predio = Aberto;
+            var corpo = new Dictionary<string, object> { ["reason"] = motivo };
+            if (!string.IsNullOrWhiteSpace(comentario)) corpo["details"] = comentario.Trim();
+            Api.Resposta r = null;
+            yield return Api.Chamar(Api.World, $"/v1/world/buildings/{predio}/report", "POST", corpo, s.Token, x => r = x);
+            Ocupado = false;
+            if (Aberto != predio) yield break;
+            if (r.Ok || r.erroCodigo == "already_reported") Denuncia = "already_reported";
+            Mensagem = r.Ok ? "Denúncia enviada à Prefeitura." : Erro(r);
         }
 
         public void Fechar()
         {
             Aberto = null;
             DoPredio = null;
+            Denuncia = null;
         }
 
         /// <summary>O construtor divide o prédio em unidades iguais e as põe à venda pelo preço por m².</summary>
@@ -196,6 +224,8 @@ namespace SmartChainCity.Cidade
                     situacao = Json.Texto(x, "status"),
                     lote = (int)Json.Numero(x, "lot_id", -1),
                     andares = andares,
+                    modeloEscondido = Json.Em(x, "model_hidden_at") != null,
+                    observacao = Json.Texto(x, "model_hidden_note", ""),
                     area = area > 0 ? area : Json.Numero(x, "footprint_m2") * andares,
                 });
             }

@@ -1073,6 +1073,12 @@ O `KitObra.MaterialUnity` põe a textura CC0 de cada material, carregada de `Res
 - "Sair da casa" levou o avatar de volta à porta, do lado de fora.
 - O console ficou sem erros.
 
+### Denunciar um prédio (E3.12)
+
+Na porta de um prédio, o U ("Ver o prédio") abre o app Casa nele. Em "Denunciar este prédio", o jogador escolhe o motivo e pode escrever um comentário. O atalho não aparece no prédio do próprio jogador nem no que é feito só de peças do catálogo.
+
+A Prefeitura analisa na tela do world (`/moderacao`). Se ela esconder o modelo, a rua troca o prédio por um volume simples em até 60 s, e o dono lê o motivo no cartão do prédio, na aba Prédios.
+
 ### O prédio por dentro
 
 `InteriorPredio.cs` (a outra parte do `InteriorCasa`) monta o interior dos prédios dos jogadores: os do SCC Builder e os do modo construção. A resposta da visita (`GET .../lots/:id/visit`) traz em `building` os andares, as unidades e a porta que o jogador abre.

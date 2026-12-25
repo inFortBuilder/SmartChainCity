@@ -134,6 +134,13 @@
       "when": 1797284130797,
       "tag": "0018_projeto_outorga",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798228738783,
+      "tag": "0019_denuncias",
+      "breakpoints": true
     }
   ]
 }

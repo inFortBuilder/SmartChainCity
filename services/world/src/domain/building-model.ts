@@ -30,8 +30,8 @@ export const modelAccount = (b: ModelJob) => b.artifacts.glb?.split('/').at(-4) 
 export const MAX_MODEL_BYTES = 64 * 1024 * 1024; // PREMISSA
 export const MODEL_CACHE_BYTES = 128 * 1024 * 1024; // PREMISSA
 
-/** Tem um modelo para baixar? (O prédio do projeto é desenhado pelo projeto; os antigos não têm o hash.) */
-export const hasModel = (b: Building) => b.status === 'approved' && !isProjectBuilding(b) && b.modelSha256 !== null;
+/** Tem um modelo para baixar? (O prédio do projeto é desenhado pelo projeto; os antigos não têm o hash; a Prefeitura pode esconder.) */
+export const hasModel = (b: Building) => b.status === 'approved' && !isProjectBuilding(b) && b.modelSha256 !== null && !b.modelHiddenAt;
 
 export class BuildingModels {
   /** Os últimos usados ficam no fim: o primeiro da lista é o que sai quando falta espaço. */
