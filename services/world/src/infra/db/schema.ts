@@ -247,6 +247,9 @@ export const building = world.table(
     reviewNote: text('review_note'),
     createdAt: timestamptz('created_at').notNull(),
     reviewedAt: timestamptz('reviewed_at'),
+    // Moderação depois do alvará (E3.12): o modelo escondido e a observação para o dono.
+    modelHiddenAt: timestamptz('model_hidden_at'),
+    modelHiddenNote: text('model_hidden_note'),
   },
   (t) => [
     // Um prédio vigente por lote; os recusados ficam no histórico.
@@ -544,5 +547,30 @@ export const lotProject = world.table(
     uniqueIndex('lot_project_version_idx').on(t.city, t.lotId, t.version).where(sql`${t.status} <> 'draft'`),
     index('lot_project_stale_idx').on(t.status, t.createdAt),
     check('lot_project_status_check', sql`${t.status} in ('draft', 'pending', 'active', 'superseded', 'failed')`),
+  ],
+);
+
+/** Denúncias de prédio (E3.12): uma por conta e prédio; a Prefeitura arquiva ou esconde o modelo. */
+export const buildingReport = world.table(
+  'building_report',
+  {
+    id: uuid('id').primaryKey(),
+    buildingId: uuid('building_id')
+      .notNull()
+      .references(() => building.id),
+    reporterAccountId: uuid('reporter_account_id').notNull(),
+    reason: text('reason').notNull(),
+    details: text('details'),
+    status: text('status').notNull(),
+    note: text('note'),
+    createdAt: timestamptz('created_at').notNull(),
+    resolvedAt: timestamptz('resolved_at'),
+  },
+  (t) => [
+    uniqueIndex('building_report_once_idx').on(t.buildingId, t.reporterAccountId),
+    index('building_report_open_idx').on(t.createdAt).where(sql`${t.status} = 'open'`),
+    index('building_report_account_idx').on(t.reporterAccountId, t.createdAt),
+    check('building_report_reason_check', sql`${t.reason} in ('offensive', 'trademark', 'copied', 'other')`),
+    check('building_report_status_check', sql`${t.status} in ('open', 'dismissed', 'upheld')`),
   ],
 );

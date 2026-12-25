@@ -361,6 +361,21 @@ paths:
       description: "O GLB que o construtor enviou pelo SCC Builder, conferido pelo SHA-256 da validação. O ETag é o hash. Só o prédio com alvará; o prédio do projeto não tem modelo"
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"model/gltf-binary":{"schema":{"type":"string","format":"binary"}}}},"304":{"description":"O cliente já tem o arquivo"},"default":{"description":"Erro (códigos: not_found, model_unavailable, model_mismatch, model_too_large)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/buildings/{id}/report:
+    get:
+      summary: "O jogador pode denunciar este prédio?"
+      tags: ["buildings"]
+      description: "state: can_report, already_reported, own_building ou nothing_to_report"
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, reports_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+    post:
+      summary: "Denuncia o prédio à Prefeitura"
+      tags: ["buildings"]
+      security: [{"bearer":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"reason":{"type":"string","enum":["offensive","trademark","copied","other"]},"details":{"type":"string","maxLength":300}},"required":["reason"]}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, own_building, nothing_to_report, already_reported, report_limit, reports_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/buildings/{id}/units:
     post:
       summary: "Gera as unidades do prédio aprovado"
@@ -470,6 +485,28 @@ paths:
       parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"approve":{"type":"boolean"},"note":{"type":"string","maxLength":500}},"required":["approve"]}}}}
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, seizures_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /moderacao:
+    get:
+      summary: "Tela da fila de denúncias"
+      tags: ["interno"]
+      description: "Página HTML que usa as rotas internas com a chave que o moderador cola. Não existe em produção"
+      responses: {"200":{"description":"OK","content":{"text/html":{"schema":{"type":"string"}}}},"404":{"description":"Em produção"}}
+  /internal/v1/reports:
+    get:
+      summary: "Fila de denúncias de prédios"
+      tags: ["interno"]
+      description: "As denúncias abertas por prédio e os modelos escondidos, sem a conta de quem denunciou"
+      security: [{"service":[]}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, reports_disabled)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /internal/v1/buildings/{id}/moderation:
+    post:
+      summary: "Decisão sobre o prédio denunciado"
+      tags: ["interno"]
+      description: "Arquiva as denúncias, esconde o modelo ou o mostra de novo"
+      security: [{"service":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"action":{"type":"string","enum":["dismiss","hide_model","restore_model"]},"note":{"type":"string","maxLength":500},"seen_until":{"type":"string","format":"date-time"}},"required":["action"]}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: internal_disabled, reports_disabled, not_found, no_open_reports, nothing_to_hide, model_not_hidden)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/me/seizures:
     get:
       summary: "Imóveis e lotes da conta em processo de penhora"

@@ -2,6 +2,7 @@
 // - os prédios do jogador: a situação do alvará, a divisão em unidades (uma vez) e o atalho para as unidades;
 // - as unidades compradas, com os preços de venda e de aluguel;
 // - os prédios da cidade com unidades à venda; tocar num deles abre a lista das unidades, para comprar ou alugar.
+// - no prédio aberto, a denúncia à Prefeitura (E3.12): o motivo e um comentário opcional.
 // Na aba Morar, os apartamentos de jogadores para alugar. O que custa THALER pede dois toques.
 //
 // PREMISSAS: o visual do app Casa; 20 unidades por vez, com "Mostrar mais" (um prédio pode ter até 1.000).
@@ -123,12 +124,78 @@ namespace SmartChainCity.Cidade
             AbrirPredio(id, lote);
         }
 
+        static readonly (string codigo, string rotulo)[] Motivos =
+        {
+            ("offensive", "Conteúdo ofensivo"), ("trademark", "Marca de terceiros"), ("copied", "Cópia de um projeto real"), ("other", "Outro motivo"),
+        };
+        const int TextoDaDenuncia = 300; // o máximo do world
+        bool denunciando;
+        string motivoDaDenuncia, comentarioDaDenuncia = "";
+
         void AbrirPredio(string id, int lote)
         {
+            FecharDenuncia();
             unidadesVisiveis = UnidadesPorVez;
             rolagemCasa = Vector2.zero;
             confirmaImovel = null;
             StartCoroutine(unidades.Abrir(sessao, id, lote));
+        }
+
+        void FecharDenuncia()
+        {
+            denunciando = false;
+            motivoDaDenuncia = null;
+            comentarioDaDenuncia = "";
+        }
+
+        /// <summary>A denúncia do prédio aberto: o atalho, o formulário ou o aviso de que já foi feita.</summary>
+        float DenunciaDoPredio(Rect a, float y, GUIStyle pequeno)
+        {
+            var g = unidades;
+            if (g.Denuncia == "already_reported")
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 34), "Você denunciou este prédio. A Prefeitura analisa e pode tirar o modelo da rua.", pequeno);
+                return y + 40;
+            }
+            if (g.Denuncia != "can_report") return y;
+            if (!denunciando)
+            {
+                if (Toque(new Rect(a.x, y, a.width, 26), "Denunciar este prédio", new GUIStyle(azul) { fontSize = 12, alignment = TextAnchor.MiddleCenter })) denunciando = true;
+                return y + 34;
+            }
+            var c = new Rect(a.x, y, a.width, 254);
+            GUI.Box(c, GUIContent.none, cartao);
+            float x = c.x + 14, w = c.width - 28;
+            y += 10;
+            GUI.Label(new Rect(x, y, w, 18), "O que há de errado no prédio?", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
+            y += 24;
+            foreach (var (codigo, rotulo) in Motivos)
+            {
+                var opcao = new GUIStyle(motivoDaDenuncia == codigo ? botao : botaoCinza) { fontSize = 12 };
+                opcao.normal.textColor = opcao.hover.textColor = opcao.active.textColor = Color.white;
+                if (Toque(new Rect(x, y, w, 26), rotulo, opcao)) motivoDaDenuncia = codigo;
+                y += 30;
+            }
+            GUI.Label(new Rect(x, y, w, 16), "Comentário (opcional)", pequeno);
+            y += 17;
+            comentarioDaDenuncia = Campo(new Rect(x, y, w, 28), comentarioDaDenuncia, TextoDaDenuncia, new GUIStyle(PetCampo) { clipping = TextClipping.Clip });
+            y += 38;
+            var meio = (w - 8) / 2;
+            if (Toque(new Rect(x, y, meio, 28), "Cancelar", new GUIStyle(azul) { fontSize = 12, alignment = TextAnchor.MiddleCenter }))
+            {
+                GUIUtility.keyboardControl = 0;
+                FecharDenuncia();
+            }
+            var antes = GUI.enabled;
+            GUI.enabled = antes && motivoDaDenuncia != null && !g.Ocupado;
+            if (Toque(new Rect(x + meio + 8, y, meio, 28), "Enviar", new GUIStyle(GUI.enabled ? botao : botaoCinza) { fontSize = 12 }))
+            {
+                GUIUtility.keyboardControl = 0;
+                StartCoroutine(g.Denunciar(sessao, motivoDaDenuncia, comentarioDaDenuncia));
+                FecharDenuncia();
+            }
+            GUI.enabled = antes;
+            return c.yMax + 10;
         }
 
         /// <summary>As unidades de um prédio, por andar.</summary>
@@ -157,10 +224,12 @@ namespace SmartChainCity.Cidade
             if (g.DoPredio.Count == 0)
             {
                 GUI.Label(new Rect(a.x, y, a.width, 34), "Este prédio ainda não foi dividido em unidades.", pequeno);
-                return y + 38;
+                return DenunciaDoPredio(a, y + 38, pequeno);
             }
             GUI.Label(new Rect(a.x, y, a.width, 16), $"{g.DoPredio.Count} unidades · {g.DoPredio.Count(u => u.preco != null)} à venda · {g.DoPredio.Count(u => u.aluguelDia != null)} para alugar", pequeno);
             y += 22;
+            // Antes da lista, que pode ter centenas de unidades.
+            y = DenunciaDoPredio(a, y, pequeno);
             return ListaDeUnidades(a, y, g.DoPredio, false, pequeno);
         }
 
@@ -296,6 +365,13 @@ namespace SmartChainCity.Cidade
             {
                 GUI.Label(new Rect(x, y, w, 32), "As unidades vêm depois do alvará.", pequeno);
                 return FimDoCartao(a, chave, y + 18);
+            }
+            if (p.modeloEscondido)
+            {
+                var porque = "A Prefeitura tirou o modelo da rua depois de denúncias" + (string.IsNullOrEmpty(p.observacao) ? "." : $": {p.observacao}");
+                var h = pequeno.CalcHeight(new GUIContent(porque), w);
+                GUI.Label(new Rect(x, y, w, h), porque, new GUIStyle(pequeno) { normal = { textColor = VermelhoImposto } });
+                y += h + 6;
             }
             if (g.TemUnidades(p.id))
             {

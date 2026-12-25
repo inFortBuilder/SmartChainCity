@@ -15,7 +15,7 @@
 //   ou o pronto do tipo, na frente do lote. O modelo de .local/ só fica para quando o kit não vem. O modo obra
 //   (Obra/ModoObra.cs) edita a casa do dono no lugar.
 // - Os prédios com alvará vêm na mesma lista: os do projeto são montados como as casas, e os do SCC Builder pelo modelo do
-//   construtor (PredioConstrutor.cs). Perto da porta, o U abre as unidades do prédio no celular (E3.11).
+//   construtor (PredioConstrutor.cs). Perto da porta, o U abre o prédio no celular: as unidades (E3.11) e a denúncia (E3.12).
 //
 // PREMISSAS (as da web): casas a até 250 m do avatar, e prédios do SCC Builder a até 500 m (são altos); lista refeita a cada 60 s; recuo de 4 m; a porta 1,2 m à frente da
 // fachada; caminho de 2,4 m.
@@ -158,7 +158,7 @@ namespace SmartChainCity.Cidade
         void VerUnidades(Feita f)
         {
             var s = Sessao.Atual;
-            if (s == null || !s.Logado) Avisar("Entre no jogo (aba Jogo) para ver as unidades.");
+            if (s == null || !s.Logado) Avisar("Entre no jogo (aba Jogo) para ver o prédio.");
             else if (interior.celular) interior.celular.AbrirUnidades(f.imovel.predio.id, f.imovel.lote);
         }
 
@@ -249,7 +249,8 @@ namespace SmartChainCity.Cidade
             // Saiu do raio, sumiu ou mudou (ficou pronto, trocou de tipo): tira para refazer.
             var tirar = new List<string>();
             foreach (var kv in feitas)
-                if (!quer.TryGetValue(kv.Key, out var p) || p.fase != kv.Value.imovel.fase || p.tipo != kv.Value.imovel.tipo || p.versao != kv.Value.imovel.versao) tirar.Add(kv.Key);
+                if (!quer.TryGetValue(kv.Key, out var p) || p.fase != kv.Value.imovel.fase || p.tipo != kv.Value.imovel.tipo || p.versao != kv.Value.imovel.versao
+                    || p.tipo == "modelo" && p.predio.sha != kv.Value.imovel.predio?.sha) tirar.Add(kv.Key); // a Prefeitura escondeu ou devolveu o modelo
                 else
                 {
                     kv.Value.imovel.predio = p.predio; // o alvará pode chegar depois do desenho
@@ -626,7 +627,7 @@ namespace SmartChainCity.Cidade
             if (comTecla) GUI.Label(new Rect(r.x + 10 * esc, r.y + 7 * esc, 24 * esc, 24 * esc), "E", sTecla);
             if (!comUnidades) return;
             var ru = new Rect(r.xMax + vao, r.y, w2, r.height);
-            if (GUI.Button(ru, "      Ver as unidades", sAviso)) VerUnidades(perto);
+            if (GUI.Button(ru, "      Ver o prédio", sAviso)) VerUnidades(perto);
             GUI.Label(new Rect(ru.x + 10 * esc, ru.y + 7 * esc, 24 * esc, 24 * esc), "U", sTecla);
         }
     }

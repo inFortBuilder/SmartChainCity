@@ -50,6 +50,19 @@ export class MemoryBuildingStore implements BuildingStore {
     return true;
   }
 
+  async setModelHidden(id: string, at: Date | null, note: string | null) {
+    const b = this.buildings.get(id);
+    if (b) Object.assign(b, { modelHiddenAt: at, modelHiddenNote: note });
+  }
+
+  async hiddenModels(limit: number) {
+    return [...this.buildings.values()]
+      .filter((b) => b.modelHiddenAt)
+      .sort((x, y) => y.modelHiddenAt!.getTime() - x.modelHiddenAt!.getTime())
+      .slice(0, limit)
+      .map(this.copy);
+  }
+
   async dropPendingBuilding(id: string) {
     if (this.buildings.get(id)?.status === 'pending_payment') this.buildings.delete(id);
   }
