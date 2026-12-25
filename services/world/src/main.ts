@@ -27,9 +27,13 @@ import { PostgresUnitStore } from './infra/db/postgres-unit-store.js';
 import { settleRefunds } from './domain/removals.js';
 import { settleUnits } from './domain/units.js';
 import { settleHouseLeases } from './domain/house-rent.js';
+import { settleVacation } from './domain/vacation.js';
 import { PostgresHouseRentStore } from './infra/db/postgres-house-rent-store.js';
+import { PostgresVacationStore } from './infra/db/postgres-vacation-store.js';
 import { LedgerHouseRentPayments } from './infra/ledger-house-rent-payments.js';
+import { LedgerVacationPayments } from './infra/ledger-vacation-payments.js';
 import { MemoryHouseRentStore } from './infra/memory-house-rent-store.js';
+import { MemoryVacationStore } from './infra/memory-vacation-store.js';
 import { LedgerAuctionPayments } from './infra/ledger-auction-payments.js';
 import { EconomyScityPrice } from './infra/economy-price.js';
 import { MemoryAuctionStore } from './infra/memory-auction-store.js';
@@ -111,6 +115,10 @@ const projectPayments =
 const houseRentStore = pool ? new PostgresHouseRentStore(pool) : new MemoryHouseRentStore();
 const houseRentPayments =
   config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerHouseRentPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
+// Bairro de férias (E2.5): compra e aluguel das casas de temporada.
+const vacationStore = pool ? new PostgresVacationStore(pool) : new MemoryVacationStore();
+const vacationPayments =
+  config.ECONOMY_URL && config.ECONOMY_TOKEN ? new LedgerVacationPayments(config.ECONOMY_URL, config.ECONOMY_TOKEN) : null;
 
 // Impostos: IPTU e PT em THALER no mesmo ledger.
 const taxStore = pool ? new PostgresTaxStore(pool) : new MemoryTaxStore();
@@ -168,6 +176,7 @@ const app = await buildApp(
     store: propertyStore,
     payments: propertyPayments,
     rent: { store: houseRentStore, payments: houseRentPayments },
+    vacation: { store: vacationStore, payments: vacationPayments },
     // PropertyNFT: mesma chave e mesmo gateway da posse on-chain do lote.
     onchain:
       land && config.PROPERTY_NFT_ADDRESS && config.LAND_SIGNER_KEY
@@ -262,6 +271,10 @@ if (payments) {
     if (houseRentPayments) {
       const h = await settleHouseLeases(houseRentStore, houseRentPayments, new Date());
       if (h) out.push(`${h} aluguel(is) de casa`);
+    }
+    if (vacationPayments) {
+      const v = await settleVacation(vacationStore, vacationPayments, new Date());
+      if (v) out.push(`${v} compra(s) ou aluguel(is) de férias`);
     }
     if (unitPayments) {
       const u = await settleUnits(unitStore, unitPayments, new Date());

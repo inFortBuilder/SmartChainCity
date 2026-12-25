@@ -79,6 +79,12 @@ namespace SmartChainCity.Cidade
             var aeroporto = gameObject.AddComponent<Aeroporto>();
             aeroporto.cidade = cidade;
             aeroporto.regiao = fazendaMapa.regiao;
+            // O bairro de férias, na rua ao lado do parque (BairroFerias.cs).
+            var bairroFerias = gameObject.AddComponent<BairroFerias>();
+            bairroFerias.cidade = cidade;
+            bairroFerias.regiao = fazendaMapa.regiao;
+            bairroFerias.streetView = streetView;
+            bairroFerias.celular = fazendaMapa.celular;
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -549,9 +555,18 @@ namespace SmartChainCity.Cidade
             y += 34;
             if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), "Ir ao Aeroporto", botao))
                 cameraMapa.IrPara(CidadePittsburg.ParaUnity(Aeroporto.Terminal.x, 20, Aeroporto.Terminal.y), 700f);
+            y += 34;
+            if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), "Ir ao Bairro de Férias", botao)) IrAoBairroDeFerias(0);
             GUI.enabled = true;
             GUI.Label(new Rect(r.x, y + 40, r.width, 48), "Arraste para girar. Clique direito para mover. Roda aproxima. Clique num lote verde para ver a ficha.", mudo);
             ChatDoBairro(new Rect(r.x, y + 92, r.width, r.yMax - (y + 92)));
+        }
+
+        /// <summary>O mapa no bairro de férias, ou numa das casas dele (de 1 em diante).</summary>
+        public void IrAoBairroDeFerias(int numero)
+        {
+            if (streetView && streetView.Ativo) streetView.Sair();
+            if (cameraMapa) cameraMapa.IrPara(BairroFerias.Lugar(numero), numero > 0 ? 70f : 420f);
         }
 
         /// <summary>O chat do bairro, logo abaixo da descrição das Camadas (como no mapa web).</summary>

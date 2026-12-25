@@ -482,6 +482,54 @@ export const houseLease = world.table(
   ],
 );
 
+/** Bairro de férias (E2.5): a casa comprada. Sem linha, a casa é da Prefeitura. */
+export const vacationHouse = world.table(
+  'vacation_house',
+  {
+    id: uuid('id').primaryKey(),
+    city: text('city').notNull(),
+    number: integer('number').notNull(),
+    ownerAccountId: uuid('owner_account_id').notNull(),
+    priceCents: numeric('price_cents', { precision: 20, scale: 0 }).notNull(),
+    status: text('status').notNull(),
+    /** Preço do aluguel por dia; null fora do aluguel. */
+    centsPerDay: numeric('cents_per_day', { precision: 20, scale: 0 }),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('vacation_house_number_idx').on(t.city, t.number),
+    index('vacation_house_owner_idx').on(t.ownerAccountId),
+    index('vacation_house_pending_idx').on(t.status, t.createdAt),
+    check('vacation_house_status_check', sql`${t.status} in ('pending', 'owned')`),
+  ],
+);
+
+/** Aluguel de casa de férias: o avatar, o período e o pagamento. Sem dono, a casa era da Prefeitura. */
+export const vacationLease = world.table(
+  'vacation_lease',
+  {
+    id: uuid('id').primaryKey(),
+    city: text('city').notNull(),
+    number: integer('number').notNull(),
+    ownerAccountId: uuid('owner_account_id'),
+    tenantAccountId: uuid('tenant_account_id').notNull(),
+    avatarId: uuid('avatar_id').notNull(),
+    centsPerDay: numeric('cents_per_day', { precision: 20, scale: 0 }).notNull(),
+    days: integer('days').notNull(),
+    startsAt: timestamptz('starts_at').notNull(),
+    endsAt: timestamptz('ends_at').notNull(),
+    status: text('status').notNull(),
+    createdAt: timestamptz('created_at').notNull(),
+  },
+  (t) => [
+    index('vacation_lease_house_idx').on(t.city, t.number, t.endsAt),
+    index('vacation_lease_tenant_idx').on(t.tenantAccountId, t.endsAt),
+    index('vacation_lease_owner_idx').on(t.ownerAccountId),
+    index('vacation_lease_pending_idx').on(t.status, t.createdAt),
+    check('vacation_lease_status_check', sql`${t.status} in ('pending', 'paid', 'failed')`),
+  ],
+);
+
 /** IPTU e condomínio das unidades dos prédios (E3.11): uma conta por unidade, tipo e período. */
 export const unitBill = world.table(
   'unit_bill',

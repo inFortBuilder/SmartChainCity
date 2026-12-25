@@ -51,6 +51,8 @@ namespace SmartChainCity.Cidade
                 new Lugar { id = "moradia", rotulo = "Residencial e Hotel", x = Residencial.FrenteWeb.x, z = Residencial.FrenteWeb.y },
                 // A entrada do acesso ao aeroporto, na rua do parque (Aeroporto.cs).
                 new Lugar { id = "aeroporto", rotulo = "Aeroporto", x = Aeroporto.Acesso.Cx, z = Aeroporto.Acesso.z0 },
+                // A rotatória onde começa a rua do bairro de férias (BairroFerias.cs).
+                new Lugar { id = "ferias", rotulo = "Bairro de Férias", x = BairroFerias.EntradaWeb.x, z = BairroFerias.EntradaWeb.y },
             };
             if (!string.IsNullOrEmpty(profissao) && SetorDaProfissao.TryGetValue(profissao, out var setor))
                 foreach (var s in Setores)

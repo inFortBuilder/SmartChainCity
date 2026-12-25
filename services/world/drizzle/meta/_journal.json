@@ -148,6 +148,13 @@
       "when": 1798235909421,
       "tag": "0020_remocao_predios",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798239866203,
+      "tag": "0021_ferias",
+      "breakpoints": true
     }
   ]
 }
