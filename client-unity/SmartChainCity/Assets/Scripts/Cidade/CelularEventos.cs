@@ -1,4 +1,5 @@
-// O app Eventos no celular (a outra parte do Celular): os eventos da cidade e o GamePass (E3.10). Os dados vêm do
+// O app Eventos no celular (a outra parte do Celular): os eventos da cidade e o GamePass (E3.10); o campeonato de
+// futebol de botão (E3.3) é a aba Futebol (CelularCampeonato.cs). Os dados vêm do
 // Eventos (Eventos.cs).
 // - Eventos: o evento da semana (o grupo de profissões com ×1,2 no turno), se a profissão do avatar está nele, o fator
 //   que vale no turno, o evento de data marcada (em curso ou o próximo) e o calendário das próximas semanas.
@@ -29,6 +30,8 @@ namespace SmartChainCity.Cidade
             confirmaEventos = null;
             rolagemEventos = Vector2.zero;
             StartCoroutine(eventos.Atualizar(sessao));
+            campeonato.Mensagem = null;
+            StartCoroutine(campeonato.Atualizar(sessao));
         }
 
         void EventosApp(Rect a)
@@ -40,7 +43,7 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(a.x, y, a.width, 20), "Lendo...", mudo);
                 return;
             }
-            var abas = new[] { ("eventos", "Eventos"), ("gamepass", "GamePass") };
+            var abas = new[] { ("eventos", "Eventos"), ("gamepass", "GamePass"), ("futebol", "Futebol") };
             var la = a.width / abas.Length;
             for (var i = 0; i < abas.Length; i++)
             {
@@ -52,24 +55,27 @@ namespace SmartChainCity.Cidade
                     abaEventos = id;
                     rolagemEventos = Vector2.zero;
                     e.Mensagem = null;
+                    campeonato.Mensagem = null;
                     confirmaEventos = null;
                 }
                 GUI.color = cor;
             }
-            GUI.Box(new Rect(a.x + (abaEventos == "gamepass" ? 1 : 0) * la + 8, y + 24, la - 16, 2), GUIContent.none, barraCheia);
+            GUI.Box(new Rect(a.x + System.Array.FindIndex(abas, t => t.Item1 == abaEventos) * la + 8, y + 24, la - 16, 2), GUIContent.none, barraCheia);
             y += 32;
 
-            var msgA = string.IsNullOrEmpty(e.Mensagem) ? 0 : 46;
+            var futebol = abaEventos == "futebol";
+            var mensagem = futebol ? campeonato.Mensagem : e.Mensagem;
+            var msgA = string.IsNullOrEmpty(mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
             rolagemEventos = GUI.BeginScrollView(caixa, rolagemEventos, new Rect(0, 0, largura, alturaEventos));
             var r = new Rect(0, 0, largura, 10000);
-            var fim = abaEventos == "gamepass" ? EventosPasse(r) : EventosCalendario(r);
+            var fim = futebol ? EventosFutebol(r) : abaEventos == "gamepass" ? EventosPasse(r) : EventosCalendario(r);
             alturaEventos = Mathf.Max(fim, caixa.height);
             GUI.EndScrollView();
             if (msgA > 0)
-                GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), e.Mensagem,
-                    new GUIStyle(texto) { fontSize = 12, wordWrap = true, normal = { textColor = e.UltimoOk ? Color.white : Hex(0xFF9F0A) } });
+                GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), mensagem,
+                    new GUIStyle(texto) { fontSize = 12, wordWrap = true, normal = { textColor = (futebol ? campeonato.UltimoOk : e.UltimoOk) ? Color.white : Hex(0xFF9F0A) } });
         }
 
         static string Fator(double f) => "×" + f.ToString("0.##", Formato.Br);
