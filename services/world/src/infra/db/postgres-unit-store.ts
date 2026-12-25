@@ -190,6 +190,15 @@ export class PostgresUnitStore implements UnitStore {
     return rows.map(toLease);
   }
 
+  async activeLeasesOfBuilding(buildingId: string, now: Date) {
+    const rows = await this.db
+      .select({ lease: leaseT })
+      .from(leaseT)
+      .innerJoin(unitT, eq(unitT.id, leaseT.unitId))
+      .where(and(eq(unitT.buildingId, buildingId), eq(leaseT.status, 'paid'), lte(leaseT.startsAt, now), gt(leaseT.endsAt, now)));
+    return rows.map((r) => toLease(r.lease));
+  }
+
   async activeLeaseOfUnit(unitId: string, now: Date) {
     const [r] = await this.db
       .select()

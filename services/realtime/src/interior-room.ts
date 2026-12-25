@@ -45,9 +45,12 @@ export const InteriorState = schema(
 );
 export type InteriorState = InstanceType<typeof InteriorState> & { players: MapSchema<Visitor> };
 
+/** `tenant` é o morador: o inquilino da casa ou quem tem ou aluga uma unidade do prédio. */
+export type VisitRole = 'owner' | 'tenant' | 'guest';
+
 /** O world responde se o jogador pode entrar; `null` se não. */
 export interface VisitChecker {
-  check(token: string, city: string, lot: number): Promise<{ placeId: string; interior: string; role: 'owner' | 'guest' } | null>;
+  check(token: string, city: string, lot: number): Promise<{ placeId: string; interior: string; role: VisitRole } | null>;
 }
 
 export interface InteriorDeps {
@@ -60,14 +63,14 @@ export interface InteriorDeps {
   shard?: { index: number; count: number } | null;
 }
 
-/** O interior tem 12 × 9 m; com folga para a calçada da porta. */
-const MAX_COORD = 20;
+/** A casa tem 12 × 9 m, com folga para a calçada da porta; o andar do prédio (`office`) tem até 51 × 15 m. */
+const MAX_COORD = { home: 20, office: 30 };
 const POSES = new Set(['idle', 'walk', 'run', 'sit', 'interact', 'talk', 'lie']);
 const SKINS = new Set(['man', 'woman']);
 /** Nome antigo do manequim feminino, de clientes que ainda não atualizaram. */
 const skinOf = (v: unknown) => (v === 'human' ? 'woman' : v);
-/** Andares (a Casa T1 tem 3: 0 a 2; folga para as maiores). */
-const MAX_LEVEL = 7;
+/** Andares: a Casa T1 tem 3 (0 a 2), com folga para as maiores; no prédio, o que cabe no `uint8`. */
+const MAX_LEVEL = { home: 7, office: 255 };
 const MAX_VISITORS = 25; // o dono e até 20 convidados, com folga
 
 const validCity = (c: unknown) => (typeof c === 'string' && /^[a-z][a-z0-9-]{1,30}$/.test(c) ? c : null);
@@ -115,10 +118,11 @@ export class InteriorRoom extends Room {
     this.onMessage('move', (client, msg: { x?: unknown; z?: unknown; rot?: unknown; pose?: unknown; skin?: unknown; level?: unknown }) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !this.moves.take(client.sessionId)) return;
+      const kind = this.state.interior === 'office' ? 'office' : 'home';
       const x = Number(msg?.x);
       const z = Number(msg?.z);
       const rot = Number(msg?.rot ?? 0);
-      if (![x, z, rot].every(Number.isFinite) || Math.abs(x) > MAX_COORD || Math.abs(z) > MAX_COORD) return;
+      if (![x, z, rot].every(Number.isFinite) || Math.abs(x) > MAX_COORD[kind] || Math.abs(z) > MAX_COORD[kind]) return;
       p.x = x;
       p.z = z;
       p.rot = rot;
@@ -126,7 +130,7 @@ export class InteriorRoom extends Room {
       const skin = skinOf(msg?.skin);
       if (typeof skin === 'string' && SKINS.has(skin)) p.skin = skin;
       const level = Number(msg?.level ?? 0);
-      p.level = Number.isInteger(level) && level >= 0 && level <= MAX_LEVEL ? level : 0;
+      p.level = Number.isInteger(level) && level >= 0 && level <= MAX_LEVEL[kind] ? level : 0;
     });
 
     this.onMessage('peers', (client) => {
@@ -180,7 +184,7 @@ export class HttpVisitChecker implements VisitChecker {
       signal: AbortSignal.timeout(5000),
     }).catch(() => null);
     if (!r?.ok) return null;
-    const body = (await r.json()) as { place: { id: string; interior: string }; role: 'owner' | 'guest' };
+    const body = (await r.json()) as { place: { id: string; interior: string }; role: VisitRole };
     return { placeId: body.place.id, interior: body.place.interior, role: body.role };
   }
 }

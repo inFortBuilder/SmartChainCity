@@ -84,13 +84,18 @@ namespace SmartChainCity.Cidade
             Ativo = false;
             jogador.gameObject.SetActive(false);
             Mostrar("lotes", true);
-            // O mapa volta olhando para onde o avatar estava, a 400 m.
-            cameraMapa.alvo = jogador.transform.position;
+            // O mapa volta olhando para onde o avatar estava na cidade, a 400 m. De dentro de um interior (que fica longe da
+            // cidade), para a porta por onde ele entrou.
+            cameraMapa.alvo = NaCidade(jogador.transform.position) ? jogador.transform.position : ultimoNaCidade;
             cameraMapa.distancia = 400f;
             cameraMapa.elevacao = 45f;
             cameraMapa.rumo = yaw;
             cameraMapa.ativa = true;
         }
+
+        /// <summary>Os interiores ficam a 100 km ou mais, no +z.</summary>
+        static bool NaCidade(Vector3 p) => p.z < 90000f;
+        Vector3 ultimoNaCidade;
 
         /// <summary>Leva a câmera aos olhos do avatar, olhando para onde ele (ou o veículo) olha.</summary>
         public void EntrarNosOlhos(Cabine cabine)
@@ -158,6 +163,7 @@ namespace SmartChainCity.Cidade
         void LateUpdate()
         {
             if (!Ativo || !jogador) return;
+            if (NaCidade(jogador.transform.position)) ultimoNaCidade = jogador.transform.position;
             var mouse = Mouse.current;
             if (mouse != null && !CameraMapa.SobreHud(mouse.position.ReadValue()))
             {

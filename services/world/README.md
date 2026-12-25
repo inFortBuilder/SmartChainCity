@@ -413,7 +413,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | GET | `/v1/world/cities/:code/lots/:id/project` | público | Projeto vigente do lote |
 | POST | `/internal/v1/buildings/:id/review` | ferramenta interna (`x-service-token`) | Alvará: aprova ou recusa |
 | POST | `/v1/world/buildings/:id/onchain-voucher` | dono (Bearer) | Voucher EIP-712 do `BuildingNFT` para o prédio aprovado (corpo: `{wallet}`) |
-| GET | `/v1/world/cities/:code/lots/:id/visit` | jogador (Bearer) | Posso entrar no imóvel do lote? `{place: {kind, id, interior, label}, role}` para o dono ou um convidado |
+| GET | `/v1/world/cities/:code/lots/:id/visit` | jogador (Bearer) | Posso entrar no imóvel do lote? `{place: {kind, id, interior, label}, role}` para o dono, o morador ou um convidado. No prédio, também `building: {floors, units}`, com a porta que o jogador abre (`access`) |
 | GET | `/v1/world/places/:kind/:id/guests` | dono (Bearer) | Convidados do imóvel (`property`) ou do prédio (`building`) |
 | POST | `/v1/world/places/:kind/:id/guests` | dono (Bearer) | Convida pela conta ou pela carteira ligada a ela (corpo: `{account_id}` ou `{wallet}`) |
 | DELETE | `/v1/world/places/:kind/:id/guests/:account` | dono (Bearer) | Tira o convite |
@@ -429,7 +429,8 @@ No street view do mapa ([street view](../../docs/desenvolvimento/street-view.md)
 | Regra | Como |
 |---|---|
 | O que se visita | O prédio de construtor aprovado no lote é um **escritório**. A Casa T1 pronta é uma **residência**. Um imóvel em obra responde `409 under_construction`, e um lote sem nenhum dos dois responde `404 nothing_to_visit` |
-| Quem entra | O dono e quem ele convidou. Os outros recebem `403 not_invited` |
+| Quem entra | O dono, o morador (`tenant`) e quem o dono convidou. Os outros recebem `403 not_invited`. O morador é o inquilino da casa ou, no prédio, quem comprou ou aluga uma unidade |
+| Portas do prédio | Alugada, só o inquilino abre (**premissa**: nem o dono entra durante o aluguel). Livre, abre quem controla a unidade: o dono, ou o construtor enquanto não vendeu. Os convidados do dono do prédio abrem só as unidades que ainda são dele |
 | Convite | O dono convida pela conta ou pela carteira ligada a ela (o gateway diz de quem é a carteira), com até 20 convidados por imóvel (**premissa**). Erros: `wallet_unknown`, `self_invite`, `guest_limit` |
 | Venda | O convite só vale enquanto quem convidou ainda é o dono. Se o imóvel ou o prédio muda de dono, na blockchain ou no leilão, os convites antigos param de valer sozinhos |
 

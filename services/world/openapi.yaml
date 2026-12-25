@@ -489,7 +489,7 @@ paths:
     get:
       summary: "Posso entrar no imóvel do lote? {place"
       tags: ["cities"]
-      description: "Posso entrar no imóvel do lote? {place: {kind, id, interior, label}, role} para o dono ou um convidado"
+      description: "Posso entrar no imóvel do lote? {place: {kind, id, interior, label}, role} para o dono, o morador (tenant: o inquilino da casa ou quem tem ou aluga uma unidade do prédio) ou um convidado. No prédio vem também building: {floors, units: [{code, floor, number, kind, access}]}; access é owner, tenant, guest ou null (porta trancada)"
       security: [{"bearer":[]}]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}

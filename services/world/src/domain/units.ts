@@ -132,6 +132,8 @@ export interface UnitStore {
   /** Aluguéis pagos e em curso de uma conta (moradia) ou de uma unidade. */
   activeLeasesOf(accountId: string, now: Date): Promise<UnitLease[]>;
   activeLeaseOfUnit(unitId: string, now: Date): Promise<UnitLease | null>;
+  /** Os aluguéis pagos e já começados de todas as unidades do prédio (quem abre cada porta, visits.ts). */
+  activeLeasesOfBuilding(buildingId: string, now: Date): Promise<UnitLease[]>;
 }
 
 export interface UnitPayments {
