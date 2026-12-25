@@ -508,6 +508,16 @@ O app **Lazer** do Celular (E3.3) sobe a felicidade do avatar. O ícone é a bol
 - **Academias e galerias:** os negócios de jogadores, os abertos e mais baratos primeiro. A entrada pede dois toques e vai 90% para o dono; no próprio negócio, é de graça. **Como chegar** põe o lote no GPS do app Mapas.
 - **Regras do servidor:** 2 de energia no mínimo e cada atividade uma vez a cada 4 h. O avatar não precisa estar no lugar, como no mapa web.
 
+### App Escola: aula do dia e troca de profissão
+
+O app **Escola** do Celular (E3.2) cuida da educação do avatar. O ícone é o capelo sobre o índigo. `Cidade/Escola.cs` faz as chamadas ao game-core (`/v1/catalog/school`, `/v1/catalog/professions`, `/v1/avatars/:id/school/class` e `/change`), e `Cidade/CelularEscola.cs` desenha a tela.
+
+- **Educação:** de 0 a 100, com um risco na barra em cada marco de grau (33 e 66) e o quanto ela multiplica o turno (de ×1 a ×3).
+- **Aula do dia:** uma por dia, na data UTC. O botão diz por que está desligado e quando é a próxima.
+- **Trocar de profissão:** as da mesma raridade, as que rendem mais primeiro. Durante a troca, o app só mostra o tempo que falta; a nova profissão vale no fim.
+
+As duas pedem dois toques, porque custam THALER. O avatar não precisa estar na escola, como no mapa web.
+
 ### Agência do New Bank
 
 A agência fica na rua da beira sul do parque, de frente para a Praça da Prefeitura. O código está em `Cidade/AgenciaBanco.cs`. No app Mapas, ela aparece como "New Bank (agência)".

@@ -267,6 +267,19 @@ namespace SmartChainCity.Cidade
                             return Menos(estrela, Bola(x, y, 12, 12, 2.6f));
                         }, branco, true),
                     });
+                case "escola":
+                    // O capelo: a base por baixo, o losango por cima (com um vão entre os dois) e o cordão.
+                    return (Css160(0xA5B4FC, 0x4338CA), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            float Topo(float f) => Uniao(Triangulo(x, y, SX(12 - 10.5f * f), SY(9.5f), SX(12 + 10.5f * f), SY(9.5f), SX(12), SY(9.5f - 5 * f)),
+                                Triangulo(x, y, SX(12 - 10.5f * f), SY(9.5f), SX(12 + 10.5f * f), SY(9.5f), SX(12), SY(9.5f + 5 * f)));
+                            var baixo = Menos(Ret(x, y, 6.5f, 9.5f, 11, 9, 2.5f, true), Topo(1.28f));
+                            var cordao = Uniao(Linha(x, y, 21, 10.2f, 21, 15.5f), Bola(x, y, 21, 16.5f, 1.3f));
+                            return Uniao(Uniao(Topo(1), baixo), cordao);
+                        }, branco, true),
+                    });
                 case "lazer":
                     // A bola de basquete: o disco com as costuras vazadas (a cruz e os dois arcos), no azul-turquesa do parque.
                     return (Css160(0x67E8F9, 0x0891B2), new[]
