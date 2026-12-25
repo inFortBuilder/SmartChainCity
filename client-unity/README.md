@@ -883,7 +883,7 @@ O app Pet (pata laranja) no celular usa as rotas do pet do game-core (E3.1; `Pet
 
 **Testado no Editor** em 2026-12-13, sem comprar nada: o ícone na tela inicial, a tela sem avatar, a adoção com o catálogo real (gato 50, cachorro 80), e com o pet preenchido só no cliente, os cuidados, o pet triste, o morto e o no hotel, o painel do Pet Sitter e o pet seguindo o avatar na rua. Adotar e os serviços cobram THALER no banco de teste: não foram feitos.
 
-### App Eventos: o evento da semana e o GamePass
+### App Eventos: o evento da semana, o GamePass e o futebol de botão
 
 O app Eventos (estrela rosa) no celular usa as rotas do E3.10 do game-core (`Eventos.cs` e `CelularEventos.cs`). Quem decide é o servidor; o app só mostra e pede.
 
@@ -896,6 +896,10 @@ O app Eventos (estrela rosa) no celular usa as rotas do E3.10 do game-core (`Eve
   - subir para o próximo nível e para o máximo, pagando só a diferença em SCITY (`POST /v1/gamepass`);
   - os itens dos níveis, liberados ou com o nível que falta;
   - a loja da temporada: comprar (`POST /v1/gamepass/shop/:code`), "é seu" ou "só à venda no evento".
+- **Futebol:** o campeonato mensal de futebol de botão (E3.3, `Campeonato.cs` e `CelularCampeonato.cs`):
+  - o mês, o bolo e quanto falta para a disputa, que o servidor faz na virada do mês (UTC) (`GET /v1/championships/current`);
+  - criar um time (`POST /v1/championships/current/teams`) ou entrar num com vaga (`POST …/teams/:id/members`), com dois toques: a inscrição custa THALER e não dá para sair do time;
+  - o pódio do mês passado, a colocação do time do jogador e as regras, com o hash da semente do sorteio.
 - **Dois toques** no que cobra SCITY: o primeiro mostra o valor, o segundo confirma. A chave da cobrança é o nível e o item, e o clique repetido não cobra de novo.
 - **Sem login:** o calendário e a temporada aparecem; subir e comprar pedem para entrar no jogo.
 
