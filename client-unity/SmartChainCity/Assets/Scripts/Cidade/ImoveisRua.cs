@@ -8,7 +8,8 @@
 //   do meio-fio. Se o lote é pequeno, encolhe para caber (até 80% dele). Em obra: um tapume laranja.
 // - A casa segura o avatar (colisor nas malhas). Um caminho de concreto de 2,4 m vai da porta até a rua.
 // - Perto da porta (3,5 m) aparece "Entrar": o E pergunta ao world se pode entrar (GET .../lots/:id/visit; quem
-//   entra é o dono, o morador e os convidados). Liberada, o avatar entra no interior da casa (InteriorCasa.cs); se não,
+//   entra é o dono, o morador e os convidados). Liberada, o avatar entra no interior da casa (InteriorCasa.cs) ou do prédio
+//   (InteriorPredio.cs); se não,
 //   aparece o motivo.
 // - Com o SCC Kit do world (ADR-0018), a casa é montada pelo projeto: o do dono (o vigente, que vem na lista do bairro)
 //   ou o pronto do tipo, na frente do lote. O modelo de .local/ só fica para quando o kit não vem. O modo obra
@@ -546,12 +547,12 @@ namespace SmartChainCity.Cidade
                 // Do lado de fora, na porta, de frente para a rua (a volta da visita).
                 var porta = CidadePittsburg.ParaUnity(f.lugar.porta.x, CidadePittsburg.AlturaRuas + Calcada.MeioFio, f.lugar.porta.y);
                 var titulo = $"{f.imovel.rotulo} · lote {f.imovel.lote}" + (papel == "guest" ? " · convidado" : papel == "tenant" ? " · morador" : "");
-                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg, f.imovel.lote);
+                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg, f.imovel.lote, Json.Em(r.dados, "building"));
                 yield break;
             }
             Avisar(r.erroCodigo switch
             {
-                "not_invited" => "Este imóvel é de outra pessoa: só entra quem ela convidou.",
+                "not_invited" => f.imovel.predio != null || f.imovel.tipo == "projeto" ? "Este prédio é de outra pessoa: entram o dono, os moradores e os convidados dele." : "Este imóvel é de outra pessoa: só entra quem ela convidou.",
                 "nothing_to_visit" => "Não há imóvel pronto neste lote.",
                 "under_construction" => "Este imóvel ainda está em obra.",
                 "offline" => "O serviço world está fora do ar.",

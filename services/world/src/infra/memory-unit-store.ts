@@ -134,6 +134,12 @@ export class MemoryUnitStore implements UnitStore {
       .map((l) => ({ ...l }));
   }
 
+  async activeLeasesOfBuilding(buildingId: string, now: Date) {
+    return [...this.leases.values()]
+      .filter((l) => this.units.get(l.unitId)?.buildingId === buildingId && l.status === 'paid' && l.startsAt <= now && l.endsAt > now)
+      .map((l) => ({ ...l }));
+  }
+
   async activeLeaseOfUnit(unitId: string, now: Date) {
     const l = [...this.leases.values()]
       .filter((x) => x.unitId === unitId && x.status === 'paid' && x.endsAt > now)

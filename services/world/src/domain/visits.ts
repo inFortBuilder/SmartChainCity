@@ -3,12 +3,16 @@ import { AppError } from '@scc/shared';
 import type { BuildingStore } from './buildings.js';
 import type { HouseRentStore } from './house-rent.js';
 import { type PropertyStore, phaseOf } from './properties.js';
+import { type Unit, type UnitLease, type UnitStore, controllerOf, unitCode } from './units.js';
 
 /**
  * Visitas: entrar no interior de um imóvel pelo street view.
  *
  * - Residência: o imóvel do lote (a Casa T1 e os próximos tipos residenciais).
  * - Escritório: o prédio de construtor aprovado no lote (E2.11).
+ *
+ * No prédio dividido em unidades (units.ts) entra também o morador: quem controla ou aluga uma unidade. Cada um abre só
+ * as portas que pode (`unitAccess`).
  *
  * Entra o dono, o inquilino da casa alugada (house-rent.ts, como morador) e quem o dono convidou. O convite vale só enquanto quem convidou
  * ainda é o dono: se o imóvel ou o prédio muda de dono (venda na blockchain,
@@ -72,9 +76,52 @@ export async function placeById(deps: Deps, kind: PlaceKind, id: string, now: Da
   return place;
 }
 
-/** Quem pode entrar: o dono, o inquilino da casa (aluguel em curso) ou um convidado do dono atual. */
+export type UnitAccess = 'owner' | 'tenant' | 'guest';
+
+/**
+ * Quem abre a porta da unidade: alugada, só o inquilino (PREMISSA: nem o dono entra durante o aluguel); livre, quem a
+ * controla (o dono, ou o construtor enquanto não vendeu) e, nas do dono do prédio, os convidados dele.
+ */
+export function unitAccess(u: Unit, lease: UnitLease | null, me: string, buildingOwner: string, guest: boolean): UnitAccess | null {
+  if (lease) return lease.tenantAccountId === me ? 'tenant' : null;
+  const controller = controllerOf(u);
+  if (controller === me) return 'owner';
+  return guest && controller === buildingOwner ? 'guest' : null;
+}
+
+/** O prédio por dentro para quem entrou: os andares e as unidades, com a porta que esta conta abre. */
+export async function buildingInside(
+  deps: Deps & { guests: GuestStore; units?: UnitStore | null },
+  place: Place,
+  accountId: string,
+  now: Date,
+) {
+  if (place.kind !== 'building') return null;
+  const b = await deps.buildings?.getBuilding(place.id);
+  if (!b) return null;
+  const units = (await deps.units?.unitsOfBuilding(b.id)) ?? [];
+  const leases = new Map(units.length ? (await deps.units!.activeLeasesOfBuilding(b.id, now)).map((l) => [l.unitId, l]) : []);
+  const guest = await deps.guests.isGuest('building', b.id, accountId, place.ownerAccountId);
+  return {
+    floors: Math.max(1, b.floors),
+    units: units
+      .sort((x, y) => x.floor - y.floor || x.number - y.number)
+      .map((u) => ({
+        code: unitCode(u),
+        floor: u.floor,
+        number: u.number,
+        kind: u.kind,
+        access: unitAccess(u, leases.get(u.id) ?? null, accountId, place.ownerAccountId, guest),
+      })),
+  };
+}
+
+/**
+ * Quem pode entrar: o dono, o morador (o inquilino da casa ou, no prédio, quem controla ou aluga uma unidade) ou um
+ * convidado do dono atual.
+ */
 export async function visit(
-  deps: Deps & { guests: GuestStore; rents?: HouseRentStore | null },
+  deps: Deps & { guests: GuestStore; rents?: HouseRentStore | null; units?: UnitStore | null },
   city: string,
   lotId: number,
   accountId: string,
@@ -85,6 +132,12 @@ export async function visit(
   if (place.kind === 'property' && deps.rents) {
     const lease = await deps.rents.activeLeaseOf(place.id, now);
     if (lease && lease.tenantAccountId === accountId && lease.startsAt <= now) return { place, role: 'tenant' as const };
+  }
+  if (place.kind === 'building' && deps.units) {
+    const lives =
+      (await deps.units.unitsOwnedBy(accountId)).some((u) => u.buildingId === place.id) ||
+      (await deps.units.activeLeasesOfBuilding(place.id, now)).some((l) => l.tenantAccountId === accountId);
+    if (lives) return { place, role: 'tenant' as const };
   }
   if (await deps.guests.isGuest(place.kind, place.id, accountId, place.ownerAccountId)) return { place, role: 'guest' as const };
   throw new AppError('not_invited', 'Só o dono, o morador e quem o dono convidou podem entrar.', 403);

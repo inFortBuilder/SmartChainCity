@@ -990,8 +990,8 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 - **De onde vem:** a lista é do world, por bairro (`GET /v1/world/cities/:code/districts/:order/properties`), com o tipo, o nível e se a casa está pronta. O bairro é o do lote mais perto do avatar. A lista é refeita a cada 60 s ou quando o avatar muda de bairro, e entram as casas a até 250 m.
 - **Modelo:** com o SCC Kit do world (`GET /v1/world/building-kit`, ADR-0018), a casa pronta é montada pelo projeto: o do dono (o vigente, que vem em `project` na lista do bairro) ou o pronto do tipo (T1, T2, T3), na frente do lote. As peças são geradas por código (`Obra/MontadorProjeto.cs`), sem modelo de fora. Só se o kit não vier, a casa usa o GLB de `.local/imoveis/house-t1/house-t1-unity.glb`, que fica fora do git e cresce 30%. A casa em obra é um tapume laranja.
 - **No lote:** a casa fica na frente do lote, com a fachada a 4 m da divisa e de frente para a rua mais perto. Em lote pequeno, ela encolhe até ocupar 80% dele. A casa tem colisor, então o avatar não a atravessa. Um caminho de concreto de 2,4 m liga a porta à calçada e para no meio-fio.
-- **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados, e o avatar vai para dentro da casa. Para quem não pode entrar, aparece o motivo, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
-- **Dentro:** veja "A casa por dentro" e "A visita", abaixo.
+- **Na porta:** a menos de 3,5 m da porta aparece "E Entrar". O E (ou um clique no aviso) pergunta ao world se o avatar pode entrar (`GET .../lots/:id/visit`). Entram o dono, o morador e os convidados, e o avatar vai para dentro da casa ou do prédio. Para quem não pode entrar, aparece o motivo, como "Este imóvel é de outra pessoa: só entra quem ela convidou".
+- **Dentro:** veja "A casa por dentro", "O prédio por dentro" e "A visita", abaixo.
 
 ### Modo obra: editar a casa (ADR-0018, fase 1)
 
@@ -1072,6 +1072,21 @@ O `KitObra.MaterialUnity` põe a textura CC0 de cada material, carregada de `Res
 - Como convidado, a cama mostrou "só o dono e o morador usam a casa". Como dono, a geladeira mostrou a despensa vazia e o banheiro mostrou a higiene e as quatro atividades. Nenhum botão de ação foi apertado.
 - "Sair da casa" levou o avatar de volta à porta, do lado de fora.
 - O console ficou sem erros.
+
+### O prédio por dentro
+
+`InteriorPredio.cs` (a outra parte do `InteriorCasa`) monta o interior dos prédios dos jogadores: os do SCC Builder e os do modo construção. A resposta da visita (`GET .../lots/:id/visit`) traz em `building` os andares, as unidades e a porta que o jogador abre.
+
+- **Quem entra:** o dono do prédio, quem comprou ou aluga uma unidade e os convidados do dono. A placa da porta fica verde nas unidades que o jogador abre. Nas outras aparece "porta trancada".
+- **Portas:** a unidade alugada só abre para o inquilino. A livre abre para quem a controla: o dono dela, ou o construtor enquanto não vendeu. Os convidados do dono do prédio entram nas que ainda são dele, só para olhar.
+- **Saguão:** a portaria, as caixas de correio, o sofá e a porta de vidro. Ali o E sai para a rua.
+- **Elevador:** o E chama. Dentro da cabine, o painel tem os andares, e um ponto marca os das suas unidades. O andar novo é montado com a porta fechada, e só existe um andar por vez.
+- **Andar:** o corredor tem até 20 portas, o máximo do servidor. O apartamento tem sala, cozinha, quarto e banheiro, com os mesmos pontos de uso da casa (geladeira, fogão, cama e banheiro). A unidade comercial é uma sala com mesas. Cada unidade só é montada quando a porta dela abre pela primeira vez.
+- **Prédio sem unidades:** os andares são abertos, com mesas de trabalho.
+- **Os outros:** o prédio inteiro é uma sala do realtime, com um chat só. Cada um vê quem está no mesmo andar. Quem está numa unidade que você ainda não abriu não aparece.
+- **Premissas:** a planta não segue o modelo do construtor, que só tem a casca, e as unidades têm o mesmo tamanho por dentro, qualquer que seja a área.
+
+O Esc dentro de qualquer interior volta ao mapa em cima da porta por onde o avatar entrou.
 
 ### A visita (a sala do interior)
 

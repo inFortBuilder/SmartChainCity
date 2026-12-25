@@ -280,6 +280,9 @@ describe.skipIf(!pool)('unidades no Postgres', () => {
     const more = await store.beginLease({ ...lease, id: randomUUID() }, T0);
     expect(more).toMatchObject({ startsAt: at(1), endsAt: at(2) });
     expect(await store.activeLeasesOf(lease.tenantAccountId, at(0.5))).toHaveLength(1);
+    expect((await store.activeLeasesOfBuilding(u!.buildingId, at(0.5))).map((l) => l.id)).toEqual([lease.id]);
+    expect(await store.activeLeasesOfBuilding(u!.buildingId, at(1.5))).toEqual([]); // a extensão ainda não foi paga
+    expect(await store.activeLeasesOfBuilding(randomUUID(), at(0.5))).toEqual([]);
     expect((await store.unitsForRent(code, 10)).map((x) => x.id)).toEqual([u!.id]);
   });
 });

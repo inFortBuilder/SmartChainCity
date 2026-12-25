@@ -99,7 +99,7 @@ import {
 } from './domain/buildings.js';
 import { type BuildingModelSource, BuildingModels, hasModel } from './domain/building-model.js';
 import { type ChainTokens, type SeizureKind, type SeizureSigner, type SeizureStore, issueSeizureVoucher, seizureDto } from './domain/seizures.js';
-import { type GuestStore, type PlaceKind, guestDto, invite, ownedPlace, placeDto, visit } from './domain/visits.js';
+import { type GuestStore, type PlaceKind, buildingInside, guestDto, invite, ownedPlace, placeDto, visit } from './domain/visits.js';
 import {
   type UnitBillPayments,
   type UnitBillStore,
@@ -1482,15 +1482,17 @@ export async function buildApp(
     if (!visits) throw new AppError('visits_disabled', 'As visitas ainda não estão ligadas.', 503);
     return visits;
   };
-  const placeDeps = () => ({ properties: properties?.store ?? null, buildings: buildings?.store ?? null, guests: visitsOn().store, rents: properties?.rent?.store ?? null });
+  const placeDeps = () => ({ properties: properties?.store ?? null, buildings: buildings?.store ?? null, guests: visitsOn().store, rents: properties?.rent?.store ?? null, units: buildings?.units?.store ?? null });
   const placeParams = z.object({ kind: z.enum(['property', 'building']), id: z.uuid() });
 
-  // Posso entrar no imóvel deste lote? O dono e os convidados dele, sim.
+  // Posso entrar no imóvel deste lote? O dono, o morador e os convidados do dono, sim. No prédio, vão junto os andares e
+  // as unidades, com a porta que esta conta abre.
   app.get('/v1/world/cities/:code/lots/:id/visit', async (request) => {
     const me = await player(request);
     const { code, id } = lotParams.parse(request.params);
     const { place, role } = await visit(placeDeps(), code, id, me, now());
-    return { place: placeDto(place), role };
+    const building = await buildingInside(placeDeps(), place, me, now());
+    return { place: placeDto(place), role, ...(building ? { building } : {}) };
   });
 
   app.get('/v1/world/places/:kind/:id/guests', async (request) => {

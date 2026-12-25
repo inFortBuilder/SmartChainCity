@@ -79,6 +79,8 @@ beforeAll(async () => {
     visits: {
       check: async (tok, city, lot) => {
         const sub = JSON.parse(Buffer.from(tok.split('.')[1]!, 'base64url').toString()).sub as string;
+        // O lote 9 é um prédio, com o dono e um morador.
+        if (city === 'pittsburg' && lot === 9 && (sub === OWNER || sub === GUEST)) return { placeId: 'predio-9', interior: 'office', role: sub === OWNER ? 'owner' : 'tenant' };
         if (city !== 'pittsburg' || lot !== 7) return null;
         if (sub === OWNER) return { placeId: 'casa-7', interior: 'home', role: 'owner' };
         if (sub === GUEST) return { placeId: 'casa-7', interior: 'home', role: 'guest' };
@@ -353,6 +355,25 @@ describe('sala do interior', () => {
     await waitFor(() => got.length === 2);
     expect((got[1]!.players as Record<string, unknown>[])[0]).toMatchObject({ level: 0 });
     await conv.leave();
+    await dono.leave();
+  });
+
+  it('prédio: o morador aparece no andar alto e no fim do corredor', async () => {
+    const dono = await enter(OWNER, { name: 'Dona', lot: 9 });
+    const mora = await enter(GUEST, { name: 'Vizinho', lot: 9 });
+    await waitFor(() => visitors(dono).size === 2);
+    mora.send('move', { x: 25, z: -6, pose: 'walk', level: 64 });
+    await waitFor(() => visitors(dono).get(mora.sessionId)?.pose === 'walk');
+    const got = messages(dono, 'peers');
+    dono.send('peers');
+    await waitFor(() => got.length === 1);
+    expect((got[0]!.players as Record<string, unknown>[])[0]).toMatchObject({ role: 'tenant', x: 25, z: -6, level: 64 });
+    // Fora do prédio, a posição é recusada.
+    mora.send('move', { x: 31, z: 0, pose: 'run', level: 64 });
+    mora.send('move', { x: 1, z: 0, pose: 'sit', level: 64 });
+    await waitFor(() => visitors(dono).get(mora.sessionId)?.pose === 'sit');
+    expect(visitors(dono).get(mora.sessionId)?.x).toBe(1);
+    await mora.leave();
     await dono.leave();
   });
 });

@@ -1,5 +1,5 @@
 // A sala "interior" do realtime (uma por lote): quem está dentro da casa se vê andando, sentado e conversando, como o
-// interior-mp.js da web. Só entra o dono, o morador e os convidados: o realtime pergunta ao world com o token do jogador.
+// interior-mp.js da web. O prédio também é uma sala só. Só entra o dono, o morador e os convidados: o realtime pergunta ao world com o token do jogador.
 //
 // O mesmo cliente mínimo do Colyseus do ChatBairro (sem o SDK):
 // 1. POST {realtime}/matchmake/joinOrCreate/interior com {city, lot, name, skin} e o token; volta a reserva.

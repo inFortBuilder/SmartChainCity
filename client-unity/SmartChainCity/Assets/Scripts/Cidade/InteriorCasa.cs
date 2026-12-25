@@ -21,6 +21,9 @@
 // lote). Cada um manda onde está no espaço do modelo, com o andar e a pose, e vê os outros: o avatar com o nome em cima
 // (o dono com "(dono)"), andando, parado ou sentado. O painel "Aqui dentro" tem o chat de quem está na casa.
 //
+// O interior dos prédios dos jogadores (saguão, elevador, corredor e apartamentos) é a outra parte desta classe, no
+// InteriorPredio.cs.
+//
 // PREMISSAS (as da web): alturas dos andares tiradas da fachada; a mesma planta para a T1, a T2 e a T3; o alcance do E
 // de 0,8 m (no espaço do modelo).
 using System;
@@ -34,7 +37,7 @@ using UnityEngine.InputSystem;
 
 namespace SmartChainCity.Cidade
 {
-    public class InteriorCasa : MonoBehaviour
+    public partial class InteriorCasa : MonoBehaviour
     {
         public StreetViewCidade streetView;
         public Celular celular;
@@ -78,7 +81,7 @@ namespace SmartChainCity.Cidade
         struct Abertura
         {
             public float a, b, y0, y1;
-            public char tipo; // d porta, w janela, f frente, g portão
+            public char tipo; // d porta, w janela, f frente, g portão, e vão livre, v porta de vidro
         }
 
         sealed class ParedeDef
@@ -150,11 +153,15 @@ namespace SmartChainCity.Cidade
             public Porta porta;
             public Vector2 assento, face;
             public int horas;
+            public Unidade unidade; // no prédio: de quem é a porta, a cama, a geladeira (InteriorPredio.cs)
+            public Func<bool> vale; // o ponto só aparece quando vale (nulo: sempre)
         }
 
-        Transform raiz;
-        readonly List<Porta> portas = new List<Porta>();
-        readonly List<Ponto> pontos = new List<Ponto>();
+        // A planta em uso: a da casa (montada uma vez e guardada) ou a do prédio (montada a cada entrada).
+        Transform raiz, raizCasa;
+        Transform[] andaresCasa;
+        List<Porta> portas = new List<Porta>(), portasCasa;
+        List<Ponto> pontos = new List<Ponto>(), pontosCasa;
         readonly Dictionary<string, Material> cores = new Dictionary<string, Material>();
         Ponto perto, uso;
         Ponto sentado;
@@ -193,7 +200,7 @@ namespace SmartChainCity.Cidade
 
         Moradia M => celular ? celular.Moradia : null;
         Mercado Me => celular ? celular.Mercado : null;
-        bool PodeUsar => papel != "guest";
+        bool PodeUsar => predio == null ? papel != "guest" : uso?.unidade != null && uso.unidade.acesso != null && uso.unidade.acesso != "guest";
 
         public int Andar { get; private set; }
         public string Perto => perto?.rotulo();
@@ -203,11 +210,17 @@ namespace SmartChainCity.Cidade
 
         // ------------------------------------------------------------ entrar e sair
 
-        /// <summary>Entra na casa (depois de o world liberar a visita). `papel`: owner, tenant ou guest.</summary>
-        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora, int lote)
+        /// <summary>
+        /// Entra na casa ou no prédio (depois de o world liberar a visita). `papel`: owner, tenant ou guest. `dados`: o
+        /// `building` da visita (os andares e as unidades); nulo na casa.
+        /// </summary>
+        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora, int lote, object dados = null)
         {
             if (!streetView || !streetView.jogador || Dentro) return;
-            if (!raiz) Montar();
+            this.lote = lote;
+            if (dados != null) PrepararPredio(dados);
+            else PrepararCasa();
+            OcuparTela();
             this.papel = papel;
             this.titulo = titulo;
             this.portaFora = portaFora;
@@ -218,19 +231,19 @@ namespace SmartChainCity.Cidade
             uso = null;
             distAntes = streetView.distancia;
             pitchAntes = streetView.pitch;
-            Teleportar(streetView.jogador, Mundo(Entrada.x, Niveis[0] + 0.05f, Entrada.y));
+            Teleportar(streetView.jogador, predio != null ? Mundo(0, Niveis[0] + 0.05f, 4.8f) : Mundo(Entrada.x, Niveis[0] + 0.05f, Entrada.y));
             streetView.jogador.transform.rotation = Quaternion.Euler(0, 180f, 0);
             streetView.yaw = 180f; // para dentro da casa é o −z do modelo
             streetView.distancia = 3f;
             streetView.pitch = 18f;
-            Avisar(papel == "guest" ? "Você entrou como convidado." : papel == "tenant" ? "Em casa (morador)." : "Em casa.");
+            if (predio != null) Avisar(BoasVindas(), 6f);
+            else Avisar(papel == "guest" ? "Você entrou como convidado." : papel == "tenant" ? "Em casa (morador)." : "Em casa.");
             if (Sessao.Atual && Sessao.Atual.Logado)
             {
                 if (M != null) StartCoroutine(M.Atualizar(Sessao.Atual));
                 if (Me != null) StartCoroutine(Me.Atualizar(Sessao.Atual));
             }
             // A visita: a sala do interior do lote, com quem mais estiver na casa.
-            this.lote = lote;
             if (!sala)
             {
                 sala = gameObject.AddComponent<SalaInterior>();
@@ -239,6 +252,40 @@ namespace SmartChainCity.Cidade
             }
             var s = Sessao.Atual;
             sala.Entrar(lote, string.IsNullOrEmpty(s?.Profissao) ? "Jogador" : s.Profissao, s && s.Logado ? s.Token : null);
+        }
+
+        void PrepararCasa()
+        {
+            predio = null;
+            if (!raizCasa)
+            {
+                portas = portasCasa = new List<Porta>();
+                pontos = pontosCasa = new List<Ponto>();
+                Montar();
+                raizCasa = raiz;
+                andaresCasa = andares;
+            }
+            raiz = raizCasa;
+            andares = andaresCasa;
+            portas = portasCasa;
+            pontos = pontosCasa;
+        }
+
+        // O que os painéis cobrem da tela: o clique neles não anda nem gira a câmera.
+        readonly List<Rect> ocupada = new List<Rect>();
+        bool telaLigada;
+
+        void OcuparTela()
+        {
+            if (telaLigada) return;
+            telaLigada = true;
+            var antes = CameraMapa.PainelEm;
+            CameraMapa.PainelEm = tela => (antes != null && antes(tela)) || (Dentro && ocupada.Any(r => r.Contains(new Vector2(tela.x, Screen.height - tela.y))));
+        }
+
+        void Area(Rect r)
+        {
+            if (Event.current.type == EventType.Repaint) ocupada.Add(r);
         }
 
         /// <summary>Sai para a porta, do lado de fora, de frente para a rua.</summary>
@@ -255,6 +302,7 @@ namespace SmartChainCity.Cidade
             visitantes.Clear();
             textoChat = "";
             lote = -1;
+            DesmontarPredio();
             if (streetView && streetView.jogador && streetView.Ativo)
             {
                 Teleportar(streetView.jogador, portaFora + Vector3.up * 0.1f);
@@ -279,6 +327,9 @@ namespace SmartChainCity.Cidade
 
         /// <summary>Modelo (x, y, z) → mundo. O x troca de sinal como no CidadePittsburg.ParaUnity.</summary>
         Vector3 Mundo(float x, float y, float z) => raiz.TransformPoint(new Vector3(-x, y, z));
+
+        /// <summary>O andar para a sala: na casa, pela altura; no prédio, o do elevador (só existe um de cada vez).</summary>
+        int NivelAqui(float y) => predio != null ? andarPredio : NivelDe(y);
 
         static int NivelDe(float y) => y >= Niveis[2] - 0.35f ? 2 : y >= Niveis[1] - 0.35f ? 1 : 0;
 
@@ -322,12 +373,13 @@ namespace SmartChainCity.Cidade
             // O ponto de uso mais perto, no andar do avatar.
             var local = raiz.InverseTransformPoint(j.transform.position);
             var m = new Vector2(-local.x, local.z);
-            Andar = NivelDe(local.y);
+            Andar = NivelAqui(local.y);
+            if (predio != null) NoPredioCadaQuadro(m);
             perto = null;
             var melhor = Alcance;
             foreach (var p in pontos)
             {
-                if (p.nivel != Andar) continue;
+                if (p.nivel != (predio != null ? 0 : Andar) || (p.vale != null && !p.vale())) continue;
                 var d = (p.xz - m).magnitude;
                 if (d < melhor) { melhor = d; perto = p; }
             }
@@ -348,7 +400,7 @@ namespace SmartChainCity.Cidade
             var rot = Mathf.Repeat(-j.transform.eulerAngles.y * Mathf.Deg2Rad + Mathf.PI, Mathf.PI * 2) - Mathf.PI;
             return new Dictionary<string, object>
             {
-                ["x"] = Math.Round(-l.x, 2), ["z"] = Math.Round(l.z, 2), ["rot"] = Math.Round(rot, 3), ["level"] = NivelDe(l.y),
+                ["x"] = Math.Round(-l.x, 2), ["z"] = Math.Round(l.z, 2), ["rot"] = Math.Round(rot, 3), ["level"] = NivelAqui(l.y),
                 ["pose"] = sentado != null ? "sit" : j.Velocidade > 2.5f ? "run" : j.Velocidade > 0.2f ? "walk" : "idle",
             };
         }
@@ -371,7 +423,7 @@ namespace SmartChainCity.Cidade
                 v.alvo = alvo;
                 v.rotAlvo = (float)Json.Numero(p, "rot");
                 v.pose = Json.Texto(p, "pose", "idle");
-                v.nivel = Mathf.Clamp((int)Json.Numero(p, "level"), 0, Niveis.Length - 1);
+                v.nivel = Mathf.Clamp((int)Json.Numero(p, "level"), 0, predio != null ? 255 : Niveis.Length - 1);
             }
             foreach (var id in visitantes.Keys.Where(k => !vivos.Contains(k)).ToList())
             {
@@ -395,11 +447,19 @@ namespace SmartChainCity.Cidade
                     if (!v.carregando) StartCoroutine(CriarVisitante(v));
                     continue;
                 }
+                var aparece = Aparece(v);
+                if (v.avatar.activeSelf != aparece)
+                {
+                    v.avatar.SetActive(aparece);
+                    v.clipe = null; // a animação recomeça quando ele volta a aparecer
+                }
+                if (!aparece) continue;
+                var nivel = predio != null ? 0 : v.nivel;
                 // O chão: o do andar, ou o degrau da escada (o raio de cima do andar para baixo).
-                var y = Niveis[v.nivel];
+                var y = Niveis[nivel];
                 if (v.pose != "sit")
                 {
-                    var de = Mundo(v.pos.x, Niveis[v.nivel] + 1.2f, v.pos.y);
+                    var de = Mundo(v.pos.x, Niveis[nivel] + 1.2f, v.pos.y);
                     if (Physics.Raycast(de, Vector3.down, out var hit, 2.4f * Escala, ~0, QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(raiz))
                         y = raiz.InverseTransformPoint(hit.point).y;
                 }
@@ -460,7 +520,13 @@ namespace SmartChainCity.Cidade
                 case "sair":
                     Sair();
                     return;
+                case "elevador":
+                    abrirElevador = true;
+                    tempoAberto = 0;
+                    return;
+                case "unidade":
                 case "porta":
+                    if (p.acao == "unidade" && !PodeAbrir(p.unidade)) return;
                     // A porta não fecha com o avatar no vão.
                     if (p.porta.aberta && Vector3.Distance(streetView.jogador.transform.position, p.porta.pivo.position) < 0.9f * Escala && NoVao(p.porta))
                     {
@@ -727,18 +793,7 @@ namespace SmartChainCity.Cidade
                 (1, -2.3f, 1.2f), (1, -2.2f, -3.4f), (1, 0.25f, 1.9f), (1, 0.25f, -4.2f), (1, 2.4f, -3.6f),
                 (2, -1.9f, -0.2f), (2, -1.9f, -3.8f), (2, -0.2f, -0.3f), (2, 0.25f, 1.9f), (2, 1.95f, 0.4f),
             };
-            foreach (var (l, x, z) in lampadas)
-            {
-                Cilindro(l, 0.16f, 0.03f, x, Forros[l] - Niveis[l] - 0.03f, z, "luz");
-                var luz = new GameObject("Luz").AddComponent<Light>();
-                luz.transform.SetParent(andares[l], false);
-                luz.transform.localPosition = new Vector3(-x, Forros[l] - 0.25f, z);
-                luz.type = LightType.Point;
-                luz.range = 4.2f * Escala;
-                luz.intensity = 2.2f;
-                luz.color = new Color(1f, 0.93f, 0.83f);
-                luz.shadows = LightShadows.None;
-            }
+            foreach (var (l, x, z) in lampadas) Lampada(l, x, z, Forros[l] - Niveis[l], 4.2f, 2.2f);
 
             // ---- Pontos de uso (E). ----
             Uso(1, 2.4f, -1.9f, "comer", "Abrir a geladeira");
@@ -766,6 +821,20 @@ namespace SmartChainCity.Cidade
             Assento(2, 2.0f, -1.4f, 0, -1, 1.8f, -0.9f, "Sentar na cadeira");
 
             raiz.gameObject.SetActive(false);
+        }
+
+        /// <summary>A luminária no forro (a `alto` do chão do andar) e a luz dela.</summary>
+        void Lampada(int l, float x, float z, float alto, float alcance, float forca)
+        {
+            Cilindro(l, 0.16f, 0.03f, x, alto - 0.03f, z, "luz");
+            var luz = new GameObject("Luz").AddComponent<Light>();
+            luz.transform.SetParent(andares[l], false);
+            luz.transform.localPosition = new Vector3(-x, Niveis[l] + alto - 0.25f, z);
+            luz.type = LightType.Point;
+            luz.range = alcance * Escala;
+            luz.intensity = forca;
+            luz.color = new Color(1f, 0.93f, 0.83f);
+            luz.shadows = LightShadows.None;
         }
 
         void Uso(int l, float x, float z, string acao, string rotulo, int horas = 0) =>
@@ -831,6 +900,16 @@ namespace SmartChainCity.Cidade
                         // A porta da frente, de madeira, fechada (para sair, o E perto dela).
                         Pedaco(a, b, 2.0f, H);
                         Pedaco(a, b, 0, 2.0f, "porta", true, 0.06f);
+                        break;
+                    case 'e':
+                        Pedaco(a, b, 2.0f, H);
+                        break;
+                    case 'v':
+                        // A porta de vidro do prédio, fechada (para sair, o E perto dela).
+                        Pedaco(a, b, 2.05f, H);
+                        Pedaco(a, b, 0, 2.05f, "vidro", true, 0.03f);
+                        Pedaco((a + b) / 2 - 0.03f, (a + b) / 2 + 0.03f, 0, 2.05f, "caixilho", false, 0.05f);
+                        foreach (var lado in new[] { -0.12f, 0.12f }) Pedaco((a + b) / 2 + lado - 0.012f, (a + b) / 2 + lado + 0.012f, 0.75f, 1.35f, "metal", false, 0.12f);
                         break;
                     case 'g':
                         // O portão da garagem: lâminas fechadas.
@@ -1141,6 +1220,7 @@ namespace SmartChainCity.Cidade
             if (!Dentro || !streetView || !streetView.Ativo) return;
             Estilos();
             GUI.depth = -5;
+            if (Event.current.type == EventType.Repaint) ocupada.Clear();
             if (escuro > 0)
             {
                 GUI.color = new Color(0, 0, 0, escuro);
@@ -1152,14 +1232,16 @@ namespace SmartChainCity.Cidade
             if (Celular.Aberto) return;
             // O nome da casa e o andar, no alto.
             var topo = new Rect(Screen.width / 2f - 170 * esc, 70 * esc, 340 * esc, 30 * esc);
-            GUI.Label(topo, $"{titulo} · {(Andar == 0 ? "térreo" : Andar + "º andar")}", new GUIStyle(sAviso) { normal = { background = VisualCelular.Fatia(15, new Color(0.2f, 0.45f, 0.36f, 0.92f)).normal.background, textColor = Color.white }, fontSize = Mathf.RoundToInt(13 * esc) });
+            GUI.Label(topo, $"{titulo} · {(unidadeAqui != null ? unidadeAqui.Nome : NomeAndar(Andar))}", new GUIStyle(sAviso) { normal = { background = VisualCelular.Fatia(15, new Color(0.2f, 0.45f, 0.36f, 0.92f)).normal.background, textColor = Color.white }, fontSize = Mathf.RoundToInt(13 * esc) });
             if (uso != null) { Painel(uso); return; }
             AquiDentro();
+            if (predio != null && naCabine) PainelElevador();
             var texto = Time.time < avisoAte ? aviso : sentado != null ? "Andar (W A S D) levanta" : perto?.rotulo();
             if (texto == null) return;
             var tecla = Time.time >= avisoAte && perto != null && sentado == null;
             var w = (texto.Length * 8.2f + (tecla ? 70 : 40)) * esc;
             var r = new Rect(Screen.width / 2f - w / 2, Screen.height - 74 * esc, w, 38 * esc);
+            Area(r);
             if (GUI.Button(r, (tecla ? "      " : "") + texto, sAviso) && tecla) Usar(perto);
             if (tecla) GUI.Label(new Rect(r.x + 10 * esc, r.y + 7 * esc, 24 * esc, 24 * esc), "E", sTecla);
         }
@@ -1182,6 +1264,7 @@ namespace SmartChainCity.Cidade
             var w = 300 * esc;
             var h = 196 * esc;
             var r = new Rect(Screen.width - w - 14 * esc, Screen.height - h - 14 * esc, w, h);
+            Area(r);
             GUI.Box(r, GUIContent.none, sCartao);
             var x = r.x + 12 * esc;
             var lw = w - 24 * esc;
@@ -1224,6 +1307,7 @@ namespace SmartChainCity.Cidade
             var w = 380 * esc;
             var h = 300 * esc;
             var r = new Rect(Screen.width / 2f - w / 2, Screen.height - h - 24 * esc, w, h);
+            Area(r);
             GUI.Box(r, GUIContent.none, sCartao);
             var x = r.x + 18 * esc;
             var y = r.y + 16 * esc;
@@ -1231,7 +1315,7 @@ namespace SmartChainCity.Cidade
             GUI.DrawTexture(new Rect(x, y, 34 * esc, 34 * esc), VisualCelular.Icone(p.acao == "comer" || p.acao == "cozinhar" ? "mercado" : "moradia"));
             var titulo2 = p.acao switch { "comer" => "Geladeira", "cozinhar" => "Fogão", "dormir" => "Cama", _ => "Banheiro" };
             GUI.Label(new Rect(x + 44 * esc, y, lw - 44 * esc, 22 * esc), titulo2, sTitulo);
-            GUI.Label(new Rect(x + 44 * esc, y + 20 * esc, lw - 44 * esc, 18 * esc), titulo, sTexto);
+            GUI.Label(new Rect(x + 44 * esc, y + 20 * esc, lw - 44 * esc, 18 * esc), p.unidade != null ? $"{p.unidade.Nome} · {titulo}" : titulo, sTexto);
             y += 48 * esc;
             void Botao(string rotulo, bool cor, Action fazer)
             {
@@ -1241,8 +1325,8 @@ namespace SmartChainCity.Cidade
             var mercado = p.acao == "comer" || p.acao == "cozinhar";
             var lido = mercado ? me != null && me.Lido : m != null && m.Lido;
             string fala;
-            if (!PodeUsar) fala = "Você é convidado: só o dono e o morador usam a casa.";
-            else if (!s || !s.Logado) fala = "Entre no jogo (aba Jogo, no mapa) para usar a casa.";
+            if (!PodeUsar) fala = predio != null ? "Você é convidado: só o dono e o morador usam o apartamento." : "Você é convidado: só o dono e o morador usam a casa.";
+            else if (!s || !s.Logado) fala = "Entre no jogo (aba Jogo, no mapa) para usar " + (predio != null ? "o apartamento." : "a casa.");
             else if (!lido) fala = "Um momento...";
             else if (p.acao == "comer") fala = me.NaDespensa == 0 ? "A despensa está vazia: compre no mercado (app Mercado)." : $"Alimentação {me.Alimentacao}/{Mercado.Maximo}. Na despensa: {me.NaDespensa}.";
             else if (p.acao == "cozinhar") fala = me.Cozinha == null ? "Sem fogão nem micro-ondas: compre na Loja do jogo." : me.NaDespensa == 0 ? "A despensa está vazia: compre no mercado (app Mercado)." : $"Alimentação {me.Alimentacao}/{Mercado.Maximo}. Cozinhar rende mais que comer cru.";
