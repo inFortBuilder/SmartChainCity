@@ -267,6 +267,17 @@ namespace SmartChainCity.Cidade
                             return Menos(estrela, Bola(x, y, 12, 12, 2.6f));
                         }, branco, true),
                     });
+                case "lazer":
+                    // A bola de basquete: o disco com as costuras vazadas (a cruz e os dois arcos), no azul-turquesa do parque.
+                    return (Css160(0x67E8F9, 0x0891B2), new[]
+                    {
+                        new Camada((x, y) =>
+                        {
+                            var costura = SL(0.7f);
+                            var arcos = Uniao(Mathf.Abs(Bola(x, y, 1.5f, 12, 7.2f)) - costura, Mathf.Abs(Bola(x, y, 22.5f, 12, 7.2f)) - costura);
+                            return Menos(Bola(x, y, 12, 12, 9), Uniao(Uniao(Mathf.Abs(x) - costura, Mathf.Abs(y) - costura), arcos));
+                        }, branco, true),
+                    });
                 case "pet":
                     // A pata: a almofada grande (três círculos juntos) e os quatro dedos, no laranja do Pet Shop.
                     return (Css160(0xFED7AA, 0xEA580C), new[]

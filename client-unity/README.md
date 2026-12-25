@@ -500,6 +500,14 @@ O app **Casa** do Celular mostra onde o avatar mora e cuida da rotina de casa. O
 
 A aba Imóveis usa as rotas do world: `Cidade/MeusImoveis.cs` faz as chamadas e `Cidade/CelularImoveis.cs` desenha a tela. Os custos, a renda e as recusas vêm do servidor. A coleta, as obras e o aluguel atualizam também a moradia (o fator do turno) e as casas da rua.
 
+### App Lazer: parque, academias e galerias
+
+O app **Lazer** do Celular (E3.3) sobe a felicidade do avatar. O ícone é a bola de basquete sobre o azul-turquesa. `Cidade/Lazer.cs` faz as chamadas ao game-core (`/v1/catalog/leisure`, `/v1/avatars/:id/leisure`) e ao world (`/v1/world/cities/:code/venues`), e `Cidade/CelularLazer.cs` desenha a tela.
+
+- **No parque:** skate e basquete, de graça.
+- **Academias e galerias:** os negócios de jogadores, os abertos e mais baratos primeiro. A entrada pede dois toques e vai 90% para o dono; no próprio negócio, é de graça. **Como chegar** põe o lote no GPS do app Mapas.
+- **Regras do servidor:** 2 de energia no mínimo e cada atividade uma vez a cada 4 h. O avatar não precisa estar no lugar, como no mapa web.
+
 ### Agência do New Bank
 
 A agência fica na rua da beira sul do parque, de frente para a Praça da Prefeitura. O código está em `Cidade/AgenciaBanco.cs`. No app Mapas, ela aparece como "New Bank (agência)".
