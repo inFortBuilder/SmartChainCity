@@ -533,7 +533,7 @@ namespace SmartChainCity.Cidade
             cracha.transform.localScale = new Vector3(0.08f, 0.1f, 0.01f);
             cracha.transform.localPosition = clipe.StartsWith("Sitting") ? new Vector3(0.08f, 1.05f, 0.2f) : new Vector3(0.08f, 1.38f, 0.12f);
             cracha.GetComponent<MeshRenderer>().sharedMaterial = matLuz;
-            var anim = go.GetComponentInChildren<Animation>();
+            var anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(go.GetComponentInChildren<Animation>());
             if (anim != null && anim[clipe] != null)
             {
                 anim[clipe].wrapMode = WrapMode.Loop;

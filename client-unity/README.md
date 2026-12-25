@@ -965,6 +965,27 @@ Comprar, alugar, pagar a autoescola e correr cobram THALER: não foram feitos.
 
 **Testado no Editor** em 2026-12-13, com dois jogadores de teste na sala do bairro 1 (um script com o SDK do Colyseus): a Bot Ana andando em círculo apareceu como avatar animado, com o nome, e o Bot Caio dirigindo um sedan apareceu como o carro azul, com o nome; no mapa, os dois viraram alfinetes. No sentido contrário, um observador na sala viu o Padeiro do Unity em `street`, na posição certa, e o rumo virou −1,57 rad quando o avatar olhou para o lado. O console ficou sem erros.
 
+### Gestos capturados de atores (MC Sample)
+
+O avatar CC0 fica parado de punhos fechados e conversa com um gesto só, de 3 s. O pacote grátis **MC Sample – Believable 3D Animations** (Mocap Central, Asset Store) melhora três movimentos:
+
+| Movimento | Clipe do pacote | Onde aparece |
+|---|---|---|
+| Parado | `Stand_Idle_03_LookAround` (5 s) | O jogador, os outros jogadores e os pedestres |
+| Conversar | `Stand_Conv_Talk_05_Generic` (15 s) | Os atendentes e os pedestres que conversam |
+| Coçar o braço | `Stand_Idle_06_ScratchArm` (4,7 s) | 25% das paradas dos pedestres sem conversa (premissa) |
+
+Andar, correr, pular e sentar continuam os da Universal Animation Library: o pacote não tem corrida, pulo nem cadeira, e o andar dele é gingado demais para a rua.
+
+- `GestosMocap.cs` troca os clipes quando o avatar carrega. **Sem o pacote, ficam os clipes CC0** e nada mais muda.
+- `ConverterMocap.cs` (Editor) passa os clipes humanoides para o esqueleto do avatar e grava clipes legados, a 15 quadros por segundo.
+
+**Para instalar** (a licença da Asset Store não deixa redistribuir, então fica fora do git):
+1. Adicione o pacote à conta Unity e baixe-o no Package Manager (*My Assets*).
+2. Importe os três FBX da tabela, com o prefixo `MCU_am_`, e `rig_MCUnity.fbx`.
+3. Mova os três para `Assets/_ThirdParty/MocapCentral/Clipes`, e o `rig_MCUnity.fbx` para `Assets/_ThirdParty/MocapCentral`.
+4. Rode **SmartChainCity → Converter gestos (MC Sample)**.
+
 ### Pedestres nas calçadas
 
 `Pedestres.cs` põe gente nas calçadas do street view, como o `pedestres.js` do mapa web. São pedestres do cliente, não jogadores: cada um sorteia os seus, e eles não vão pelo realtime.

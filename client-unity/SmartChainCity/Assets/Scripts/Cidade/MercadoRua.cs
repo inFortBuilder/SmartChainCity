@@ -322,7 +322,7 @@ namespace SmartChainCity.Cidade
                     if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", Verde);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Verde);
                 }
-            var anim = go.GetComponentInChildren<Animation>();
+            var anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(go.GetComponentInChildren<Animation>());
             if (anim != null && anim["Idle_Talking_Loop"] != null)
             {
                 anim["Idle_Talking_Loop"].wrapMode = WrapMode.Loop;

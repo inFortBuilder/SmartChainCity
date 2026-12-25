@@ -104,7 +104,7 @@ namespace SmartChainCity.Quarteirao
             while (!inst.IsCompleted) yield return null;
             Destroy(capsula);
             corpo = raiz.transform;
-            anim = raiz.GetComponentInChildren<Animation>();
+            anim = GestosMocap.Vestir(raiz.GetComponentInChildren<Animation>());
             if (anim != null)
                 foreach (AnimationState s in anim) s.wrapMode = WrapMode.Loop;
             Tocar("Idle_Loop");

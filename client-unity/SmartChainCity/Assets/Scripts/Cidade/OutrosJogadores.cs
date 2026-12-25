@@ -196,7 +196,7 @@ namespace SmartChainCity.Cidade
             o.carregando = false;
             if (!outros.ContainsKey(o.id)) { Destroy(raiz); yield break; }
             o.avatar = raiz;
-            o.anim = raiz.GetComponentInChildren<Animation>();
+            o.anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(raiz.GetComponentInChildren<Animation>());
             if (o.anim != null) foreach (AnimationState s in o.anim) s.wrapMode = WrapMode.Loop;
             o.rotuloAvatar = Rotulo(raiz.transform, new Vector3(0, 2.15f, 0), 0.025f);
         }
