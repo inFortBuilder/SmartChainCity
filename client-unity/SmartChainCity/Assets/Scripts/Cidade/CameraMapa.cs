@@ -29,6 +29,10 @@ namespace SmartChainCity.Cidade
 
         Vector2 inicio;
         bool arrastou;
+        /// <summary>O botão esquerdo desceu no mapa: sem isso, soltar o mouse não é clique (veio do celular ou de um painel).</summary>
+        bool apertouNoMapa;
+        /// <summary>A câmera estava parada no quadro anterior: o clique que a religou (o "Ver no mapa" do celular) não é do mapa.</summary>
+        bool estavaParada;
         float vRumo, vElev, vZoom;
         Vector3 vMove;
         Vector3? voo;
@@ -59,8 +63,15 @@ namespace SmartChainCity.Cidade
 
         void LateUpdate()
         {
-            if (!ativa) return;
+            if (!ativa)
+            {
+                apertouNoMapa = false;
+                estavaParada = true;
+                return;
+            }
             var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame) apertouNoMapa = !estavaParada && !SobreHud(mouse.position.ReadValue());
+            estavaParada = false;
             var dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             if (mouse != null && !SobreHud(mouse.position.ReadValue()))
             {
@@ -88,7 +99,7 @@ namespace SmartChainCity.Cidade
                     vMove = (-dir * d.x - fr * d.y) * k;
                     voo = null;
                 }
-                if (mouse.leftButton.wasReleasedThisFrame && !arrastou) AoClicar?.Invoke(pos);
+                if (mouse.leftButton.wasReleasedThisFrame && apertouNoMapa && !arrastou) AoClicar?.Invoke(pos);
                 var roda = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(roda) > 0.01f)
                 {
