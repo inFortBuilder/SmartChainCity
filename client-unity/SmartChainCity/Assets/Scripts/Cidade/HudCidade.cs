@@ -266,7 +266,7 @@ namespace SmartChainCity.Cidade
             if (apertouBoneco || Time.frameCount - soltouNoQuadro <= 1) return true;
             if (SobrePainel(tela)) return true;
             // O celular (street view) desenha por conta própria: a área dele também segura o clique.
-            if (streetView && streetView.Ativo && Celular.AreaNaTela.Contains(new Vector2(tela.x, Screen.height - tela.y))) return true;
+            if (streetView && streetView.Ativo && Celular.SeguraMouse(new Vector2(tela.x, Screen.height - tela.y))) return true;
             return false;
         }
 
@@ -1335,7 +1335,7 @@ namespace SmartChainCity.Cidade
             if (GUI.Button(new Rect(r.x + 126, r.y + 16, 130, 30), "← Voltar ao mapa", botao)) streetView.Sair();
             // A ajuda acaba antes dos seletores do tempo (CeuCidade) e do dia (TempoDoDia), à esquerda do Celular.
             GUI.Label(new Rect(r.x + 272, r.y + 13, r.width - 748, 36),
-                "W A S D ou setas para andar · Shift corre · Espaço pula · clique na rua ou na calçada para ir até lá · arraste para olhar · roda aproxima · Esc volta ao mapa", mudo);
+                "W A S D ou setas para andar · Shift corre · Espaço pula · clique na rua ou na calçada para ir até lá · arraste para olhar · roda aproxima · C celular · X celular na mão · Esc volta ao mapa", mudo);
         }
     }
 }

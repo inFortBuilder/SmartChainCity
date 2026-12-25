@@ -76,6 +76,8 @@ namespace SmartChainCity.Cidade
         public bool Embarcando { get; private set; }
         public float Velocidade => velocidade;
         public Veiculo Atual { get; private set; }
+        /// <summary>O posto do motorista do veículo (null no carro procedural, sem ele).</summary>
+        public Cabine Posto => carro ? cabine : null;
         /// <summary>O veículo na cena (null sem veículo chamado).</summary>
         public Transform Carro => carro ? carro.transform : null;
 
@@ -405,8 +407,9 @@ namespace SmartChainCity.Cidade
         /// <summary>Um passo de direção (o driveStep do carro-jogo.js).</summary>
         void Dirigir(Keyboard kb, float dt)
         {
-            bool frente = kb != null && (kb.wKey.isPressed || kb.upArrowKey.isPressed), tras = kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed);
-            bool esq = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed), dir = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
+            var setas = Quarteirao.Jogador.SetasLivres;
+            bool frente = kb != null && (kb.wKey.isPressed || (setas && kb.upArrowKey.isPressed)), tras = kb != null && (kb.sKey.isPressed || (setas && kb.downArrowKey.isPressed));
+            bool esq = kb != null && (kb.aKey.isPressed || (setas && kb.leftArrowKey.isPressed)), dir = kb != null && (kb.dKey.isPressed || (setas && kb.rightArrowKey.isPressed));
             Passo(frente, tras, esq, dir, dt);
         }
 
@@ -476,7 +479,7 @@ namespace SmartChainCity.Cidade
             else if (Ocupado) texto = "Pagando o combustível...";
             else if (PertoDoCarro()) texto = Time.time <= confirmarAte ? "E de novo para pagar 2 THALER de combustível e dirigir" : moto ? "E Pilotar" : "E Dirigir";
             if (texto == null) return;
-            var r = new Rect(w / 2 - 230, h - 70, 460, 36);
+            var r = new Rect(w / 2 - 290, h - 70, 580, 36);
             GUI.Box(r, GUIContent.none);
             GUI.Label(new Rect(r.x + 12, r.y + 8, r.width - 24, 22), texto, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } });
         }

@@ -62,7 +62,7 @@ namespace SmartChainCity.Cidade
                     GUI.Label(new Rect(x, c.y + 8, w, 18), "Criar um time", negrito);
                     GUI.SetNextControlName("nomeTime");
                     var antes = nomeTime;
-                    nomeTime = GUI.TextField(new Rect(x, c.y + 32, w, 28), nomeTime ?? "", 30, PetCampo);
+                    nomeTime = Campo(new Rect(x, c.y + 32, w, 28), nomeTime ?? "", 30, PetCampo);
                     if (nomeTime != antes && confirmaEventos == "time") confirmaEventos = null;
                     if (nomeTime.Length == 0 && GUI.GetNameOfFocusedControl() != "nomeTime")
                         GUI.Label(new Rect(x + 10, c.y + 32, w - 20, 28), "Nome do time", new GUIStyle(mudo) { fontSize = 12, alignment = TextAnchor.MiddleLeft });

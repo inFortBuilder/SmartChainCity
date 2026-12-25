@@ -73,7 +73,7 @@ namespace SmartChainCity.Cidade
                 var wAba = (a.width - 4) / n;
                 var yl = y + linha * 32;
                 if (k == 0) GUI.Box(new Rect(a.x, yl - 2, a.width, 30), GUIContent.none, cartao);
-                if (GUI.Button(new Rect(a.x + 2 + k * wAba, yl, wAba, 26), abas[i], i == abaPref ? segAtivo : segInativo))
+                if (Toque(new Rect(a.x + 2 + k * wAba, yl, wAba, 26), abas[i], i == abaPref ? segAtivo : segInativo))
                 {
                     abaPref = i;
                     prefDetalhe = null;
@@ -109,12 +109,12 @@ namespace SmartChainCity.Cidade
                 return;
             }
             const float h = 84;
-            rolagem = GUI.BeginScrollView(a, rolagem, new Rect(0, 0, a.width - 16, lista.Count * (h + 8)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            rolagem = Rolar(a, rolagem, new Rect(0, 0, a.width - 16, lista.Count * (h + 8)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
             for (var i = 0; i < lista.Count; i++)
             {
                 var p = lista[i];
                 var r = new Rect(0, i * (h + 8), a.width - 16, h);
-                if (GUI.Button(r, GUIContent.none, cartaoBotao)) { prefDetalhe = p; rolagem = Vector2.zero; }
+                if (Toque(r, GUIContent.none, cartaoBotao)) { prefDetalhe = p; rolagem = Vector2.zero; }
                 var o = PredioAdministrativo.Andares[Mathf.Clamp(p.andar, 0, PredioAdministrativo.Andares.Length - 1)];
                 // O nome do serviço com a largura toda; a etapa na linha do protocolo, à direita.
                 GUI.Label(new Rect(r.x + 12, r.y + 8, r.width - 24, 20), p.servico, new GUIStyle(linhaOrgao) { fontStyle = FontStyle.Bold });
@@ -123,12 +123,12 @@ namespace SmartChainCity.Cidade
                 var e = ServicosPrefeitura.Etapa(p);
                 Pilula(new Rect(r.xMax - 90, r.y + 53, 80, 20), ServicosPrefeitura.Etapas[e], CorEtapa[e]);
             }
-            GUI.EndScrollView();
+            FimDeRolar();
         }
 
         void Detalhe(Rect a, ServicosPrefeitura.Protocolo p)
         {
-            if (GUI.Button(new Rect(a.x, a.y - 4, 120, 20), "‹ Serviços", azul)) { prefDetalhe = null; return; }
+            if (Toque(new Rect(a.x, a.y - 4, 120, 20), "‹ Serviços", azul)) { prefDetalhe = null; return; }
             var y = a.y + 22;
             var o = PredioAdministrativo.Andares[Mathf.Clamp(p.andar, 0, PredioAdministrativo.Andares.Length - 1)];
             GUI.Label(new Rect(a.x, y, a.width, 40), p.servico, new GUIStyle(texto) { fontSize = 17, fontStyle = FontStyle.Bold });
@@ -176,13 +176,13 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(a.x + 12, y + 112, a.width - 24, 18), $"Código {agFeito.codigo}", mudo);
                 GUI.Label(new Rect(a.x + 12, y + 132, a.width - 24, 40), $"Vá ao Centro Administrativo, {Andar(agFeito.andar)}: o guichê atende na hora.", mudo);
                 y += 190;
-                if (GUI.Button(new Rect(a.x, y, a.width, 36), "Ver na agenda", botao)) { abaPref = 2; agFeito = null; agPasso = 0; }
-                if (GUI.Button(new Rect(a.x, y + 44, a.width, 30), "Marcar outro", azul)) { agFeito = null; agPasso = 0; }
+                if (Toque(new Rect(a.x, y, a.width, 36), "Ver na agenda", botao)) { abaPref = 2; agFeito = null; agPasso = 0; }
+                if (Toque(new Rect(a.x, y + 44, a.width, 30), "Marcar outro", azul)) { agFeito = null; agPasso = 0; }
                 return;
             }
             // O caminho: ‹ volta um passo; o título diz o que escolher.
             string[] titulos = { "Escolha o órgão", "Escolha o serviço", "Escolha o dia", "Escolha o horário", "Confirme" };
-            if (agPasso > 0 && GUI.Button(new Rect(a.x, y - 4, 100, 20), "‹ Voltar", azul)) agPasso--;
+            if (agPasso > 0 && Toque(new Rect(a.x, y - 4, 100, 20), "‹ Voltar", azul)) agPasso--;
             GUI.Label(new Rect(a.x + (agPasso > 0 ? 80 : 0), y - 4, a.width, 20), titulos[agPasso], new GUIStyle(mudo) { fontStyle = FontStyle.Bold });
             y += 24;
             var corpo = new Rect(a.x, y, a.width, a.yMax - y);
@@ -192,17 +192,17 @@ namespace SmartChainCity.Cidade
                 {
                     var n = PredioAdministrativo.Andares.Length - 1;
                     const float h = 40;
-                    rolagem = GUI.BeginScrollView(corpo, rolagem, new Rect(0, 0, corpo.width - 16, n * (h + 6)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+                    rolagem = Rolar(corpo, rolagem, new Rect(0, 0, corpo.width - 16, n * (h + 6)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
                     for (var k = 1; k <= n; k++)
                     {
                         var r = new Rect(0, (k - 1) * (h + 6), corpo.width - 16, h);
-                        if (GUI.Button(r, GUIContent.none, cartaoBotao)) { agAndar = k; agPasso = 1; rolagem = Vector2.zero; }
+                        if (Toque(r, GUIContent.none, cartaoBotao)) { agAndar = k; agPasso = 1; rolagem = Vector2.zero; }
                         var o = PredioAdministrativo.Andares[k];
                         GUI.DrawTexture(new Rect(r.x + 10, r.y + 13, 14, 14), VisualCelular.Pilula(28, 28, o.cor));
                         GUI.Label(new Rect(r.x + 30, r.y + 10, r.width - 62, 20), o.nome, new GUIStyle(linhaOrgao) { fontSize = 12 });
                         GUI.Label(new Rect(r.xMax - 34, r.y + 10, 26, 20), $"{k}º", new GUIStyle(mudo) { alignment = TextAnchor.MiddleRight });
                     }
-                    GUI.EndScrollView();
+                    FimDeRolar();
                     break;
                 }
                 case 1:
@@ -212,7 +212,7 @@ namespace SmartChainCity.Cidade
                     var yy = corpo.y + 26;
                     foreach (var s in o.servicos)
                     {
-                        if (GUI.Button(new Rect(corpo.x, yy, corpo.width, 40), GUIContent.none, cartaoBotao)) { agServico = s; agPasso = 2; }
+                        if (Toque(new Rect(corpo.x, yy, corpo.width, 40), GUIContent.none, cartaoBotao)) { agServico = s; agPasso = 2; }
                         GUI.Label(new Rect(corpo.x + 12, yy + 10, corpo.width - 40, 20), s, linhaOrgao);
                         GUI.Label(new Rect(corpo.xMax - 22, yy + 9, 14, 20), "›", mudo);
                         yy += 46;
@@ -228,7 +228,7 @@ namespace SmartChainCity.Cidade
                     {
                         var d = dias[i];
                         var r = new Rect(corpo.x + (i % 3) * (w + 6), corpo.y + (i / 3) * 60, w, 54);
-                        if (GUI.Button(r, GUIContent.none, cartaoBotao)) { agDia = d; agPasso = 3; }
+                        if (Toque(r, GUIContent.none, cartaoBotao)) { agDia = d; agPasso = 3; }
                         GUI.Label(new Rect(r.x, r.y + 6, r.width, 18), d.Date == PonteDia() ? "Hoje" : DiaCurto[(int)d.DayOfWeek], new GUIStyle(mudo) { alignment = TextAnchor.MiddleCenter });
                         GUI.Label(new Rect(r.x, r.y + 24, r.width, 24), $"{d:dd/MM}", new GUIStyle(texto) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter });
                     }
@@ -246,7 +246,7 @@ namespace SmartChainCity.Cidade
                         var r = new Rect(corpo.x + (i % 3) * (w + 6), corpo.y + 26 + (i / 3) * 38, w, 32);
                         var livre = !ServicosPrefeitura.Ocupado(agAndar, t);
                         GUI.enabled = livre;
-                        if (GUI.Button(r, $"{t:HH:mm}", livre ? segInativo : new GUIStyle(segInativo) { normal = { textColor = Hex(0x48484A), background = segInativo.normal.background } })) { agHora = t; agPasso = 4; }
+                        if (Toque(r, $"{t:HH:mm}", livre ? segInativo : new GUIStyle(segInativo) { normal = { textColor = Hex(0x48484A), background = segInativo.normal.background } })) { agHora = t; agPasso = 4; }
                         GUI.enabled = true;
                     }
                     break;
@@ -260,7 +260,7 @@ namespace SmartChainCity.Cidade
                     GUI.Label(new Rect(corpo.x + 12, corpo.y + 34, corpo.width - 24, 18), o.nome, mudo);
                     GUI.Label(new Rect(corpo.x + 12, corpo.y + 54, corpo.width - 24, 18), $"Centro Administrativo, {Andar(agAndar)}", mudo);
                     GUI.Label(new Rect(corpo.x + 12, corpo.y + 82, corpo.width - 24, 22), $"{Dias[(int)t.DayOfWeek]}, {t:dd/MM} às {t:HH:mm}", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
-                    if (GUI.Button(new Rect(corpo.x, corpo.y + 144, corpo.width, 38), "Confirmar agendamento", botao))
+                    if (Toque(new Rect(corpo.x, corpo.y + 144, corpo.width, 38), "Confirmar agendamento", botao))
                     {
                         agFeito = ServicosPrefeitura.Agendar(agAndar, agServico, t);
                         agPasso = 0;
@@ -282,7 +282,7 @@ namespace SmartChainCity.Cidade
                 return;
             }
             const float h = 112;
-            rolagem = GUI.BeginScrollView(a, rolagem, new Rect(0, 0, a.width - 16, lista.Count * (h + 8)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            rolagem = Rolar(a, rolagem, new Rect(0, 0, a.width - 16, lista.Count * (h + 8)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
             for (var i = 0; i < lista.Count; i++)
             {
                 var g = lista[i];
@@ -297,9 +297,9 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(r.x + 12, r.y + 30, r.width - 24, 18), g.servico, linhaOrgao);
                 GUI.Label(new Rect(r.x + 12, r.y + 50, r.width - 24, 18), $"{o.nome} · {Andar(g.andar)}", new GUIStyle(mudo) { wordWrap = false, clipping = TextClipping.Clip });
                 GUI.Label(new Rect(r.x + 12, r.y + 70, r.width - 110, 18), $"Código {g.codigo}", new GUIStyle(mudo) { fontSize = 11 });
-                if (GUI.Button(new Rect(r.xMax - 96, r.yMax - 34, 86, 26), "Cancelar", botaoCinza)) ServicosPrefeitura.Cancelar(g);
+                if (Toque(new Rect(r.xMax - 96, r.yMax - 34, 86, 26), "Cancelar", botaoCinza)) ServicosPrefeitura.Cancelar(g);
             }
-            GUI.EndScrollView();
+            FimDeRolar();
         }
 
         static DateTime PonteDia() => Servicos.PonteWebGL.Agora().Date;

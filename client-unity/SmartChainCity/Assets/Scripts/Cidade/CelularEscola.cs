@@ -40,9 +40,9 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(escola.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemEscola = GUI.BeginScrollView(caixa, rolagemEscola, new Rect(0, 0, largura, alturaEscola));
+            rolagemEscola = Rolar(caixa, rolagemEscola, new Rect(0, 0, largura, alturaEscola));
             alturaEscola = Mathf.Max(DesenharEscola(new Rect(0, 0, largura, 10000)), caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), escola.Mensagem, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -131,7 +131,7 @@ namespace SmartChainCity.Cidade
             var rotulo = porque ?? (confirmaEscola == chave ? $"Confirmar · {Fazenda.Br(preco)}" : $"{acao} · {Fazenda.Br(preco)}");
             var antes = GUI.enabled;
             GUI.enabled = antes && pode;
-            var tocou = GUI.Button(r, rotulo, new GUIStyle(pode ? botao : botaoCinza) { fontSize = 12 });
+            var tocou = Toque(r, rotulo, new GUIStyle(pode ? botao : botaoCinza) { fontSize = 12 });
             GUI.enabled = antes;
             if (!tocou) return false;
             var confirmado = confirmaEscola == chave;

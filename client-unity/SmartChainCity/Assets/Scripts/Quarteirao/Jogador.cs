@@ -26,6 +26,10 @@ namespace SmartChainCity.Quarteirao
         /// <summary>Quando verdadeiro, o teclado é de outra coisa (um campo de texto aberto): o avatar não anda nem pula.</summary>
         public static System.Func<bool> TecladoOcupado;
 
+        /// <summary>As setas são de outra coisa (o celular na mão): só W A S D andam e dirigem.</summary>
+        public static System.Func<bool> SetasOcupadas;
+        public static bool SetasLivres => SetasOcupadas == null || !SetasOcupadas();
+
         CharacterController cc;
         Animation anim;
         Transform corpo;
@@ -125,10 +129,11 @@ namespace SmartChainCity.Quarteirao
             var entrada = Vector2.zero;
             if (kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) entrada.y += 1;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) entrada.y -= 1;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) entrada.x += 1;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) entrada.x -= 1;
+                var setas = SetasLivres;
+                if (kb.wKey.isPressed || (setas && kb.upArrowKey.isPressed)) entrada.y += 1;
+                if (kb.sKey.isPressed || (setas && kb.downArrowKey.isPressed)) entrada.y -= 1;
+                if (kb.dKey.isPressed || (setas && kb.rightArrowKey.isPressed)) entrada.x += 1;
+                if (kb.aKey.isPressed || (setas && kb.leftArrowKey.isPressed)) entrada.x -= 1;
             }
             var correndo = kb != null && kb.leftShiftKey.isPressed;
             if (entrada.sqrMagnitude > 0) destino = null;

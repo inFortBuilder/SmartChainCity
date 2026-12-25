@@ -80,6 +80,7 @@ namespace SmartChainCity.Cidade
         {
             // O teclado do avatar fica livre quando nenhum campo de texto está com o foco.
             Jogador.TecladoOcupado = () => GUIUtility.keyboardControl != 0;
+            Jogador.SetasOcupadas = () => NaMao;
             marcador = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             marcador.name = "Destino do GPS";
             Destroy(marcador.GetComponent<Collider>());
@@ -163,6 +164,7 @@ namespace SmartChainCity.Cidade
 
         public void Fechar()
         {
+            GuardarDaMao();
             Aberto = false;
             app = null;
             conversa = null;
@@ -174,9 +176,16 @@ namespace SmartChainCity.Cidade
             var naRua = streetView && streetView.Ativo;
             if (!naRua && Aberto) Fechar();
             var kb = Keyboard.current;
-            if (naRua && kb != null && GUIUtility.keyboardControl == 0)
+            if (naRua && kb != null && !TeclasNaMao(kb) && GUIUtility.keyboardControl == 0)
             {
-                if (kb.cKey.wasPressedThisFrame)
+                // X: na mão, em primeira pessoa (CelularNaMao.cs). Com o celular aberto, C e X trocam de um modo para o outro.
+                if (kb.xKey.wasPressedThisFrame)
+                {
+                    if (NaMao) Fechar();
+                    else AbrirNaMao();
+                }
+                else if (NaMao && kb.cKey.wasPressedThisFrame) GuardarDaMao();
+                else if (kb.cKey.wasPressedThisFrame)
                 {
                     if (Aberto) Fechar();
                     else Abrir();
@@ -323,16 +332,18 @@ namespace SmartChainCity.Cidade
             var h = Screen.height / escala;
             // O botão "Celular" na barra do street view (à direita).
             var b = new Rect(w - 120, 26, 100, 30); // no meio da barra do street view (62 de altura)
-            if (GUI.Button(b, Aberto ? "Fechar (C)" : "Celular (C)")) { if (Aberto) Fechar(); else Abrir(); }
+            if (GUI.Button(b, NaMao ? "Guardar (X)" : Aberto ? "Fechar (C)" : "Celular (C)")) { if (Aberto) Fechar(); else Abrir(); }
             if (!Aberto)
             {
                 AreaNaTela = new Rect(b.x * escala, b.y * escala, b.width * escala, b.height * escala);
                 return;
             }
+            ComecarAlvos();
             var altura = Mathf.Min(660f, h - 76f);
             var largura = altura * 9f / 19.5f;
-            var f = new Rect(w - largura - 24, h - altura - 16, largura, altura);
-            AreaNaTela = new Rect(Mathf.Min(f.x, b.x) * escala, b.y * escala, (w - Mathf.Min(f.x, b.x)) * escala, (f.yMax - b.y) * escala);
+            var f = NaMao ? LugarNaMao(w, h) : new Rect(w - largura - 24, h - altura - 16, largura, altura);
+            if (NaMao) Comandos(w, h);
+            AreaNaTela = NaMao ? new Rect(f.x * escala, f.y * escala, f.width * escala, f.height * escala) : new Rect(Mathf.Min(f.x, b.x) * escala, b.y * escala, (w - Mathf.Min(f.x, b.x)) * escala, (f.yMax - b.y) * escala);
 
             // A tela (dentro da moldura): o papel de parede no início, o fundo do app nos apps.
             var m = VisualCelular.Espessura(f.width * escala) / escala;
@@ -421,7 +432,7 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(x - 10, y + lado + 4, lado + 20, 16), nome, rotuloIcone);
                 fim = y + lado + 22;
             }
-            GUI.Label(new Rect(a.x, fim + 16, a.width, 16), "C abre e fecha · Esc volta", dica);
+            GUI.Label(new Rect(a.x, fim + 16, a.width, 16), NaMao ? "Setas escolhem · X guarda" : "C abre e fecha · X na mão · Esc volta", dica);
             // O dock de vidro (sem rótulos): Conversas e Mapas, espaçados por igual.
             var d = new Rect(a.x - 2, a.yMax - lado - 26, a.width + 4, lado + 22);
             GUI.Box(d, GUIContent.none, dock);
@@ -451,7 +462,7 @@ namespace SmartChainCity.Cidade
             // O EWgo leva a logo de verdade (a do site ewgo.com.br) por cima do fundo azul-noite.
             if (id == "ewgo" && Marca("ewgo-logo")) GUI.DrawTexture(new Rect(r.x + r.width * 0.05f, r.y, r.width * 0.9f, r.height), Marca("ewgo-logo"), ScaleMode.ScaleToFit);
             GUI.color = antes;
-            return GUI.Button(r, GUIContent.none, GUIStyle.none);
+            return Toque(r, GUIContent.none, GUIStyle.none);
         }
 
         static readonly Dictionary<string, Texture2D> marcas = new Dictionary<string, Texture2D>();
@@ -509,7 +520,7 @@ namespace SmartChainCity.Cidade
         /// <summary>Cabeçalho dos apps: "‹ Início" (azul; verde nas Conversas) e o título grande. Devolve o y do conteúdo.</summary>
         float Cabecalho(Rect a, string nome, string voltar = "‹ Início")
         {
-            if (GUI.Button(new Rect(a.x, a.y, 120, 22), voltar, app == "conversas" ? verdeLink : azul))
+            if (Toque(new Rect(a.x, a.y, 120, 22), voltar, app == "conversas" ? verdeLink : azul))
             {
                 if (conversa != null) conversa = null;
                 else app = null;
@@ -542,7 +553,7 @@ namespace SmartChainCity.Cidade
                 y += 82;
             }
             GUI.enabled = !sessao.Ocupado;
-            if (GUI.Button(new Rect(a.x, y + 4, a.width, 36), sessao.Ocupado ? "Atualizando..." : "Atualizar", botao)) sessao.Recarregar();
+            if (Toque(new Rect(a.x, y + 4, a.width, 36), sessao.Ocupado ? "Atualizando..." : "Atualizar", botao)) sessao.Recarregar();
             GUI.enabled = true;
         }
 
@@ -589,7 +600,7 @@ namespace SmartChainCity.Cidade
             var y = Cabecalho(a, "Cidade");
             GUI.Box(new Rect(a.x, y, a.width, 60), GUIContent.none, cartao);
             GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 44), "Volta para o mapa visto de cima, com os painéis Jogo e Camadas e o Mercado.", mudo);
-            if (GUI.Button(new Rect(a.x, y + 70, a.width, 36), "Voltar ao mapa", botao))
+            if (Toque(new Rect(a.x, y + 70, a.width, 36), "Voltar ao mapa", botao))
             {
                 Fechar();
                 streetView.Sair();
@@ -642,18 +653,18 @@ namespace SmartChainCity.Cidade
                 // O escolhido fica azul e com a bolinha cheia.
                 var cor = GUI.color;
                 if (sel) GUI.color = new Color(0.45f, 0.7f, 1f);
-                if (GUI.Button(new Rect(a.x, y, a.width, 22), $"{(sel ? "●" : "○")} {m.rotulo} · {m.atraso} min · {preco}", texto)) t.Escolhido = m.codigo;
+                if (Toque(new Rect(a.x, y, a.width, 22), $"{(sel ? "●" : "○")} {m.rotulo} · {m.atraso} min · {preco}", texto)) t.Escolhido = m.codigo;
                 GUI.color = cor;
                 y += 24;
             }
             y += 6;
             GUI.enabled = !t.Ocupado && !t.Trabalhando;
             var meio = (a.width - 8) / 2;
-            if (GUI.Button(new Rect(a.x, y, meio, 36), "Turno de 6 h", botao)) StartCoroutine(t.Comecar(sessao, 6));
-            if (GUI.Button(new Rect(a.x + meio + 8, y, meio, 36), "Turno de 12 h", botao)) StartCoroutine(t.Comecar(sessao, 12));
+            if (Toque(new Rect(a.x, y, meio, 36), "Turno de 6 h", botao)) StartCoroutine(t.Comecar(sessao, 6));
+            if (Toque(new Rect(a.x + meio + 8, y, meio, 36), "Turno de 12 h", botao)) StartCoroutine(t.Comecar(sessao, 12));
             GUI.enabled = !t.Ocupado;
             y += 44;
-            if (GUI.Button(new Rect(a.x, y, a.width, 30), t.Ocupado ? "Lendo..." : "Atualizar", botao)) StartCoroutine(t.Atualizar(sessao));
+            if (Toque(new Rect(a.x, y, a.width, 30), t.Ocupado ? "Lendo..." : "Atualizar", botao)) StartCoroutine(t.Atualizar(sessao));
             GUI.enabled = true;
             y += 38;
             if (!string.IsNullOrEmpty(t.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), t.Mensagem, texto);
@@ -669,7 +680,7 @@ namespace SmartChainCity.Cidade
         /// </summary>
         void BancoApp(Rect a)
         {
-            if (GUI.Button(new Rect(a.x, a.y, 120, 22), "‹ Início", azul)) app = null;
+            if (Toque(new Rect(a.x, a.y, 120, 22), "‹ Início", azul)) app = null;
             // A logo: o ícone e o nome, com o lema embaixo.
             GUI.DrawTexture(new Rect(a.x, a.y + 26, 38, 38), VisualCelular.Icone("banco"));
             GUI.Label(new Rect(a.x + 46, a.y + 24, a.width - 46, 26), "New Bank", new GUIStyle(titulo) { fontSize = 22, normal = { textColor = OuroBanco } });
@@ -696,7 +707,7 @@ namespace SmartChainCity.Cidade
                 var (id, nome) = abas[i];
                 var cor = GUI.color;
                 GUI.color = abaBanco == id ? new Color(1f, 0.85f, 0.45f) : new Color(1, 1, 1, 0.55f);
-                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaBanco == id ? FontStyle.Bold : FontStyle.Normal }))
+                if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaBanco == id ? FontStyle.Bold : FontStyle.Normal }))
                 {
                     abaBanco = id;
                     rolagemBanco = Vector2.zero;
@@ -711,7 +722,7 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(b.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemBanco = GUI.BeginScrollView(caixa, rolagemBanco, new Rect(0, 0, largura, alturaBanco));
+            rolagemBanco = Rolar(caixa, rolagemBanco, new Rect(0, 0, largura, alturaBanco));
             var r = new Rect(0, 0, largura, 10000);
             var fim = abaBanco switch
             {
@@ -721,7 +732,7 @@ namespace SmartChainCity.Cidade
                 _ => BancoConta(r),
             };
             alturaBanco = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), b.Mensagem, new GUIStyle(texto) { fontSize = 12 });
         }
 
@@ -740,7 +751,7 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(a.x, y, a.width, 20), $"Sua reputação hoje: {b.Pontos} ({b.Faixa})", mudo);
             y += 26;
             GUI.enabled = !b.Ocupado;
-            if (GUI.Button(new Rect(a.x, y, a.width, 38), b.Ocupado ? "Abrindo..." : "Abrir conta no New Bank", botao)) StartCoroutine(b.AbrirConta(sessao));
+            if (Toque(new Rect(a.x, y, a.width, 38), b.Ocupado ? "Abrindo..." : "Abrir conta no New Bank", botao)) StartCoroutine(b.AbrirConta(sessao));
             GUI.enabled = true;
             y += 46;
             if (!string.IsNullOrEmpty(b.Mensagem)) GUI.Label(new Rect(a.x, y, a.width, 60), b.Mensagem, texto);
@@ -767,7 +778,7 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(d.x + 14, d.y + 8, d.width - 28, 20), "Depositar SCITY", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
             GUI.Label(new Rect(d.x + 14, d.y + 28, d.width - 28, 30), "Da sua carteira pelo cofre do jogo (GameVault): cai aqui sozinho.", new GUIStyle(mudo) { fontSize = 11 });
             GUI.enabled = !b.Ocupado;
-            if (GUI.Button(new Rect(d.x + 10, d.y + 60, d.width - 20, 28), "+1.000 SCITY de teste", botao)) StartCoroutine(b.DepositoDeTeste(sessao));
+            if (Toque(new Rect(d.x + 10, d.y + 60, d.width - 20, 28), "+1.000 SCITY de teste", botao)) StartCoroutine(b.DepositoDeTeste(sessao));
             GUI.enabled = true;
             y += 104;
 
@@ -825,7 +836,7 @@ namespace SmartChainCity.Cidade
                     $"Pegou {e.principal.ToString("N2", Formato.Br)} · juros {e.juros.ToString("N2", Formato.Br)} ({e.jurosBps / 100f:0.#}%)" +
                     (e.multa > 0 ? $" · multa {e.multa.ToString("N2", Formato.Br)}" : "") + $"\nVence {e.vence?.ToLocalTime():dd/MM HH:mm}", new GUIStyle(mudo) { fontSize = 11 });
                 GUI.enabled = !b.Ocupado && e.situacao == "open";
-                if (GUI.Button(new Rect(r.x + 10, r.y + 74, r.width - 20, 30), $"Quitar {e.devido.ToString("N2", Formato.Br)} THALER", botao)) StartCoroutine(b.Quitar(sessao));
+                if (Toque(new Rect(r.x + 10, r.y + 74, r.width - 20, 30), $"Quitar {e.devido.ToString("N2", Formato.Br)} THALER", botao)) StartCoroutine(b.Quitar(sessao));
                 GUI.enabled = true;
                 y += 120;
             }
@@ -839,18 +850,18 @@ namespace SmartChainCity.Cidade
                     ? $"Limite {b.Limite.ToString("N2", Formato.Br)} THALER · juros {b.JurosBps / 100f:0.#}% em {b.PrazoDias} dias · atraso: 2% ao dia"
                     : "Sua reputação ainda não libera crédito: trabalhe e pague em dia para subir.", new GUIStyle(mudo) { fontSize = 11 });
                 GUI.enabled = !b.Ocupado && b.Limite > 0;
-                valorBanco = GUI.TextField(new Rect(r.x + 10, r.y + 64, r.width - 20, 30), valorBanco ?? "", 9, campo);
+                valorBanco = Campo(new Rect(r.x + 10, r.y + 64, r.width - 20, 30), valorBanco ?? "", 9, campo);
                 var q = (r.width - 20 - 16) / 3;
                 for (var i = 0; i < 3; i++)
                 {
                     var p = new[] { 0.25m, 0.5m, 1m }[i];
-                    if (GUI.Button(new Rect(r.x + 10 + i * (q + 8), r.y + 98, q, 20), $"{p * 100:0}%", new GUIStyle(azul) { alignment = TextAnchor.MiddleCenter }))
+                    if (Toque(new Rect(r.x + 10 + i * (q + 8), r.y + 98, q, 20), $"{p * 100:0}%", new GUIStyle(azul) { alignment = TextAnchor.MiddleCenter }))
                         valorBanco = decimal.Floor(b.Limite * p).ToString(CultureInfo.InvariantCulture);
                 }
                 var ok = LerValor(valorBanco, out var v) && v >= 10 && v <= b.Limite;
                 GUI.enabled = GUI.enabled && ok;
                 GUI.Label(new Rect(r.x + 14, r.y + 120, r.width - 28, 16), ok ? $"Devolve {(v * (1 + b.JurosBps / 10000m)).ToString("N2", Formato.Br)} em {b.PrazoDias} dias" : "Valor de 10 até o limite", new GUIStyle(mudo) { fontSize = 11 });
-                if (GUI.Button(new Rect(r.x + 10, r.y + 138, r.width - 20, 28), ok ? $"Pedir {v.ToString("N0", Formato.Br)} THALER" : "Pedir empréstimo", botao))
+                if (Toque(new Rect(r.x + 10, r.y + 138, r.width - 20, 28), ok ? $"Pedir {v.ToString("N0", Formato.Br)} THALER" : "Pedir empréstimo", botao))
                     StartCoroutine(b.PedirEmprestimo(sessao, v));
                 GUI.enabled = true;
                 y += 180;
@@ -885,18 +896,18 @@ namespace SmartChainCity.Cidade
                 var sel = planoBanco == p.codigo;
                 var cor = GUI.color;
                 if (sel) GUI.color = new Color(1f, 0.85f, 0.45f);
-                if (GUI.Button(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {p.rotulo} · rende {p.taxaBps / 100f:0.#}%", texto)) planoBanco = p.codigo;
+                if (Toque(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {p.rotulo} · rende {p.taxaBps / 100f:0.#}%", texto)) planoBanco = p.codigo;
                 GUI.color = cor;
                 py += 24;
             }
             GUI.enabled = !b.Ocupado;
-            valorBanco = GUI.TextField(new Rect(r.x + 10, py + 4, r.width - 20, 30), valorBanco ?? "", 9, campo);
+            valorBanco = Campo(new Rect(r.x + 10, py + 4, r.width - 20, 30), valorBanco ?? "", 9, campo);
             var plano = b.Planos.FirstOrDefault(p => p.codigo == planoBanco);
             var ok = plano != null && LerValor(valorBanco, out var v) && v >= 10 && v <= sessao.Thaler;
             LerValor(valorBanco, out var valorAplicar);
             GUI.enabled = GUI.enabled && ok;
             GUI.Label(new Rect(r.x + 14, py + 38, r.width - 28, 16), ok ? $"Recebe {(valorAplicar * (1 + plano.taxaBps / 10000m)).ToString("N2", Formato.Br)} em {plano.dias} dias" : "Valor de 10 até o seu saldo", new GUIStyle(mudo) { fontSize = 11 });
-            if (GUI.Button(new Rect(r.x + 10, py + 56, r.width - 20, 28), ok ? $"Aplicar {valorAplicar.ToString("N0", Formato.Br)} THALER" : "Aplicar", botao))
+            if (Toque(new Rect(r.x + 10, py + 56, r.width - 20, 28), ok ? $"Aplicar {valorAplicar.ToString("N0", Formato.Br)} THALER" : "Aplicar", botao))
                 StartCoroutine(b.Aplicar(sessao, planoBanco, valorAplicar));
             GUI.enabled = true;
             y += r.height + 8;
@@ -912,7 +923,7 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(c.x + 12, c.y + 6, c.width - 24, 18), $"{i.rotulo} · {i.principal.ToString("N2", Formato.Br)} THALER", new GUIStyle(texto) { fontSize = 12, fontStyle = FontStyle.Bold });
                 GUI.Label(new Rect(c.x + 12, c.y + 24, c.width - 24, 16), i.vencida ? $"Venceu: rende {i.rendimento.ToString("N2", Formato.Br)}" : $"Vence {i.vence?.ToLocalTime():dd/MM HH:mm} · rende {i.taxaBps / 100f:0.#}%", new GUIStyle(mudo) { fontSize = 11 });
                 GUI.enabled = !b.Ocupado;
-                if (GUI.Button(new Rect(c.x + 10, c.y + 44, c.width - 20, 24), i.vencida ? "Resgatar com rendimento" : "Resgatar sem rendimento", i.vencida ? botao : botaoCinza))
+                if (Toque(new Rect(c.x + 10, c.y + 44, c.width - 20, 24), i.vencida ? "Resgatar com rendimento" : "Resgatar sem rendimento", i.vencida ? botao : botaoCinza))
                     StartCoroutine(b.Resgatar(sessao, i.id));
                 GUI.enabled = true;
                 y += 80;
@@ -939,12 +950,12 @@ namespace SmartChainCity.Cidade
                 var sel = direcaoCambio == dir;
                 var cor = GUI.color;
                 if (sel) GUI.color = new Color(1f, 0.85f, 0.45f);
-                if (GUI.Button(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {nome}", texto)) direcaoCambio = dir;
+                if (Toque(new Rect(r.x + 14, py, r.width - 28, 22), $"{(sel ? "●" : "○")} {nome}", texto)) direcaoCambio = dir;
                 GUI.color = cor;
                 py += 24;
             }
             GUI.enabled = !b.Ocupado;
-            valorBanco = GUI.TextField(new Rect(r.x + 10, py + 6, r.width - 20, 30), valorBanco ?? "", 9, campo);
+            valorBanco = Campo(new Rect(r.x + 10, py + 6, r.width - 20, 30), valorBanco ?? "", 9, campo);
             var deScity = direcaoCambio == "scity_to_thaler";
             var saldo = deScity ? sessao.Scity : sessao.Thaler;
             var ok = LerValor(valorBanco, out var v) && v >= 1 && v == decimal.Floor(v) && v <= saldo;
@@ -952,7 +963,7 @@ namespace SmartChainCity.Cidade
             var recebe = deScity ? v * taxa : taxa > 0 ? v / taxa * (1 - b.SpreadSaidaBps / 10000m) : 0;
             GUI.Label(new Rect(r.x + 14, py + 40, r.width - 28, 18), ok ? $"Recebe cerca de {recebe.ToString("N2", Formato.Br)} {(deScity ? "THALER" : "SCITY")}" + (deScity ? "" : $" (taxa {b.SpreadSaidaBps / 100f:0.#}%)") : $"Valor inteiro até {saldo.ToString("N0", Formato.Br)} {(deScity ? "SCITY" : "THALER")}", new GUIStyle(mudo) { fontSize = 11 });
             GUI.enabled = GUI.enabled && ok;
-            if (GUI.Button(new Rect(r.x + 10, py + 62, r.width - 20, 30), "Converter", botao)) StartCoroutine(b.Converter(sessao, direcaoCambio, v));
+            if (Toque(new Rect(r.x + 10, py + 62, r.width - 20, 30), "Converter", botao)) StartCoroutine(b.Converter(sessao, direcaoCambio, v));
             GUI.enabled = true;
             return y + r.height + 8;
         }
@@ -1066,7 +1077,7 @@ namespace SmartChainCity.Cidade
             {
                 var ultima = Da(id).LastOrDefault();
                 var c = new Rect(a.x, y, a.width, 62);
-                if (GUI.Button(c, GUIContent.none, GUIStyle.none))
+                if (Toque(c, GUIContent.none, GUIStyle.none))
                 {
                     conversa = id;
                     linhasVistas = -1;
@@ -1116,7 +1127,7 @@ namespace SmartChainCity.Cidade
                 linhasVistas = linhas.Count;
                 rolagem.y = Mathf.Max(0, total - caixa.height);
             }
-            rolagem = GUI.BeginScrollView(caixa, rolagem, new Rect(0, 0, largura, Mathf.Max(total, caixa.height)));
+            rolagem = Rolar(caixa, rolagem, new Rect(0, 0, largura, Mathf.Max(total, caixa.height)));
             var ly = 0f;
             for (var i = 0; i < linhas.Count; i++)
             {
@@ -1144,17 +1155,16 @@ namespace SmartChainCity.Cidade
                 GUI.Label(new Rect(r.x + 8, r.yMax - 16, r.width - 16, 14), l.hora, l.minha ? horaMeu : horaBalao);
                 ly += alt + 6;
             }
-            GUI.EndScrollView();
+            FimDeRolar();
             if (conversa != "bairro") return;
             // O campo em pílula e o botão redondo verde de enviar (Enter também envia).
             var campoR = new Rect(a.x - 4, a.yMax - 36, a.width - 32, 30);
             GUI.enabled = chat.Conectado;
-            GUI.SetNextControlName("celular-msg");
             var enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "celular-msg";
-            campoMsg = GUI.TextField(campoR, campoMsg ?? "", 200, campoZap);
+            campoMsg = Campo(campoR, campoMsg ?? "", 200, campoZap, "celular-msg");
             if (string.IsNullOrEmpty(campoMsg) && GUI.GetNameOfFocusedControl() != "celular-msg")
                 GUI.Label(new Rect(campoR.x + 12, campoR.y, campoR.width - 20, campoR.height), "Mensagem", new GUIStyle(mudo) { alignment = TextAnchor.MiddleLeft, normal = { textColor = CinzaZap } });
-            if (GUI.Button(new Rect(a.xMax - 30, a.yMax - 36, 32, 30), "➤", enviar) || enter)
+            if (Toque(new Rect(a.xMax - 30, a.yMax - 36, 32, 30), "➤", enviar) || enter)
             {
                 chat.Enviar(campoMsg);
                 campoMsg = "";
@@ -1177,7 +1187,7 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(a.x, y, a.width, 20), "Para onde?", new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 15 });
             y += 24;
             GUI.SetNextControlName("celular-busca");
-            busca = GUI.TextField(new Rect(a.x, y, a.width, 30), busca ?? "", 40, campo);
+            busca = Campo(new Rect(a.x, y, a.width, 30), busca ?? "", 40, campo);
             if (string.IsNullOrEmpty(busca) && GUI.GetNameOfFocusedControl() != "celular-busca")
                 GUI.Label(new Rect(a.x + 12, y, a.width - 20, 30), "Buscar lugar", new GUIStyle(mudo) { alignment = TextAnchor.MiddleLeft });
             y += 38;
@@ -1189,7 +1199,7 @@ namespace SmartChainCity.Cidade
             {
                 var c = new Rect(a.x, y, a.width, 52);
                 GUI.Box(c, GUIContent.none, cartao);
-                if (GUI.Button(c, GUIContent.none, GUIStyle.none))
+                if (Toque(c, GUIContent.none, GUIStyle.none))
                 {
                     destino = l;
                     rota = null;
@@ -1210,7 +1220,7 @@ namespace SmartChainCity.Cidade
             {
                 GUI.Box(new Rect(a.x, y, a.width, 70), GUIContent.none, cartao);
                 GUI.Label(new Rect(a.x + 14, y + 10, a.width - 28, 50), $"Você chegou: {d.rotulo}.", new GUIStyle(texto) { fontSize = 15, fontStyle = FontStyle.Bold });
-                if (GUI.Button(new Rect(a.x, y + 80, a.width, 36), "Encerrar", botaoCinza))
+                if (Toque(new Rect(a.x, y + 80, a.width, 36), "Encerrar", botaoCinza))
                 {
                     destino = null;
                     rota = null;
@@ -1249,12 +1259,12 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(a.x + 14, y + 7, a.width - 28, 22), $"{minutos} min · {DistanciaTexto(dist)}", new GUIStyle(texto) { fontSize = 16, fontStyle = FontStyle.Bold });
             GUI.Label(new Rect(a.x + 14, y + 31, a.width - 28, 20), $"chegada em ~{minutos} min · a pé, {(rota != null ? "pelas ruas" : "em linha reta")}", mudo);
             y += 66;
-            if (GUI.Button(new Rect(a.x, y, a.width * 0.5f - 4, 36), seguindo ? "Andando..." : "Ir andando", botao))
+            if (Toque(new Rect(a.x, y, a.width * 0.5f - 4, 36), seguindo ? "Andando..." : "Ir andando", botao))
             {
                 if (rota != null) seguindo = true;
                 else streetView.jogador.destino = CidadePittsburg.ParaUnity(d.x, CidadePittsburg.AlturaRuas, d.z);
             }
-            if (GUI.Button(new Rect(a.x + a.width * 0.5f + 4, y, a.width * 0.5f - 4, 36), "Encerrar", botaoCinza))
+            if (Toque(new Rect(a.x + a.width * 0.5f + 4, y, a.width * 0.5f - 4, 36), "Encerrar", botaoCinza))
             {
                 destino = null;
                 rota = null;

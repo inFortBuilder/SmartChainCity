@@ -53,7 +53,7 @@ namespace SmartChainCity.Cidade
             var armado = confirmaImovel == chave;
             GUI.enabled = ok;
             var nome = !pode ? rotulo : $"{(!saldo ? "Sem saldo" : armado ? "Confirmar" : rotulo)} · {Fazenda.Br(custo)}";
-            var clicou = GUI.Button(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 11 });
+            var clicou = Toque(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 11 });
             GUI.enabled = antes;
             if (!clicou) return false;
             confirmaImovel = armado ? null : chave;
@@ -115,7 +115,7 @@ namespace SmartChainCity.Cidade
             Pilula(new Rect(a.xMax - 94, y + 1, 80, 18), selo, cor);
             y += 22;
             GUI.Label(new Rect(x, y, w - 90, 16), CodigoLote(i.lote), pequeno);
-            if (GUI.Button(new Rect(a.xMax - 98, y - 2, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) VerLoteNoMapa(i.lote);
+            if (Toque(new Rect(a.xMax - 98, y - 2, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) VerLoteNoMapa(i.lote);
             y += 22;
 
             if (!i.Pronto)
@@ -134,7 +134,7 @@ namespace SmartChainCity.Cidade
                 y += 20;
                 var antes = GUI.enabled;
                 GUI.enabled = i.acumulado > 0 && !g.Ocupado;
-                if (GUI.Button(new Rect(x, y, w, 30), i.acumulado > 0 ? $"Coletar {Fazenda.Br(i.acumulado)} THALER" : "Nada para coletar ainda", new GUIStyle(GUI.enabled ? botao : botaoCinza) { fontSize = 12 }))
+                if (Toque(new Rect(x, y, w, 30), i.acumulado > 0 ? $"Coletar {Fazenda.Br(i.acumulado)} THALER" : "Nada para coletar ainda", new GUIStyle(GUI.enabled ? botao : botaoCinza) { fontSize = 12 }))
                     StartCoroutine(AgirImovel(g.Coletar(sessao, i)));
                 GUI.enabled = antes;
                 y += 36;
@@ -212,15 +212,15 @@ namespace SmartChainCity.Cidade
             if (!aluguelDigitado.TryGetValue(i.id, out var dig)) dig = i.aluguelDia is decimal d ? d.ToString("0.##", Formato.Br) : "20";
             var temOferta = i.aluguelDia != null;
             var wc = w * 0.3f;
-            aluguelDigitado[i.id] = GUI.TextField(new Rect(x, y, wc, 28), dig, 6, PetCampo);
+            aluguelDigitado[i.id] = Campo(new Rect(x, y, wc, 28), dig, 6, PetCampo);
             var valido = decimal.TryParse(dig, NumberStyles.AllowDecimalPoint, Formato.Br, out var preco) && preco >= 1 && preco <= 500;
             var antes = GUI.enabled;
             GUI.enabled = antes && valido && !g.Ocupado;
             var wb = temOferta ? (w - wc - 12) / 2 : w - wc - 6;
-            if (GUI.Button(new Rect(x + wc + 6, y, wb, 28), !valido ? "De 1 a 500" : temOferta ? "Mudar" : "Pôr para alugar", new GUIStyle(GUI.enabled ? botao : botaoCinza) { fontSize = 11 }))
+            if (Toque(new Rect(x + wc + 6, y, wb, 28), !valido ? "De 1 a 500" : temOferta ? "Mudar" : "Pôr para alugar", new GUIStyle(GUI.enabled ? botao : botaoCinza) { fontSize = 11 }))
                 StartCoroutine(AgirImovel(g.PorParaAlugar(sessao, i, preco)));
             GUI.enabled = antes && !g.Ocupado;
-            if (temOferta && GUI.Button(new Rect(x + wc + 12 + wb, y, wb, 28), "Tirar", new GUIStyle(botaoCinza) { fontSize = 11 }))
+            if (temOferta && Toque(new Rect(x + wc + 12 + wb, y, wb, 28), "Tirar", new GUIStyle(botaoCinza) { fontSize = 11 }))
                 StartCoroutine(AgirImovel(g.PorParaAlugar(sessao, i, null)));
             GUI.enabled = antes;
             return y + 32;
@@ -235,7 +235,7 @@ namespace SmartChainCity.Cidade
             var w = a.width - 28;
             var y = a.y + 10;
             GUI.Label(new Rect(x, y, w - 84, 18), CodigoLote(t.lote), new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
-            if (GUI.Button(new Rect(a.xMax - 98, y - 1, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) VerLoteNoMapa(t.lote);
+            if (Toque(new Rect(a.xMax - 98, y - 1, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) VerLoteNoMapa(t.lote);
             y += 24;
             var tipos = g.Cabem(t).ToList();
             if (tipos.Count == 0)

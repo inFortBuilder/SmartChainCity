@@ -48,7 +48,7 @@ namespace SmartChainCity.Cidade
                 var (id, nome) = abas[i];
                 var cor = GUI.color;
                 GUI.color = abaMercado == id ? Color.white : new Color(1, 1, 1, 0.55f);
-                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaMercado == id ? FontStyle.Bold : FontStyle.Normal }))
+                if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaMercado == id ? FontStyle.Bold : FontStyle.Normal }))
                 {
                     abaMercado = id;
                     rolagemMercado = Vector2.zero;
@@ -63,12 +63,12 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(m.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemMercado = GUI.BeginScrollView(caixa, rolagemMercado, new Rect(0, 0, largura, alturaMercado));
+            rolagemMercado = Rolar(caixa, rolagemMercado, new Rect(0, 0, largura, alturaMercado));
             var r = new Rect(0, 0, largura, 10000);
             var fim = MercadoSituacao(r);
             fim = abaMercado == "despensa" ? MercadoDespensa(new Rect(0, fim, largura, 10000)) : MercadoComprar(new Rect(0, fim, largura, 10000));
             alturaMercado = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), m.Mensagem, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -128,7 +128,7 @@ namespace SmartChainCity.Cidade
             var sel = escolhaMercado == f.codigo;
             var c = new Rect(a.x, y, a.width, sel ? 92 : 52);
             GUI.Box(c, GUIContent.none, cartao);
-            if (GUI.Button(new Rect(c.x, c.y, c.width, 52), GUIContent.none, GUIStyle.none)) escolhaMercado = sel ? null : f.codigo;
+            if (Toque(new Rect(c.x, c.y, c.width, 52), GUIContent.none, GUIStyle.none)) escolhaMercado = sel ? null : f.codigo;
             GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 110, 20), f.rotulo, new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
             GUI.Label(new Rect(c.x + 14, c.y + 28, c.width - 110, 18), Efeito(f), new GUIStyle(mudo) { fontSize = 10 });
             GUI.Label(new Rect(c.xMax - 100, c.y + 10, 86, 18), $"{f.preco.ToString("N2", Formato.Br)}/un.", new GUIStyle(valor) { fontSize = 12 });
@@ -140,7 +140,7 @@ namespace SmartChainCity.Cidade
                 var lb = (c.width - 28) / 2;
                 var podeComer = !m.Ocupado && !m.Satisfeito && !m.Internado && f.preco <= sessao.Thaler;
                 GUI.enabled = podeComer;
-                if (GUI.Button(new Rect(c.x + 10, c.y + 56, lb, 28), m.Satisfeito ? "Satisfeito" : $"Comer · {f.preco.ToString("N2", Formato.Br)}", podeComer ? botao : botaoCinza))
+                if (Toque(new Rect(c.x + 10, c.y + 56, lb, 28), m.Satisfeito ? "Satisfeito" : $"Comer · {f.preco.ToString("N2", Formato.Br)}", podeComer ? botao : botaoCinza))
                 {
                     escolhaMercado = null;
                     StartCoroutine(m.Comer(sessao, f));
@@ -148,7 +148,7 @@ namespace SmartChainCity.Cidade
                 var cabe = m.NaDespensa + f.pacote <= m.Capacidade;
                 var podeLevar = !m.Ocupado && !m.Internado && cabe && f.precoPacote <= sessao.Thaler;
                 GUI.enabled = podeLevar;
-                if (GUI.Button(new Rect(c.x + 18 + lb, c.y + 56, lb, 28), cabe ? $"{f.pacote} un. · {f.precoPacote.ToString("N2", Formato.Br)}" : "Despensa cheia", podeLevar ? botao : botaoCinza))
+                if (Toque(new Rect(c.x + 18 + lb, c.y + 56, lb, 28), cabe ? $"{f.pacote} un. · {f.precoPacote.ToString("N2", Formato.Br)}" : "Despensa cheia", podeLevar ? botao : botaoCinza))
                 {
                     escolhaMercado = null;
                     StartCoroutine(m.Abastecer(sessao, f));
@@ -184,10 +184,10 @@ namespace SmartChainCity.Cidade
                 var antes = GUI.enabled;
                 var podeComer = !m.Ocupado && !m.Satisfeito && !m.Internado;
                 GUI.enabled = podeComer;
-                if (GUI.Button(new Rect(c.x + 10, c.y + 52, lb, 28), m.Satisfeito ? "Satisfeito" : "Comer", podeComer ? botao : botaoCinza)) StartCoroutine(m.ComerDaDespensa(sessao, f));
+                if (Toque(new Rect(c.x + 10, c.y + 52, lb, 28), m.Satisfeito ? "Satisfeito" : "Comer", podeComer ? botao : botaoCinza)) StartCoroutine(m.ComerDaDespensa(sessao, f));
                 var podeCozinhar = podeComer && cozinha != null && m.ComMoradia;
                 GUI.enabled = podeCozinhar;
-                if (GUI.Button(new Rect(c.x + 18 + lb, c.y + 52, lb, 28), cozinha == null ? "Sem fogão" : !m.ComMoradia ? "Sem moradia" : $"Cozinhar ({cozinha})", podeCozinhar ? botao : botaoCinza))
+                if (Toque(new Rect(c.x + 18 + lb, c.y + 52, lb, 28), cozinha == null ? "Sem fogão" : !m.ComMoradia ? "Sem moradia" : $"Cozinhar ({cozinha})", podeCozinhar ? botao : botaoCinza))
                     StartCoroutine(m.Cozinhar(sessao, f));
                 GUI.enabled = antes;
                 y += c.height + 8;

@@ -459,6 +459,29 @@ namespace SmartChainCity.Cidade
             return new GUIStyle { normal = { background = Cartao(lado, lado, raio, cor) }, border = new RectOffset(raio, raio, raio, raio) };
         }
 
+        static readonly Dictionary<string, Texture2D> aneis = new Dictionary<string, Texture2D>();
+
+        /// <summary>Um contorno arredondado sem fundo (9-slice): o foco do celular na mão.</summary>
+        public static GUIStyle Anel(int raio, int linha, Color cor)
+        {
+            var chave = $"{raio}/{linha}/{cor}";
+            if (!aneis.TryGetValue(chave, out var t) || !t)
+            {
+                var n = raio * 2 + 2;
+                aneis[chave] = t = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+                for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var d = CaixaRedonda(x + 0.5f, y + 0.5f, n / 2f, n / 2f, n / 2f, n / 2f, raio);
+                    var c = cor;
+                    c.a *= Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + linha + 0.5f);
+                    t.SetPixel(x, y, c);
+                }
+                t.Apply();
+            }
+            return new GUIStyle { normal = { background = t }, border = new RectOffset(raio, raio, raio, raio) };
+        }
+
         /// <summary>
         /// Como a Fatia, mas só com os cantos da direita arredondados: a aba que encosta no painel (ou na borda da tela)
         /// pelo lado esquerdo, reto, sem sobrepor nada.

@@ -40,10 +40,10 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(msg) ? 0 : 46;
             var caixa = new Rect(a.x, a.y, a.width, a.height - msgA);
             var largura = a.width - 18;
-            rolagemImpostos = GUI.BeginScrollView(caixa, rolagemImpostos, new Rect(0, 0, largura, alturaImpostos));
+            rolagemImpostos = Rolar(caixa, rolagemImpostos, new Rect(0, 0, largura, alturaImpostos));
             var fim = desenhar(new Rect(0, 0, largura, 10000));
             alturaImpostos = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), msg, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -56,7 +56,7 @@ namespace SmartChainCity.Cidade
             GUI.enabled = ok;
             var armado = confirmaImposto == chave;
             var nome = !saldo ? $"Sem saldo · {Fazenda.Br(valor)}" : armado ? $"Confirmar · {Fazenda.Br(valor)}" : $"{rotulo} · {Fazenda.Br(valor)}";
-            var clicou = GUI.Button(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 12 });
+            var clicou = Toque(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 12 });
             GUI.enabled = antes;
             if (!clicou) return false;
             if (!armado)
@@ -164,7 +164,7 @@ namespace SmartChainCity.Cidade
                 var multa = c.multa > 0 ? $" (+{Fazenda.Br(c.multa)} de multa)" : "";
                 GUI.Label(new Rect(cc.x + 12, cc.y + 30, cc.width - 140, 18), $"{Fazenda.Br(c.total)} THALER{multa}", new GUIStyle(texto) { fontSize = 12, clipping = TextClipping.Clip });
                 GUI.Label(new Rect(cc.x + 12, cc.y + 54, cc.width - 110, 16), $"{CodigoLote(c.lote)}{(c.DeUnidade ? " · unidade" : "")} · {quando}", new GUIStyle(mudo) { fontSize = 10 });
-                if (c.lote >= 0 && GUI.Button(new Rect(cc.xMax - 96, cc.y + 52, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight }))
+                if (c.lote >= 0 && Toque(new Rect(cc.xMax - 96, cc.y + 52, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight }))
                     VerLoteNoMapa(c.lote);
                 y = cc.yMax + 6;
             }
@@ -227,7 +227,7 @@ namespace SmartChainCity.Cidade
                              $"Maior lance: {(l.maior is decimal m ? Fazenda.Br(m) : "nenhum")} ({l.lances} lance{(l.lances == 1 ? "" : "s")})\n" +
                              $"Termina em {Impostos.Falta(l.fim)}{(l.fim is DateTime f ? $" ({f.ToLocalTime():dd/MM HH:mm})" : "")}";
                 GUI.Label(new Rect(cc.x + 12, cc.y + 32, cc.width - 24, 56), linhas, new GUIStyle(texto) { fontSize = 12, wordWrap = false, clipping = TextClipping.Clip });
-                if (l.lote >= 0 && GUI.Button(new Rect(cc.x + 12, cc.y + 94, 100, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleLeft }))
+                if (l.lote >= 0 && Toque(new Rect(cc.x + 12, cc.y + 94, 100, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleLeft }))
                     VerLoteNoMapa(l.lote);
                 if (l.seuLote)
                     GUI.Label(new Rect(cc.x + 12, cc.y + 112, cc.width - 24, 14), "Pague os impostos e o leilão cancela.", new GUIStyle(pequeno) { fontSize = 10 });

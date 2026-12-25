@@ -52,7 +52,7 @@ namespace SmartChainCity.Cidade
                 var (id, nome) = abas[i];
                 var cor = GUI.color;
                 GUI.color = abaCarro == id ? Color.white : new Color(1, 1, 1, 0.55f);
-                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaCarro == id ? FontStyle.Bold : FontStyle.Normal }))
+                if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaCarro == id ? FontStyle.Bold : FontStyle.Normal }))
                 {
                     abaCarro = id;
                     rolagemCarro = Vector2.zero;
@@ -69,11 +69,11 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemCarro = GUI.BeginScrollView(caixa, rolagemCarro, new Rect(0, 0, largura, alturaCarro));
+            rolagemCarro = Rolar(caixa, rolagemCarro, new Rect(0, 0, largura, alturaCarro));
             var r = new Rect(0, 0, largura, 10000);
             var fim = abaCarro == "agencia" ? Agencia(r) : abaCarro == "corridas" ? Corridas(r) : MeusCarros(r);
             alturaCarro = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), mensagem, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -90,7 +90,7 @@ namespace SmartChainCity.Cidade
                 : !saldo ? (curto ? "Sem saldo" : $"Sem saldo · {Fazenda.Br(preco.Value)}")
                 : armado ? (curto ? "Confirmar" : $"Confirmar · {Fazenda.Br(preco.Value)}")
                 : curto ? rotulo : $"{rotulo} · {Fazenda.Br(preco.Value)}";
-            var clicou = GUI.Button(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 12 });
+            var clicou = Toque(r, nome, new GUIStyle(ok ? botao : botaoCinza) { fontSize = 12 });
             GUI.enabled = antes;
             if (!clicou) return false;
             if (precisa && !armado)
@@ -132,7 +132,7 @@ namespace SmartChainCity.Cidade
             if (c && g.Carros.Count > 0)
             {
                 GUI.enabled = !c.Ocupado && !c.Dirigindo;
-                if (GUI.Button(new Rect(a.x, y, a.width, 34), c.Estacionado ? "Chamar de novo" : "Chamar meu carro", botao)) c.Chamar();
+                if (Toque(new Rect(a.x, y, a.width, 34), c.Estacionado ? "Chamar de novo" : "Chamar meu carro", botao)) c.Chamar();
                 GUI.enabled = true;
                 y += 42;
             }
