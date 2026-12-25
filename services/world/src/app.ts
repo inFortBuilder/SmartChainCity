@@ -70,6 +70,7 @@ import {
   generateUnits,
   leaseUnit,
   setUnitOffer,
+  unitBuildingDto,
   unitDto,
   unitLabel,
 } from './domain/units.js';
@@ -1296,6 +1297,13 @@ export async function buildApp(
     const list = await unitsOn().store.unitsForRent(code, 100);
     const out = await Promise.all(list.map((u) => unitOut(u, me)));
     return { units: out.filter((u) => !u.rented_until || u.rented_by_me) };
+  });
+
+  // Prédios da cidade com unidades à venda, os mais baratos primeiro (as unidades de cada um: /buildings/:id/units).
+  app.get('/v1/world/cities/:code/units/for-sale', async (request) => {
+    const { code } = codeParam.parse(request.params);
+    const me = await maybePlayer(request);
+    return { buildings: (await unitsOn().store.buildingsWithUnitsForSale(code, 100)).map((b) => unitBuildingDto(b, me)) };
   });
 
   // As unidades da conta (como dona ou construtora) e as que ela aluga.

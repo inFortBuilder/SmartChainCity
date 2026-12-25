@@ -1,6 +1,6 @@
 import { AppError } from '@scc/shared';
 
-import type { Unit, UnitLease, UnitSale, UnitStore } from '../domain/units.js';
+import type { Unit, UnitBuilding, UnitLease, UnitSale, UnitStore } from '../domain/units.js';
 
 /** Para testes e desenvolvimento. Uma thread só: cada operação é atômica. */
 export class MemoryUnitStore implements UnitStore {
@@ -42,6 +42,29 @@ export class MemoryUnitStore implements UnitStore {
       .sort((a, b) => a.rentCentsPerDay! - b.rentCentsPerDay!)
       .slice(0, limit)
       .map((u) => ({ ...u }));
+  }
+
+  async buildingsWithUnitsForSale(city: string, limit: number) {
+    const out = new Map<string, UnitBuilding>();
+    const least = (a: number | null, b: number) => (a === null ? b : Math.min(a, b));
+    for (const u of this.units.values()) {
+      if (u.city !== city) continue;
+      const b = out.get(u.buildingId) ?? {
+        buildingId: u.buildingId, lotId: u.lotId, builderAccountId: u.builderAccountId,
+        units: 0, forSale: 0, minPriceCents: null, forRent: 0, minRentCentsPerDay: null,
+      };
+      b.units++;
+      if (u.priceCents !== null && !u.pendingSaleId) {
+        b.forSale++;
+        b.minPriceCents = least(b.minPriceCents, u.priceCents);
+      }
+      if (u.rentCentsPerDay !== null) {
+        b.forRent++;
+        b.minRentCentsPerDay = least(b.minRentCentsPerDay, u.rentCentsPerDay);
+      }
+      out.set(u.buildingId, b);
+    }
+    return [...out.values()].filter((b) => b.forSale > 0).sort((a, b) => a.minPriceCents! - b.minPriceCents! || a.lotId - b.lotId).slice(0, limit);
   }
 
   async setOffer(id: string, offer: { priceCents: number | null; rentCentsPerDay: number | null }) {

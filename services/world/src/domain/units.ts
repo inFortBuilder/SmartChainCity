@@ -86,6 +86,18 @@ export interface UnitLease {
   createdAt: Date;
 }
 
+/** Um prédio com unidades na cidade: quantas estão à venda e para alugar, e a partir de quanto. */
+export interface UnitBuilding {
+  buildingId: string;
+  lotId: number;
+  builderAccountId: string;
+  units: number;
+  forSale: number;
+  minPriceCents: number | null;
+  forRent: number;
+  minRentCentsPerDay: number | null;
+}
+
 export interface UnitStore {
   /** Grava as unidades do prédio; \`units_exist\` (409) se ele já tem. */
   createUnits(units: Unit[]): Promise<void>;
@@ -96,6 +108,8 @@ export interface UnitStore {
   allUnits(): Promise<Unit[]>;
   /** Unidades residenciais com oferta de aluguel na cidade. */
   unitsForRent(city: string, limit: number): Promise<Unit[]>;
+  /** Prédios da cidade com unidades à venda (fora as que estão sendo vendidas), os mais baratos primeiro. */
+  buildingsWithUnitsForSale(city: string, limit: number): Promise<UnitBuilding[]>;
   /** Preço de venda e de aluguel; só o dono (ou o construtor, sem dono) muda. */
   setOffer(id: string, offer: { priceCents: number | null; rentCentsPerDay: number | null }): Promise<void>;
   /**
@@ -340,6 +354,17 @@ export const unitDto = (u: Unit, me: string | null, lease: UnitLease | null, now
   rented_until: lease && lease.endsAt > now ? lease.endsAt.toISOString() : null,
   rented_by_me: !!lease && me !== null && lease.tenantAccountId === me && lease.endsAt > now,
   selling: u.pendingSaleId !== null,
+});
+
+export const unitBuildingDto = (b: UnitBuilding, me: string | null) => ({
+  building_id: b.buildingId,
+  lot_id: b.lotId,
+  mine: me !== null && b.builderAccountId === me,
+  units: b.units,
+  for_sale: b.forSale,
+  min_price_cents: b.minPriceCents,
+  for_rent: b.forRent,
+  min_rent_cents_per_day: b.minRentCentsPerDay,
 });
 
 /** Para o tipo do prédio: o nome curto que a moradia mostra. */
