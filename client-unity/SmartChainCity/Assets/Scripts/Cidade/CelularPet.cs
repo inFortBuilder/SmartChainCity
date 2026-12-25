@@ -49,12 +49,12 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(p.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemPet = GUI.BeginScrollView(caixa, rolagemPet, new Rect(0, 0, largura, alturaPet));
+            rolagemPet = Rolar(caixa, rolagemPet, new Rect(0, 0, largura, alturaPet));
             var r = new Rect(0, 0, largura, 10000);
             var fim = !p.Tem ? PetAdocao(r) : !p.Vivo ? PetMorto(r) : PetCuidados(r);
             if (p.SouSitter) fim = PetSitterPainel(new Rect(0, fim, largura, 10000));
             alturaPet = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0)
                 GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), p.Mensagem,
                     new GUIStyle(texto) { fontSize = 12, wordWrap = true, normal = { textColor = p.UltimoOk ? Color.white : LaranjaPet } });
@@ -75,18 +75,18 @@ namespace SmartChainCity.Cidade
             {
                 var e = p.Especies[i];
                 var sel = especiePet == e.codigo;
-                if (GUI.Button(new Rect(c.x + 14 + i * (lb + 8), c.y + 38, lb, 30), $"{e.rotulo} · {e.preco.ToString("N0", Formato.Br)}", new GUIStyle(sel ? botao : PetNeutro) { fontSize = 12 })) especiePet = e.codigo;
+                if (Toque(new Rect(c.x + 14 + i * (lb + 8), c.y + 38, lb, 30), $"{e.rotulo} · {e.preco.ToString("N0", Formato.Br)}", new GUIStyle(sel ? botao : PetNeutro) { fontSize = 12 })) especiePet = e.codigo;
             }
             GUI.Label(new Rect(c.x + 14, c.y + 76, c.width - 28, 16), "Nome (até 24 letras)", new GUIStyle(mudo) { fontSize = 11 });
             GUI.SetNextControlName("nomePet");
-            nomePet = GUI.TextField(new Rect(c.x + 14, c.y + 94, c.width - 28, 28), nomePet ?? "", 24, PetCampo);
+            nomePet = Campo(new Rect(c.x + 14, c.y + 94, c.width - 28, 28), nomePet ?? "", 24, PetCampo);
             var escolhida = p.Especies.Find(e => e.codigo == especiePet);
             var nome = (nomePet ?? "").Trim();
             var pode = !p.Ocupado && !p.Internado && escolhida != null && nome.Length > 0 && escolhida.preco <= sessao.Thaler;
             var antes = GUI.enabled;
             GUI.enabled = pode;
             var rotulo = escolhida == null ? "Adotar" : escolhida.preco > sessao.Thaler ? "Sem saldo" : $"Adotar · {escolhida.preco.ToString("N2", Formato.Br)}";
-            if (GUI.Button(new Rect(c.x + 14, c.y + 130, c.width - 28, 30), rotulo, pode ? botao : PetApagado))
+            if (Toque(new Rect(c.x + 14, c.y + 130, c.width - 28, 30), rotulo, pode ? botao : PetApagado))
             {
                 GUIUtility.keyboardControl = 0;
                 StartCoroutine(p.Adotar(sessao, escolhida.codigo, nome));
@@ -109,7 +109,7 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(c.x + 14, c.y + 32, c.width - 28, 18), "Ficou sem comida. Enterre para adotar outro.", new GUIStyle(mudo) { fontSize = 10 });
             var antes = GUI.enabled;
             GUI.enabled = !p.Ocupado;
-            if (GUI.Button(new Rect(c.x + 14, c.y + 62, c.width - 28, 30), "Enterrar", PetNeutro)) StartCoroutine(p.Acao(sessao, "enterrar"));
+            if (Toque(new Rect(c.x + 14, c.y + 62, c.width - 28, 30), "Enterrar", PetNeutro)) StartCoroutine(p.Acao(sessao, "enterrar"));
             GUI.enabled = antes;
             return a.y + c.height + 10;
         }
@@ -210,7 +210,7 @@ namespace SmartChainCity.Cidade
             }
             diariaPet ??= p.MinhaDiaria.ToString("0.##", Formato.Br);
             GUI.Label(new Rect(a.x, y + 6, 90, 18), "Diária (THALER)", new GUIStyle(mudo) { fontSize = 11 });
-            diariaPet = GUI.TextField(new Rect(a.x + 96, y, a.width - 96, 28), diariaPet, 8, PetCampo);
+            diariaPet = Campo(new Rect(a.x + 96, y, a.width - 96, 28), diariaPet, 8, PetCampo);
             y += 36;
             var ok = decimal.TryParse(diariaPet.Replace(".", ","), NumberStyles.Number, Formato.Br, out var diaria) && diaria >= p.DiariaMin && diaria <= p.DiariaMax;
             var antes = GUI.enabled;
@@ -248,7 +248,7 @@ namespace SmartChainCity.Cidade
         {
             var antes = GUI.enabled;
             GUI.enabled = pode;
-            if (GUI.Button(r, rotulo, new GUIStyle(!pode ? PetApagado : principal ? botao : PetNeutro) { fontSize = 12 })) acao();
+            if (Toque(r, rotulo, new GUIStyle(!pode ? PetApagado : principal ? botao : PetNeutro) { fontSize = 12 })) acao();
             GUI.enabled = antes;
         }
     }

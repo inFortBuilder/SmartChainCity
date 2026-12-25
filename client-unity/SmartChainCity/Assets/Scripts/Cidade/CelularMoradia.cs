@@ -49,7 +49,7 @@ namespace SmartChainCity.Cidade
                 var (id, nome) = abas[i];
                 var cor = GUI.color;
                 GUI.color = abaCasa == id ? Color.white : new Color(1, 1, 1, 0.55f);
-                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaCasa == id ? FontStyle.Bold : FontStyle.Normal }))
+                if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaCasa == id ? FontStyle.Bold : FontStyle.Normal }))
                 {
                     abaCasa = id;
                     rolagemCasa = Vector2.zero;
@@ -74,11 +74,11 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(msg) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemCasa = GUI.BeginScrollView(caixa, rolagemCasa, new Rect(0, 0, largura, alturaCasa));
+            rolagemCasa = Rolar(caixa, rolagemCasa, new Rect(0, 0, largura, alturaCasa));
             var r = new Rect(0, 0, largura, 10000);
             var fim = abaCasa == "imoveis" ? CasaImoveis(r) : abaCasa == "morar" ? CasaMorar(r) : CasaRotina(r);
             alturaCasa = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), msg, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -122,7 +122,7 @@ namespace SmartChainCity.Cidade
             for (var i = 0; i < m.HorasDeSono.Count; i++)
             {
                 var h = m.HorasDeSono[i];
-                if (GUI.Button(new Rect(s.x + 10 + i * (lb + 8), s.y + 72, lb, 30), h >= 8 ? $"Dormir {h} h" : $"Cochilar {h} h", botao)) StartCoroutine(m.Dormir(sessao, h));
+                if (Toque(new Rect(s.x + 10 + i * (lb + 8), s.y + 72, lb, 30), h >= 8 ? $"Dormir {h} h" : $"Cochilar {h} h", botao)) StartCoroutine(m.Dormir(sessao, h));
             }
             GUI.enabled = !m.Ocupado;
             y += s.height + 8;
@@ -138,7 +138,7 @@ namespace SmartChainCity.Cidade
                 var livre = t.liberaEm == null || t.liberaEm <= System.DateTime.UtcNow;
                 GUI.enabled = !m.Ocupado && livre && m.TemMoradia && !m.Dormindo;
                 var rotulo = livre ? $"{t.rotulo} (+{t.higiene})" : $"{t.rotulo} · de novo às {t.liberaEm?.ToLocalTime():HH:mm}";
-                if (GUI.Button(new Rect(hi.x + 10, ty, hi.width - 20, 28), rotulo, livre && m.TemMoradia ? botao : botaoCinza)) StartCoroutine(m.FazerTarefa(sessao, t));
+                if (Toque(new Rect(hi.x + 10, ty, hi.width - 20, 28), rotulo, livre && m.TemMoradia ? botao : botaoCinza)) StartCoroutine(m.FazerTarefa(sessao, t));
                 ty += 34;
             }
             GUI.enabled = !m.Ocupado;
@@ -151,7 +151,7 @@ namespace SmartChainCity.Cidade
                 GUI.Box(rf, GUIContent.none, cartao);
                 GUI.Label(new Rect(rf.x + 14, rf.y + 8, rf.width - 28, 20), $"Refeição do hotel · {m.Atual.refeicoesHoje} hoje", new GUIStyle(texto) { fontStyle = FontStyle.Bold });
                 GUI.enabled = !m.Ocupado && m.Atual.refeicoesHoje > 0 && !m.Dormindo;
-                if (GUI.Button(new Rect(rf.x + 10, rf.y + 38, rf.width - 20, 28), "Pedir a refeição", botao)) StartCoroutine(m.RefeicaoDoHotel(sessao));
+                if (Toque(new Rect(rf.x + 10, rf.y + 38, rf.width - 20, 28), "Pedir a refeição", botao)) StartCoroutine(m.RefeicaoDoHotel(sessao));
                 GUI.enabled = !m.Ocupado;
                 y += rf.height + 8;
             }
@@ -174,7 +174,7 @@ namespace SmartChainCity.Cidade
             for (var i = 0; i < atalhos.Length; i++)
             {
                 var sel = diasCasa == atalhos[i];
-                if (GUI.Button(new Rect(d.x + 10 + i * (la + 6), d.y + 32, la, 24), $"{atalhos[i]} d", sel ? botao : new GUIStyle(azul) { alignment = TextAnchor.MiddleCenter }))
+                if (Toque(new Rect(d.x + 10 + i * (la + 6), d.y + 32, la, 24), $"{atalhos[i]} d", sel ? botao : new GUIStyle(azul) { alignment = TextAnchor.MiddleCenter }))
                 {
                     diasCasa = atalhos[i];
                     escolhaCasa = null;
@@ -222,7 +222,7 @@ namespace SmartChainCity.Cidade
             {
                 y += 4;
                 var label = confirmarSaida ? "Confirmar: sair sem reembolso" : "Sair da moradia paga";
-                if (GUI.Button(new Rect(a.x, y, a.width, 30), label, botaoCinza))
+                if (Toque(new Rect(a.x, y, a.width, 30), label, botaoCinza))
                 {
                     if (confirmarSaida) StartCoroutine(m.Sair(sessao));
                     confirmarSaida = !confirmarSaida;
@@ -241,7 +241,7 @@ namespace SmartChainCity.Cidade
             var sel = escolhaCasa == id;
             var c = new Rect(a.x, y, a.width, sel ? 92 : 58);
             GUI.Box(c, GUIContent.none, cartao);
-            if (GUI.Button(new Rect(c.x, c.y, c.width, 58), GUIContent.none, GUIStyle.none)) escolhaCasa = sel ? null : id;
+            if (Toque(new Rect(c.x, c.y, c.width, 58), GUIContent.none, GUIStyle.none)) escolhaCasa = sel ? null : id;
             GUI.Label(new Rect(c.x + 14, c.y + 8, c.width - 120, 20), nome, new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
             GUI.Label(new Rect(c.x + 14, c.y + 28, c.width - 120, 26), detalhe, new GUIStyle(mudo) { fontSize = 10, wordWrap = true });
             GUI.Label(new Rect(c.xMax - 110, c.y + 10, 96, 18), $"{diaria.ToString("N2", Formato.Br)}/dia", new GUIStyle(valor) { fontSize = 12 });
@@ -251,7 +251,7 @@ namespace SmartChainCity.Cidade
                 var ok = total <= sessao.Thaler;
                 var antes = GUI.enabled;
                 GUI.enabled = antes && ok;
-                if (GUI.Button(new Rect(c.x + 10, c.y + 58, c.width - 20, 28), ok ? $"Pagar {total.ToString("N2", Formato.Br)} THALER · {diasCasa} d" : "Saldo de THALER insuficiente", botao))
+                if (Toque(new Rect(c.x + 10, c.y + 58, c.width - 20, 28), ok ? $"Pagar {total.ToString("N2", Formato.Br)} THALER · {diasCasa} d" : "Saldo de THALER insuficiente", botao))
                 {
                     escolhaCasa = null;
                     pagar();

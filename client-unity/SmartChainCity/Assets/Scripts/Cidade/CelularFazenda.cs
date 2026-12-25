@@ -56,7 +56,7 @@ namespace SmartChainCity.Cidade
                     var (id, nome) = abas[i];
                     var cor = GUI.color;
                     GUI.color = abaFazenda == id ? Color.white : new Color(1, 1, 1, 0.55f);
-                    if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaFazenda == id ? FontStyle.Bold : FontStyle.Normal }))
+                    if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaFazenda == id ? FontStyle.Bold : FontStyle.Normal }))
                     {
                         abaFazenda = id;
                         rolagemFazenda = Vector2.zero;
@@ -74,11 +74,11 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(f.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemFazenda = GUI.BeginScrollView(caixa, rolagemFazenda, new Rect(0, 0, largura, alturaFazenda));
+            rolagemFazenda = Rolar(caixa, rolagemFazenda, new Rect(0, 0, largura, alturaFazenda));
             var r = new Rect(0, 0, largura, 10000);
             var fim = !f.Tem ? SemFazenda(r) : abaFazenda == "criacao" ? Criacao(r) : abaFazenda == "loja" ? LojaFazenda(r) : Lavoura(r);
             alturaFazenda = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), f.Mensagem, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -98,7 +98,7 @@ namespace SmartChainCity.Cidade
                 : !saldo ? (curto ? "Sem saldo" : $"Sem saldo · {Fazenda.Br(preco.Value)}")
                 : armado ? (preco.HasValue ? (curto ? "Confirmar" : $"Confirmar · {Fazenda.Br(preco.Value)}") : curto ? "Confirmar" : $"Confirmar: {rotulo.ToLowerInvariant()}")
                 : preco.HasValue && !curto ? $"{rotulo} · {Fazenda.Br(preco.Value)}" : rotulo;
-            var clicou = GUI.Button(r, nome, ok ? botao : botaoCinza);
+            var clicou = Toque(r, nome, ok ? botao : botaoCinza);
             GUI.enabled = antes;
             if (!clicou) return false;
             if (precisa && !armado)
@@ -139,7 +139,7 @@ namespace SmartChainCity.Cidade
             if (fm && fm.Lote >= 0)
             {
                 GUI.Label(new Rect(a.x, y, a.width - 110, 30), $"No mapa: sítio {cidade.Codigo(fm.Lote)}, na área rural.", new GUIStyle(mudo) { fontSize = 11, wordWrap = true });
-                if (GUI.Button(new Rect(a.xMax - 104, y, 104, 26), "Ver no mapa", botao))
+                if (Toque(new Rect(a.xMax - 104, y, 104, 26), "Ver no mapa", botao))
                 {
                     var hud = FindAnyObjectByType<HudCidade>();
                     if (hud)
@@ -231,7 +231,7 @@ namespace SmartChainCity.Cidade
             else
             {
                 GUI.enabled = !f.Ocupado;
-                if (GUI.Button(b, escolhendo ? "Escolha a semente abaixo" : "Plantar...", botao))
+                if (Toque(b, escolhendo ? "Escolha a semente abaixo" : "Plantar...", botao))
                 {
                     canteiroEscolhido = escolhendo ? 0 : p.indice;
                     confirmaFazenda = null;

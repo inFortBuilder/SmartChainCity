@@ -40,9 +40,9 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(lazer.Mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemLazer = GUI.BeginScrollView(caixa, rolagemLazer, new Rect(0, 0, largura, alturaLazer));
+            rolagemLazer = Rolar(caixa, rolagemLazer, new Rect(0, 0, largura, alturaLazer));
             alturaLazer = Mathf.Max(DesenharLazer(new Rect(0, 0, largura, 10000)), caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0) GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), lazer.Mensagem, new GUIStyle(texto) { fontSize = 12, wordWrap = true });
         }
 
@@ -124,7 +124,7 @@ namespace SmartChainCity.Cidade
             if (n != null)
             {
                 GUI.Label(new Rect(x, cy, w - 90, 16), n.codigoLote, pequeno);
-                if (cidade && n.lote >= 0 && GUI.Button(new Rect(c.xMax - 104, cy - 2, 90, 20), "Como chegar", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) IrAoLote(n.lote, n.rotulo);
+                if (cidade && n.lote >= 0 && Toque(new Rect(c.xMax - 104, cy - 2, 90, 20), "Como chegar", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) IrAoLote(n.lote, n.rotulo);
                 cy += 20;
             }
             GUI.Label(new Rect(x, cy, w, 16), Efeito(at), new GUIStyle(pequeno) { normal = { textColor = VerdeImposto } });
@@ -143,7 +143,7 @@ namespace SmartChainCity.Cidade
                 : paga > 0 ? $"{fazer} · {Fazenda.Br(paga)}" : fazer;
             var antes = GUI.enabled;
             GUI.enabled = antes && pode;
-            if (GUI.Button(new Rect(x, cy, w, 26), rotulo, new GUIStyle(pode ? botao : botaoCinza) { fontSize = 12 }))
+            if (Toque(new Rect(x, cy, w, 26), rotulo, new GUIStyle(pode ? botao : botaoCinza) { fontSize = 12 }))
             {
                 if (paga > 0 && confirmaLazer != chave) confirmaLazer = chave;
                 else

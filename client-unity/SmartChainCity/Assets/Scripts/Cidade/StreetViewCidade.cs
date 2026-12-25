@@ -33,6 +33,12 @@ namespace SmartChainCity.Cidade
         /// <summary>Esperando o clique no mapa que põe o avatar na rua.</summary>
         public bool Escolhendo { get; set; }
 
+        /// <summary>A câmera nos olhos do avatar (o celular na mão, CelularNaMao.cs).</summary>
+        public bool NosOlhos { get; private set; }
+        Cabine posto; // dirigindo: o posto do motorista; null: a pé
+        float campoAntes, rumoAntes;
+        const float OlhosAtras = -0.1f; // um pouco atrás do rosto, para o volante e a mão caberem na vista
+
         Vector2 inicio;
         bool arrastou;
         GameObject chao;
@@ -86,6 +92,58 @@ namespace SmartChainCity.Cidade
             cameraMapa.ativa = true;
         }
 
+        /// <summary>Leva a câmera aos olhos do avatar, olhando para onde ele (ou o veículo) olha.</summary>
+        public void EntrarNosOlhos(Cabine cabine)
+        {
+            var c = cameraMapa.GetComponent<Camera>();
+            if (!NosOlhos) campoAntes = c.fieldOfView;
+            c.fieldOfView = 60f;
+            NosOlhos = true;
+            posto = cabine;
+            yaw = rumoAntes = posto ? posto.transform.eulerAngles.y : jogador.transform.eulerAngles.y;
+            pitch = posto ? 20f : 4f;
+        }
+
+        public void SairDosOlhos()
+        {
+            if (!NosOlhos) return;
+            NosOlhos = false;
+            posto = null;
+            pitch = 12f;
+            cameraMapa.GetComponent<Camera>().fieldOfView = campoAntes;
+        }
+
+        /// <summary>Um quadro em primeira pessoa: a posição vem do assento ou do avatar; o mouse só olha em volta.</summary>
+        void Olhos(bool segurando)
+        {
+            var cam = cameraMapa.transform;
+            Vector3 olhos;
+            if (posto)
+            {
+                // O olhar gira junto com o veículo e volta para a frente quando o mouse solta.
+                var rumo = posto.transform.eulerAngles.y;
+                yaw += Mathf.DeltaAngle(rumoAntes, rumo);
+                rumoAntes = rumo;
+                yaw = rumo + Mathf.Clamp(Mathf.DeltaAngle(rumo, yaw), -110f, 110f);
+                if (!segurando) yaw = Mathf.LerpAngle(yaw, rumo, 1 - Mathf.Exp(-2f * Time.deltaTime));
+                // A cabeça gira em volta da cintura com a inclinação do tronco (deitado no esportivo, para a frente na moto).
+                // Nunca atrás do quadril: no banco deitado, os olhos cairiam dentro do encosto.
+                var cabeca = new Vector3(0, 0.22f, OlhosAtras) + Quaternion.Euler(posto.inclinar, 0, 0) * new Vector3(0, 0.52f, 0.17f);
+                cabeca.z = Mathf.Max(cabeca.z, 0.02f);
+                olhos = posto.Mundo(posto.assento + cabeca);
+            }
+            else
+            {
+                // Indo sozinho até um ponto (o GPS, o clique no chão), o olhar acompanha o corpo.
+                if (jogador.destino.HasValue && !segurando) yaw = Mathf.LerpAngle(yaw, jogador.transform.eulerAngles.y, 1 - Mathf.Exp(-3f * Time.deltaTime));
+                olhos = jogador.transform.position + Vector3.up * 1.62f;
+            }
+            cam.SetPositionAndRotation(olhos, Quaternion.Euler(pitch, yaw, 0));
+            var c = cam.GetComponent<Camera>();
+            c.nearClipPlane = 0.08f; // a mão fica a 20 cm
+            c.farClipPlane = 50000f;
+        }
+
         void Mostrar(string camada, bool sim)
         {
             if (cidade && cidade.Camadas.TryGetValue(camada, out var go)) go.SetActive(sim && HudCidade.CamadaLigada(camada));
@@ -114,7 +172,7 @@ namespace SmartChainCity.Cidade
                 {
                     var d = mouse.delta.ReadValue();
                     yaw += d.x * sensibilidade;
-                    pitch = Mathf.Clamp(pitch - d.y * sensibilidade, -20f, 70f);
+                    pitch = Mathf.Clamp(pitch - d.y * sensibilidade, NosOlhos ? -60f : -20f, 70f);
                 }
                 // Clique sem arrastar: anda até o ponto do chão (ou do prédio) clicado.
                 if (mouse.leftButton.wasReleasedThisFrame && !arrastou)
@@ -124,12 +182,17 @@ namespace SmartChainCity.Cidade
                         jogador.destino = hit.point;
                 }
                 var roda = mouse.scroll.ReadValue().y;
-                if (Mathf.Abs(roda) > 0.01f) distancia = Mathf.Clamp(distancia * (roda > 0 ? 0.89f : 1.12f), minimo, maximo);
+                if (Mathf.Abs(roda) > 0.01f && !NosOlhos) distancia = Mathf.Clamp(distancia * (roda > 0 ? 0.89f : 1.12f), minimo, maximo);
             }
             var cam = cameraMapa.transform;
             var alvoT = AlvoExtra ? AlvoExtra : jogador.transform;
             // Dirigindo, a câmera volta sozinha para trás do carro (menos quando o mouse arrasta).
             var segurando = Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed);
+            if (NosOlhos)
+            {
+                Olhos(segurando);
+                return;
+            }
             if (AlvoExtra && !segurando) yaw = Mathf.LerpAngle(yaw, AlvoExtra.eulerAngles.y, 1 - Mathf.Exp(-3f * Time.deltaTime));
             var cabeca = alvoT.position + Vector3.up * altura;
             var rot = Quaternion.Euler(pitch, yaw, 0);

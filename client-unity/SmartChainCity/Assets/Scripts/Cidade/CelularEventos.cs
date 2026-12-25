@@ -50,7 +50,7 @@ namespace SmartChainCity.Cidade
                 var (id, nome) = abas[i];
                 var cor = GUI.color;
                 GUI.color = abaEventos == id ? Color.white : new Color(1, 1, 1, 0.55f);
-                if (GUI.Button(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaEventos == id ? FontStyle.Bold : FontStyle.Normal }))
+                if (Toque(new Rect(a.x + i * la, y, la, 24), nome, new GUIStyle(texto) { alignment = TextAnchor.MiddleCenter, fontStyle = abaEventos == id ? FontStyle.Bold : FontStyle.Normal }))
                 {
                     abaEventos = id;
                     rolagemEventos = Vector2.zero;
@@ -68,11 +68,11 @@ namespace SmartChainCity.Cidade
             var msgA = string.IsNullOrEmpty(mensagem) ? 0 : 46;
             var caixa = new Rect(a.x, y, a.width, a.yMax - y - msgA);
             var largura = a.width - 18;
-            rolagemEventos = GUI.BeginScrollView(caixa, rolagemEventos, new Rect(0, 0, largura, alturaEventos));
+            rolagemEventos = Rolar(caixa, rolagemEventos, new Rect(0, 0, largura, alturaEventos));
             var r = new Rect(0, 0, largura, 10000);
             var fim = futebol ? EventosFutebol(r) : abaEventos == "gamepass" ? EventosPasse(r) : EventosCalendario(r);
             alturaEventos = Mathf.Max(fim, caixa.height);
-            GUI.EndScrollView();
+            FimDeRolar();
             if (msgA > 0)
                 GUI.Label(new Rect(a.x, a.yMax - msgA + 4, a.width, msgA - 4), mensagem,
                     new GUIStyle(texto) { fontSize = 12, wordWrap = true, normal = { textColor = (futebol ? campeonato.UltimoOk : e.UltimoOk) ? Color.white : Hex(0xFF9F0A) } });
@@ -279,7 +279,7 @@ namespace SmartChainCity.Cidade
             eventoConfirma ??= Botao(RosaEventos, Color.white);
             var antes = GUI.enabled;
             GUI.enabled = pode;
-            var clicou = GUI.Button(r, rotulo, new GUIStyle(!pode ? eventoApagado : confirmando ? eventoConfirma : eventoNeutro) { fontSize = 12 });
+            var clicou = Toque(r, rotulo, new GUIStyle(!pode ? eventoApagado : confirmando ? eventoConfirma : eventoNeutro) { fontSize = 12 });
             GUI.enabled = antes;
             return clicou;
         }

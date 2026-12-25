@@ -228,6 +228,13 @@ O chain-indexer de verdade não estava rodando: ele precisa da chain local (anvi
 O celular do street view (`Celular.cs`), como o `celular.js`.
 
 - **Abrir e fechar:** abre no botão "Celular" da barra ou na tecla C. O Esc fecha o celular antes de sair da rua; a barra de início volta ao início (num app) ou fecha (no início).
+- **Na mão, em primeira pessoa (tecla X, `CelularNaMao.cs`):** a pé ou dirigindo, a câmera vai para os olhos do avatar e a mão direita segura o mesmo celular, com os mesmos apps.
+  - **Comandos:** as setas escolhem o botão (contorno claro), **Selecionar** (Enter) toca nele e **Voltar** (Esc ou Backspace) dá um passo atrás; no início, guarda o celular. Os dois aparecem no canto de baixo e também aceitam clique; o mouse continua valendo na tela. Num campo de texto, as letras são do campo, e Enter ou Esc só o largam.
+  - **Trocar de modo:** com o celular na mão, C passa para o celular comum; com o comum aberto, X o põe na mão. X de novo guarda.
+  - **Andar e dirigir:** W A S D continuam valendo; as setas são do celular. Ao volante, a mão esquerda fica nele.
+  - **A mão** é a do próprio avatar (cópia em tempo de execução do modelo CC0), com os dedos fechados por código; não há modelo novo.
+  - **Onde não vale:** dentro de casa, no modo obra, embarcando e no ônibus, X abre o celular comum.
+  - **Botões dos apps:** use `Toque()`, `Campo()` e `Rolar()` no lugar de `GUI.Button`, `GUI.TextField` e `GUI.BeginScrollView`; é por eles que as setas acham cada botão.
 - **Visual (estilo iPhone recente, `VisualCelular.cs`):** todas as texturas são geradas no código, por funções de distância com borda suave (sem imagem nem marca de terceiros).
   - **Aparelho:** proporção 19,5:9, a moldura escura do celular.js com cantos bem redondos (a tela também é arredondada), Dynamic Island, barra de status com a hora local do jogador (no navegador, pelo fuso do próprio navegador; o ciclo do jogo corre mais rápido e não aparece no relógio), sinal, Wi-Fi e bateria, e a barra de início.
   - **Início** (o modelo do `celular.js`): o papel de parede do mapa web (laranja, roxo e azul), o widget de vidro com a data por extenso, a hora e o tempo, Carteira, Status, Carro, EWgo, Cidade e Loja na grade, a dica "C abre e fecha · Esc volta" e o dock com Conversas e Mapas.
