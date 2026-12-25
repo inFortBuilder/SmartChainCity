@@ -499,7 +499,7 @@ namespace SmartChainCity.Cidade
             v.carregando = false;
             if (!visitantes.ContainsValue(v)) { Destroy(go); yield break; }
             v.avatar = go;
-            v.anim = go.GetComponentInChildren<Animation>();
+            v.anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(go.GetComponentInChildren<Animation>());
             if (v.anim != null) foreach (AnimationState s in v.anim) s.wrapMode = WrapMode.Loop;
             var nome = new GameObject("Nome");
             nome.transform.SetParent(go.transform, false);

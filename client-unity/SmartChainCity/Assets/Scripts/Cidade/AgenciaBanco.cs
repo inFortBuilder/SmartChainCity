@@ -348,7 +348,7 @@ namespace SmartChainCity.Cidade
                 }
             var cracha = Caixa(go.transform, "Crachá", clipe.StartsWith("Sitting") ? new Vector3(0.08f, 1.05f, 0.2f) : new Vector3(0.08f, 1.38f, 0.12f), new Vector3(0.08f, 0.1f, 0.01f), Cor("Cracha", Ouro, 0.6f, 0.6f), false);
             cracha.name = "Crachá";
-            var anim = go.GetComponentInChildren<Animation>();
+            var anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(go.GetComponentInChildren<Animation>());
             if (anim != null && anim[clipe] != null)
             {
                 anim[clipe].wrapMode = WrapMode.Loop;

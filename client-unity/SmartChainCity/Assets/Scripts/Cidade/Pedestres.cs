@@ -4,8 +4,8 @@
 // - Nascem numa célula de calçada da grade da RuaViva (tipo 2), entre 12 m e 35 m do avatar, e somem passando de
 //   45 m (ou quando a grade é refeita e ficam fora dela).
 // - Andam em linha reta pela calçada. Se o chão 0,9 m à frente não é calçada, ou se há alguém perto (outro pedestre ou
-//   o avatar), viram: tentam ±30°, ±60°… até 180°, o menor ângulo que dá. Às vezes param uns segundos, e às vezes
-//   conversam parados.
+//   o avatar), viram: tentam ±30°, ±60°… até 180°, o menor ângulo que dá. Às vezes param uns segundos, e às
+//   vezes conversam ou coçam o braço (GestosMocap.cs) parados.
 // - O corpo é o manequim da UAL com a cor da roupa sorteada.
 // - A quantidade segue o FPS: abaixo de 45, tira 4 (até 4); acima de 55, põe 2 (até 24).
 // - Na ponta de uma faixa de pedestre, metade atravessa: espera no meio-fio até não haver carro andando a menos de 12 m
@@ -36,7 +36,7 @@ namespace SmartChainCity.Cidade
 
         public const int Max = 24, Min = 4, Inicio = 12;
         public const float Perto = 12f, Nasce = 35f, Some = 45f, Olhar = 0.9f, Espaco = 0.9f;
-        public const float FpsBaixo = 45f, FpsAlto = 55f, ChanceParar = 0.04f, ChanceConversa = 0.3f;
+        public const float FpsBaixo = 45f, FpsAlto = 55f, ChanceParar = 0.04f, ChanceConversa = 0.3f, ChanceCocar = 0.25f;
         public const float ChanceAtravessar = 0.5f, AlcancePonta = 1.2f, CarroPerto = 12f, EsperaMax = 8f;
         public const float ChanceEmbarcar = 0.4f, AlcancePonto = 2.5f, EsperaPonto = 45f, PortaPerto = 10f;
         /// <summary>A frente do abrigo, onde se espera (m do centro do ponto, para a rua), e a largura da fila (m).</summary>
@@ -236,7 +236,14 @@ namespace SmartChainCity.Cidade
             {
                 p.espera = 2 + Random.value * 4;
                 p.conversando = Random.value < ChanceConversa;
-                Tocar(p, p.conversando ? "Idle_Talking_Loop" : "Idle_Loop");
+                var cocar = !p.conversando && p.anim != null && Random.value < ChanceCocar ? p.anim[SmartChainCity.Quarteirao.GestosMocap.Cocar] : null;
+                if (cocar != null)
+                {
+                    // O gesto inteiro, do começo: a parada dura o que ele dura.
+                    cocar.time = 0;
+                    p.espera = cocar.length;
+                }
+                Tocar(p, cocar != null ? cocar.name : p.conversando ? "Idle_Talking_Loop" : "Idle_Loop");
                 return;
             }
             if (ComecarEmbarque(p))
@@ -481,7 +488,7 @@ namespace SmartChainCity.Cidade
                 go.SetActive(false);
                 var inst = gltf.InstantiateMainSceneAsync(go.transform);
                 while (!inst.IsCompleted) yield return null;
-                p = new Pedestre { go = go, anim = go.GetComponentInChildren<Animation>(), corpos = go.GetComponentsInChildren<Renderer>() };
+                p = new Pedestre { go = go, anim = SmartChainCity.Quarteirao.GestosMocap.Vestir(go.GetComponentInChildren<Animation>()), corpos = go.GetComponentsInChildren<Renderer>() };
                 if (p.anim != null) foreach (AnimationState s in p.anim) s.wrapMode = WrapMode.Loop;
                 // Sombra só do avatar: 24 corpos a mais no mapa de sombra pesam.
                 foreach (var r in p.corpos) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
