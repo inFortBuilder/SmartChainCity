@@ -75,6 +75,10 @@ namespace SmartChainCity.Cidade
             var convencoes = gameObject.AddComponent<CentroConvencoes>();
             convencoes.cidade = cidade;
             convencoes.regiao = fazendaMapa.regiao;
+            // O aeroporto, ao sul do Parque Ecológico (Aeroporto.cs).
+            var aeroporto = gameObject.AddComponent<Aeroporto>();
+            aeroporto.cidade = cidade;
+            aeroporto.regiao = fazendaMapa.regiao;
             var go = new GameObject("Destaque do lote");
             go.transform.SetParent(transform, false);
             destaque = go.AddComponent<LineRenderer>();
@@ -542,6 +546,9 @@ namespace SmartChainCity.Cidade
                         cameraMapa.IrPara(CidadePittsburg.ParaUnity(aq.centro[0], 8, aq.centro[1]), 220f);
                 }
             }
+            y += 34;
+            if (GUI.Button(new Rect(r.x, y + 6, r.width, 28), "Ir ao Aeroporto", botao))
+                cameraMapa.IrPara(CidadePittsburg.ParaUnity(Aeroporto.Terminal.x, 20, Aeroporto.Terminal.y), 700f);
             GUI.enabled = true;
             GUI.Label(new Rect(r.x, y + 40, r.width, 48), "Arraste para girar. Clique direito para mover. Roda aproxima. Clique num lote verde para ver a ficha.", mudo);
             ChatDoBairro(new Rect(r.x, y + 92, r.width, r.yMax - (y + 92)));

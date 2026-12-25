@@ -764,6 +764,8 @@ namespace SmartChainCity.Cidade
             if (Ruas != null && Ruas.Anel(x, z) == false) return true;
             // A boca da pista de acesso ao Centro de Convenções: sem calçada, árvore nem poste (os carros entram por ela).
             if (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.NaBoca(x, z)) return true;
+            // A boca do acesso ao aeroporto, do mesmo jeito.
+            if (Aeroporto.NaBoca(x, z)) return true;
             var c = CivicoInfo;
             if (c?.centro == null || c.modelo?.tamanho_m == null || c.modelo.tamanho_m.Length < 3) return false;
             float dx = x - c.centro[0], dz = z - c.centro[1];
@@ -772,7 +774,7 @@ namespace SmartChainCity.Cidade
             return Mathf.Abs(lx) <= c.modelo.tamanho_m[0] / 2 && Mathf.Abs(lz) <= c.modelo.tamanho_m[2] / 2;
         }
 
-        // ------------------------------------------------------------ áreas reservadas (Centro de Convenções e Centro Aquático)
+        // ------------------------------------------------------------ áreas reservadas (Centro de Convenções, Centro Aquático e aeroporto)
 
         struct Reservada
         {
@@ -807,6 +809,8 @@ namespace SmartChainCity.Cidade
                 var comp = Mathf.Sqrt(dx * dx + dz * dz);
                 if (comp > 1) Por(new[] { (p.de[0] + p.ate[0]) / 2, (p.de[1] + p.ate[1]) / 2 }, Mathf.Atan2(dz, dx), comp, p.largura);
             }
+            // O aeroporto (Aeroporto.cs): a área toda e o acesso pela rua do parque.
+            foreach (var (rc, rw, rd) in Aeroporto.Reservas()) Por(new[] { rc.x, rc.y }, 0f, rw, rd);
             reservadas = l.ToArray();
 
             // A paisagem (gramado com desníveis, PaisagemConvencoes): a caixa do complexo, da arena e da pista, com 110 m em volta.
@@ -843,7 +847,7 @@ namespace SmartChainCity.Cidade
         /// O ponto (web) é chão de carro do Centro de Convenções: as duas pistas do acesso (fora do canteiro), o pátio da
         /// entrada e os corredores e as vagas do estacionamento (PaisagemConvencoes.Dirigivel).
         /// </summary>
-        public bool NaPistaDeAcesso(float x, float z) => PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.Dirigivel(x, z);
+        public bool NaPistaDeAcesso(float x, float z) => (PaisagemConvencoes.Atual && PaisagemConvencoes.Atual.Dirigivel(x, z)) || (Aeroporto.Atual && Aeroporto.Dirigivel(x, z));
 
         /// <summary>
         /// O peso (0 a 1) da área reservada no ponto da web: 1 no Centro de Convenções e no Centro Aquático (com a folga),
