@@ -1,5 +1,5 @@
 import { AppError } from '@scc/shared';
-import { and, asc, desc, eq, lt, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
@@ -59,6 +59,15 @@ export class PostgresBuildingStore implements BuildingStore {
       .from(buildingT)
       .where(eq(buildingT.ownerAccountId, accountId))
       .orderBy(asc(buildingT.createdAt));
+    return rows.map(toBuilding);
+  }
+
+  async approvedIn(city: string, lotIds: number[]) {
+    if (!lotIds.length) return [];
+    const rows = await this.db
+      .select()
+      .from(buildingT)
+      .where(and(eq(buildingT.city, city), inArray(buildingT.lotId, lotIds), eq(buildingT.status, 'approved')));
     return rows.map(toBuilding);
   }
 

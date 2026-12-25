@@ -256,6 +256,13 @@ O construtor converte o modelo no [SCC Builder](../../tools/scc-builder/README.m
 
 Só o prédio aprovado aparece para os outros jogadores (`GET /v1/world/cities/:code/lots/:id/building`), com os artefatos (GLB e LODs) que o mapa desenha.
 
+**O modelo no jogo:** a lista do bairro (`GET /v1/world/cities/:code/districts/:order/properties`) traz em `buildings` os prédios com alvará: lugar, giro, altura, área da base, andares e `model_sha256`, nulo quando não há modelo. O GLB sai em `GET /v1/world/buildings/:id/model`, público:
+
+- o Builder só entrega o arquivo à conta que o enviou; o world o busca com a chave de servidor `BUILDER_API_KEY` (a mesma de `api_keys.world` no `api/config.local.php` do Builder) e `X-Account-Id`;
+- o SHA-256 dos bytes precisa ser o do envio (`model_sha256`). Arquivo trocado depois do alvará não sai: `502 model_mismatch`;
+- o hash é o `ETag`. O world guarda os últimos modelos na memória (premissas: até 128 MB no total e 64 MB por arquivo);
+- sem a chave ou com o Builder fora, `503 model_unavailable`, e o jogo desenha um volume simples.
+
 **Testado com o Builder real em 2026-11-20** (`php -S`, jobs semeados como em `tests/php/test-endpoint.php`):
 - uma caixa de 9 m num lote de 10 m com recuo de 3 m foi recusada (`fits_setback`, 44 de 44 pontos fora);
 - uma de 3 m foi aceita e foi para o alvará com 2 andares, com o GLB no caminho do jogador.
@@ -376,6 +383,7 @@ TEST_DATABASE_URL=postgresql://scc:scc_dev@127.0.0.1:5433/scc_test pnpm --filter
 | POST | `/v1/world/properties/:id/upgrade` | dono (Bearer) | Sobe um nível |
 | POST | `/v1/world/properties/:id/regularize` | dono (Bearer) | Regulariza na Prefeitura (uma vez) |
 | POST | `/v1/world/properties/:id/retype` | dono (Bearer) | Troca de tipo: T1 → T2 → T3, no último nível |
+| GET | `/v1/world/buildings/:id/model` | público | O modelo 3D (GLB) do prédio com alvará |
 | POST | `/v1/world/buildings/:id/units` | construtor (Bearer) | Gera as unidades do prédio aprovado |
 | GET | `/v1/world/buildings/:id/units` | público | Unidades do prédio |
 | PUT | `/v1/world/units/:id/offer` | dono (Bearer) | Preço de venda e de aluguel |

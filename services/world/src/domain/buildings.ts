@@ -91,6 +91,8 @@ export interface BuildingStore {
   /** O prédio vigente do lote (o último que não foi recusado). */
   buildingOnLot(city: string, lotId: number): Promise<Building | null>;
   buildingsOf(accountId: string): Promise<Building[]>;
+  /** Os prédios com alvará nestes lotes, para o mapa desenhar. */
+  approvedIn(city: string, lotIds: number[]): Promise<Building[]>;
   /** Muda a situação só se ainda estiver em `from`; devolve se mudou. */
   moveBuilding(id: string, from: BuildingStatus, to: BuildingStatus, note: string | null, at: Date): Promise<boolean>;
   dropPendingBuilding(id: string): Promise<void>;

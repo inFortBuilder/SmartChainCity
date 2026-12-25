@@ -34,6 +34,11 @@ export class MemoryBuildingStore implements BuildingStore {
       .map(this.copy);
   }
 
+  async approvedIn(city: string, lotIds: number[]) {
+    const wanted = new Set(lotIds);
+    return [...this.buildings.values()].filter((b) => b.city === city && b.status === 'approved' && wanted.has(b.lotId)).map(this.copy);
+  }
+
   async moveBuilding(id: string, from: BuildingStatus, to: BuildingStatus, note: string | null, at: Date) {
     const b = this.buildings.get(id);
     if (!b || b.status !== from) return false;

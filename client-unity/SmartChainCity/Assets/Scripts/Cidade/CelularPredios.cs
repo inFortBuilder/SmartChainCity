@@ -116,6 +116,13 @@ namespace SmartChainCity.Cidade
             return y + h + 10;
         }
 
+        /// <summary>Abre o app Casa direto nas unidades de um prédio (a porta dele, na rua).</summary>
+        public void AbrirUnidades(string id, int lote)
+        {
+            AbrirApp("moradia", "predios");
+            AbrirPredio(id, lote);
+        }
+
         void AbrirPredio(string id, int lote)
         {
             unidadesVisiveis = UnidadesPorVez;
@@ -146,6 +153,11 @@ namespace SmartChainCity.Cidade
             {
                 GUI.Label(new Rect(a.x, y, a.width, 20), string.IsNullOrEmpty(g.Mensagem) ? "Lendo..." : "", mudo);
                 return y + 30;
+            }
+            if (g.DoPredio.Count == 0)
+            {
+                GUI.Label(new Rect(a.x, y, a.width, 34), "Este prédio ainda não foi dividido em unidades.", pequeno);
+                return y + 38;
             }
             GUI.Label(new Rect(a.x, y, a.width, 16), $"{g.DoPredio.Count} unidades · {g.DoPredio.Count(u => u.preco != null)} à venda · {g.DoPredio.Count(u => u.aluguelDia != null)} para alugar", pequeno);
             y += 22;
