@@ -31,7 +31,7 @@ S1–S4            S5–S8              S9–S14              S15–S22         
 
 **Estado de cada épico:** ✅ pronto · 🟡 em andamento (funciona, com partes ou valores provisórios faltando) · ⏳ a fazer · ↪ substituído. O marcador fica no começo da primeira coluna das tabelas das etapas. **O roadmap do site lê estes marcadores** ([website/src/lib/Roadmap.php](website/src/lib/Roadmap.php)): ao fechar ou abrir um épico, troque o marcador no mesmo PR e o site se atualiza sozinho. A cada entrega, atualize também a linha abaixo: o site mostra a data e o texto em cima do roadmap.
 
-**Última atualização:** 2026-12-25 — o aeroporto de Pittsburg no cliente Unity, ao sul do Parque Ecológico: a pista de pouso de 1.700 m, a pista de táxi, o pátio, o terminal com as pontes de embarque e o estacionamento com acesso para os carros. À noite, as luzes das pistas e do terminal acendem.
+**Última atualização:** 2026-12-25 — os imóveis no celular do cliente Unity: o app Casa ganhou a aba Imóveis, para construir no lote, coletar a renda, reparar, subir de nível, regularizar, pagar água e energia e alugar a casa para outro jogador. No mesmo dia, o aeroporto de Pittsburg, ao sul do Parque Ecológico, com pista de 1.700 m, terminal e estacionamento.
 
 > **Aprovada em 2026-11-12 — Cidade realista e construtores** ([doc 13](docs/13-cidade-realista-construtores.md), [ADR-0012](docs/adr/0012-cidade-real-construtores.md)): cidade em formato real, prédios de jogadores enviados pelo SCC Builder (Convert3D sem vínculo com o EventosWeb) e unidades vendáveis, com cliente web nativo ([ADR-0009](docs/adr/0009-cliente-web-nativo.md)). Entram os épicos E0.9 (spike do cliente web nativo), E0.10 (fork SCC Builder), E1.8 (lote poligonal), E2.10–E2.11 (validação e prédios na testnet) e E3.11–E3.12 (unidades, UnitMarket e moderação).
 
@@ -152,7 +152,7 @@ O MVP roda inteiro na máquina local, sem serviços pagos. Por isso, publicar o 
 | 🟡 E2.2 Profissões do MVP | backend · cms · art | 12 profissões com minigame (11 comuns + Cozinheiro); cards de arte |
 | 🟡 E2.3 Alimentação e saúde | backend · client | Mercado do jogo (🟡 comer e despensa pagos pelo ledger, preço provisório), hospital (🟡 compulsório com taxa), farmácia e doenças (🟡 dor de barriga, gripe e dor de cabeça na farmácia; febre, enxaqueca e virose tiram saúde e só o hospital trata) |
 | ✅ E2.4 Região A1 | backend · client · tools | Grade completa, compra primária com cotação assinada, regularização, água/energia |
-| 🟡 E2.5 Imóveis | backend · contracts · client | `LandNFT`, `PropertyNFT`; T1–T3 e Residencial 3; obra, desgaste, renda; aluguel e hotel |
+| 🟡 E2.5 Imóveis | backend · contracts · client | `LandNFT`, `PropertyNFT`; T1–T3 e Residencial 3; obra, desgaste, renda; aluguel e hotel. No cliente Unity desde 2026-12-25: a aba Imóveis do app Casa constrói, coleta, repara, sobe de nível, regulariza, paga água e energia e aluga casas |
 | 🟡 E2.6 Impostos | backend | IPTU, PT de lote vazio, inadimplência |
 | 🟡 E2.7 Presença multiplayer | backend · client | Colyseus com salas por célula, chat moderado. 🟡 No mapa web, presença e chat por bairro. No cliente Unity (2026-12-13): o chat e os outros jogadores no mapa (alfinetes) e na rua (avatar e carro), pela mensagem `peers` do realtime, e a visita dentro da Casa T1 (a sala do interior, com o andar e o chat da casa) |
 | 🟡 E2.8 Painel econômico | econ · infra | Faucets × sinks em tempo real, alertas |
