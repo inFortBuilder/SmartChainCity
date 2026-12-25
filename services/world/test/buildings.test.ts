@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { buildApp as buildEconomy } from '@scc/economy/src/app.js';
 import { loadConfig as economyConfig } from '@scc/economy/src/config.js';
@@ -16,10 +16,12 @@ import type {
   Building,
   BuildingStore,
 } from '../src/domain/buildings.js';
+import { BuildingModels, type BuildingModelSource } from '../src/domain/building-model.js';
 import type { Lot } from '../src/domain/lots.js';
 import { DAY_MS } from '../src/domain/properties.js';
 import { billsDue } from '../src/domain/taxes.js';
 import { HttpBuilderClient } from '../src/infra/builder-client.js';
+import { HttpBuilderModels } from '../src/infra/builder-models.js';
 import { PostgresBuildingStore } from '../src/infra/db/postgres-building-store.js';
 import { LedgerLandPayments } from '../src/infra/ledger-payments.js';
 import { LedgerOutorgaPayments } from '../src/infra/ledger-outorga-payments.js';
@@ -159,6 +161,16 @@ describe.each([
     expect((await store.getBuilding(b.id))?.reviewNote).toBe('marca de terceiros');
   });
 
+  it.skipIf(!enabled)('os aprovados dos lotes pedidos, e só eles', async () => {
+    const store = make();
+    const city = uniqueCode();
+    const ok = building({ city, lotId: 1, status: 'approved' });
+    for (const b of [ok, building({ city, lotId: 2 }), building({ city, lotId: 3, status: 'approved' })]) await store.createBuilding(b);
+    expect((await store.approvedIn(city, [1, 2])).map((b) => b.id)).toEqual([ok.id]);
+    expect(await store.approvedIn(city, [])).toEqual([]);
+    expect(await store.approvedIn(uniqueCode(), [1])).toEqual([]);
+  });
+
   it.skipIf(!enabled)('outorga pendente: aparece no job e pode ser descartada', async () => {
     const store = make();
     const b = building({ status: 'pending_payment', outorgaWei: 10n ** 20n });
@@ -167,6 +179,91 @@ describe.each([
     expect((await store.getBuilding(b.id))?.outorgaWei).toBe(10n ** 20n);
     await store.dropPendingBuilding(b.id);
     expect(await store.getBuilding(b.id)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- modelo 3D para o jogo
+
+describe('modelo do prédio', () => {
+  const GLB = Buffer.from('glTF de mentira');
+  const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+  const job = { jobId: 'job a', ownerAccountId: 'dono-de-hoje', artifacts: { glb: 'builder/conta-1/mdl/v1/modelo.glb' } };
+
+  it('busca no Builder com a chave, em nome de quem enviou, e limita o tamanho', async () => {
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    const answer = (status: number) =>
+      (async (url: string, init: RequestInit) => {
+        seen.push({ url, headers: init.headers as Record<string, string> });
+        return new Response(GLB, { status });
+      }) as unknown as typeof fetch;
+    const source = new HttpBuilderModels('http://b/', 'chave', answer(200));
+    expect(await source.fetchModel(job, 100)).toEqual(GLB);
+    expect(seen[0]!.url).toBe('http://b/api/download.php?job_id=job%20a');
+    expect(seen[0]!.headers).toMatchObject({ 'x-api-key': 'chave', 'x-account-id': 'conta-1' });
+    await expect(source.fetchModel(job, 5)).rejects.toMatchObject({ code: 'model_too_large' });
+    await source.fetchModel({ ...job, artifacts: {} }, 100);
+    expect(seen.at(-1)!.headers['x-account-id']).toBe('dono-de-hoje');
+    await expect(new HttpBuilderModels('http://b', 'x', answer(404)).fetchModel(job, 100)).rejects.toMatchObject({ code: 'model_unavailable' });
+  });
+
+  it('guarda os últimos usados e tira os antigos quando falta espaço', async () => {
+    const files: Record<string, Buffer> = { a: Buffer.alloc(40, 1), b: Buffer.alloc(40, 2), c: Buffer.alloc(40, 3) };
+    const calls: string[] = [];
+    const models = new BuildingModels({ fetchModel: async (b) => (calls.push(b.jobId), files[b.jobId]!) }, 100);
+    const read = (id: string) => models.read({ ...building({ jobId: id }), modelSha256: sha(files[id]!) });
+    await Promise.all([read('a'), read('a')]);
+    await read('b');
+    await read('a'); // a volta para o fim: quem sai é o b
+    await read('c');
+    await read('a');
+    expect(calls).toEqual(['a', 'b', 'c']);
+    await read('b');
+    expect(calls).toEqual(['a', 'b', 'c', 'b']);
+  });
+
+  it('a lista do bairro traz o aprovado, e a rota entrega só os bytes do alvará', async () => {
+    const lots = new MemoryWorldStore();
+    await lots.importCity(testCity('teste'), testLots());
+    const store = new MemoryBuildingStore();
+    const good = building({ city: 'teste', lotId: 4, status: 'approved', modelSha256: sha(GLB), rotationDeg: 30 });
+    const project = building({ city: 'teste', lotId: 5, status: 'approved', jobId: 'projeto:5', modelSha256: sha(GLB) });
+    const waiting = building({ city: 'teste', lotId: 6, modelSha256: sha(GLB) });
+    for (const b of [good, project, waiting]) await store.createBuilding(b);
+    let bytes = Buffer.from('outro arquivo');
+    let calls = 0;
+    const source: BuildingModelSource = { fetchModel: async () => (calls++, bytes) };
+    const app = (models: BuildingModelSource | null) =>
+      buildApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: SECRET }), lots, () => T0, null, null, null, null, { store, builder: null, models, payments: null });
+    const world = await app(source);
+    const get = (id: string, headers = {}) => world.inject({ method: 'GET', url: `/v1/world/buildings/${id}/model`, headers });
+
+    const district = testLots().find((l) => l.id === 4)!.district;
+    const list = (await world.inject({ method: 'GET', url: `/v1/world/cities/teste/districts/${district}/properties` })).json().buildings;
+    expect(list.find((b: { lot_id: number }) => b.lot_id === 4)).toEqual({
+      id: good.id, lot_id: 4, project: false, position: [85, 5], rotation_deg: 30, height_m: 9.6, footprint_m2: 16, floors: 3, model_sha256: sha(GLB),
+    });
+    expect(list.some((b: { lot_id: number }) => b.lot_id === 6)).toBe(false);
+    expect(JSON.stringify(list)).not.toContain(good.ownerAccountId);
+
+    // Trocado no Builder depois do alvará: não sai, e o erro não fica no cache do navegador.
+    const wrong = await get(good.id);
+    expect(wrong.statusCode).toBe(502);
+    expect(wrong.json().error.code).toBe('model_mismatch');
+    expect(wrong.headers['cache-control']).toBe('no-store');
+    expect(wrong.headers.etag).toBeUndefined();
+
+    bytes = GLB;
+    const ok = await get(good.id);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('model/gltf-binary');
+    expect(ok.rawPayload).toEqual(GLB);
+    await get(good.id);
+    expect(calls).toBe(2);
+    expect((await get(good.id, { 'if-none-match': ok.headers.etag })).statusCode).toBe(304);
+
+    for (const b of [project, waiting]) expect((await get(b.id)).statusCode).toBe(404);
+    const off = await (await app(null)).inject({ method: 'GET', url: `/v1/world/buildings/${good.id}/model` });
+    expect(off.json().error.code).toBe('model_unavailable');
   });
 });
 

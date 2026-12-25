@@ -13,8 +13,10 @@
 // - Com o SCC Kit do world (ADR-0018), a casa é montada pelo projeto: o do dono (o vigente, que vem na lista do bairro)
 //   ou o pronto do tipo, na frente do lote. O modelo de .local/ só fica para quando o kit não vem. O modo obra
 //   (Obra/ModoObra.cs) edita a casa do dono no lugar.
+// - Os prédios com alvará vêm na mesma lista: os do projeto são montados como as casas, e os do SCC Builder pelo modelo do
+//   construtor (PredioConstrutor.cs). Perto da porta, o U abre as unidades do prédio no celular (E3.11).
 //
-// PREMISSAS (as da web): casas a até 250 m do avatar; lista refeita a cada 60 s; recuo de 4 m; a porta 1,2 m à frente da
+// PREMISSAS (as da web): casas a até 250 m do avatar, e prédios do SCC Builder a até 500 m (são altos); lista refeita a cada 60 s; recuo de 4 m; a porta 1,2 m à frente da
 // fachada; caminho de 2,4 m.
 using System.Collections;
 using System.Collections.Generic;
@@ -36,9 +38,9 @@ namespace SmartChainCity.Cidade
         InteriorCasa interior;
         public string casaGlb = "../../.local/imoveis/house-t1/house-t1-unity.glb";
 
-        public const float Raio = 250f, RefazS = 60f, Ocupa = 0.8f, Porta = 1.2f, Alcance = 3.5f, Recuo = 4f, Caminho = 2.4f, EscalaModelo = 1.3f;
+        public const float Raio = 250f, RaioPredio = 500f, RepeteModeloS = 300f, RefazS = 60f, Ocupa = 0.8f, Porta = 1.2f, Alcance = 3.5f, Recuo = 4f, Caminho = 2.4f, EscalaModelo = 1.3f;
 
-        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3", ["projeto"] = "Prédio" };
+        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3", ["projeto"] = "Prédio", ["modelo"] = "Prédio" };
 
         sealed class Imovel
         {
@@ -46,6 +48,8 @@ namespace SmartChainCity.Cidade
             public int lote, versao;
             /// <summary>O projeto vigente da casa (null: o pronto do tipo).</summary>
             public ProjetoCasa projeto;
+            /// <summary>O prédio com alvará deste lote (null: é uma casa).</summary>
+            public DadosPredio predio;
         }
 
         /// <summary>Onde a casa fica no lote (coordenadas web): o centro, o rumo da frente, a escala e a porta.</summary>
@@ -59,6 +63,8 @@ namespace SmartChainCity.Cidade
         {
             public Imovel imovel;
             public GameObject go, caminho;
+            public PredioConstrutor predio; // o prédio do SCC Builder
+            public float feitaEm;
             public Lugar lugar;
             public Calcada.Grade gradeDoCaminho; // a calçada com que o caminho foi cortado no meio-fio
         }
@@ -80,6 +86,8 @@ namespace SmartChainCity.Cidade
         public int NaLista => lista.Count;
         public int Bairro => bairro;
         public string Perto => perto != null ? $"{perto.imovel.rotulo} lote {perto.imovel.lote}" : null;
+        /// <summary>O prédio com unidades da porta mais perto (null: não há).</summary>
+        public string PredioPerto => perto?.imovel.predio?.id;
         public string Aviso => Time.time < avisoAte ? aviso : null;
 
         void Start()
@@ -141,6 +149,16 @@ namespace SmartChainCity.Cidade
             }
             var e = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto && !ModoObra.Aberto;
             if (perto != null && e && !perguntando) StartCoroutine(Visitar(perto));
+            var u = Keyboard.current != null && Keyboard.current.uKey.wasPressedThisFrame && GUIUtility.keyboardControl == 0 && !Celular.Aberto && !ModoObra.Aberto;
+            if (perto?.imovel.predio != null && u) VerUnidades(perto);
+        }
+
+        /// <summary>Abre as unidades do prédio no app Casa do celular.</summary>
+        void VerUnidades(Feita f)
+        {
+            var s = Sessao.Atual;
+            if (s == null || !s.Logado) Avisar("Entre no jogo (aba Jogo) para ver as unidades.");
+            else if (interior.celular) interior.celular.AbrirUnidades(f.imovel.predio.id, f.imovel.lote);
         }
 
         /// <summary>O bairro do lote embaixo do avatar, ou do mais perto até 40 m (na rua não há lote embaixo).</summary>
@@ -181,6 +199,24 @@ namespace SmartChainCity.Cidade
                     projeto = ProjetoCasa.Ler(Json.Em(p, "project.data")),
                 });
             }
+            var predios = new Dictionary<int, DadosPredio>();
+            foreach (var p in Json.Lista(r.dados, "buildings"))
+            {
+                var lote = (int)Json.Numero(p, "lot_id", -1);
+                var lugar = Json.Lista(p, "position");
+                var d = predios[lote] = new DadosPredio
+                {
+                    id = Json.Texto(p, "id"),
+                    sha = Json.Texto(p, "model_sha256"),
+                    giro = (float)Json.Numero(p, "rotation_deg", 0),
+                    altura = (float)Json.Numero(p, "height_m", 0),
+                    area = (float)Json.Numero(p, "footprint_m2", 0),
+                    andares = (int)Json.Numero(p, "floors", 1),
+                };
+                if (lugar.Count == 2) d.centro = new Vector2(System.Convert.ToSingle(lugar[0]), System.Convert.ToSingle(lugar[1]));
+                if (Json.Em(p, "project") is true || lugar.Count != 2) continue; // o do projeto vem em `projects`
+                nova.Add(new Imovel { id = $"predio:{d.id}", lote = lote, tipo = "modelo", rotulo = "Prédio", fase = "ready", predio = d });
+            }
             // Fase 2 (ADR-0018): o prédio do projeto, no lote sem casa das zonas de comércio, só pelo projeto.
             foreach (var p in Json.Lista(r.dados, "projects"))
             {
@@ -194,6 +230,7 @@ namespace SmartChainCity.Cidade
                     fase = "ready",
                     versao = (int)Json.Numero(p, "version", 0),
                     projeto = ProjetoCasa.Ler(Json.Em(p, "data")),
+                    predio = predios.TryGetValue(lote, out var alvara) ? alvara : null,
                 });
             }
             lista = nova;
@@ -206,15 +243,22 @@ namespace SmartChainCity.Cidade
             foreach (var p in lista)
             {
                 if (p.lote < 0 || p.lote >= cidade.TotalLotes) continue;
-                if ((CentroWeb(p.lote) - eu).magnitude <= Raio) quer[p.id] = p;
+                if ((CentroWeb(p.lote) - eu).magnitude <= (p.tipo == "modelo" ? RaioPredio : Raio)) quer[p.id] = p;
             }
             // Saiu do raio, sumiu ou mudou (ficou pronto, trocou de tipo): tira para refazer.
             var tirar = new List<string>();
             foreach (var kv in feitas)
                 if (!quer.TryGetValue(kv.Key, out var p) || p.fase != kv.Value.imovel.fase || p.tipo != kv.Value.imovel.tipo || p.versao != kv.Value.imovel.versao) tirar.Add(kv.Key);
+                else
+                {
+                    kv.Value.imovel.predio = p.predio; // o alvará pode chegar depois do desenho
+                    // O modelo que não veio: tenta de novo de tempos em tempos.
+                    if (kv.Value.predio != null && kv.Value.predio.simples && p.predio.TemModelo && Time.time - kv.Value.feitaEm > RepeteModeloS) tirar.Add(kv.Key);
+                }
             foreach (var id in tirar)
             {
-                Destroy(feitas[id].go);
+                if (feitas[id].predio != null) feitas[id].predio.Destruir();
+                else Destroy(feitas[id].go);
                 if (feitas[id].caminho) Destroy(feitas[id].caminho);
                 feitas.Remove(id);
             }
@@ -239,6 +283,7 @@ namespace SmartChainCity.Cidade
             var tipoConhecido = Tipos.ContainsKey(p.tipo);
             GameObject go;
             Lugar lugar;
+            PredioConstrutor predio = null;
             if (p.fase != "ready" || !tipoConhecido)
             {
                 // Em obra (ou tipo sem modelo): o tapume.
@@ -249,6 +294,13 @@ namespace SmartChainCity.Cidade
                 go.transform.SetParent(transform, false);
                 go.transform.SetPositionAndRotation(CidadePittsburg.ParaUnity(lugar.centro.x, y + 1.1f, lugar.centro.y), Quaternion.Euler(0, -lugar.rumo * Mathf.Rad2Deg, 0));
                 go.transform.localScale = new Vector3(10 * lugar.escala, 2.2f, 10 * lugar.escala);
+            }
+            else if (p.tipo == "modelo")
+            {
+                yield return PredioConstrutor.Montar(p.predio, transform, $"{p.rotulo} no lote {p.lote}", y, x => predio = x);
+                if (predio == null) yield break;
+                go = predio.go;
+                lugar = PortaDoPredio(p.predio, predio.meia, rua);
             }
             else if (ProjetoDa(p) is ProjetoCasa proj)
             {
@@ -278,10 +330,31 @@ namespace SmartChainCity.Cidade
                 foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
                     if (mf.sharedMesh) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
             }
-            var f = new Feita { imovel = p, go = go, lugar = lugar };
+            var f = new Feita { imovel = p, go = go, lugar = lugar, predio = predio, feitaEm = Time.time };
             if (p.fase == "ready" && tipoConhecido) f.caminho = CaminhoDeEntrada(lugar, y);
             if (f.caminho && escondido == p.lote) f.caminho.SetActive(false);
             pronto(f);
+        }
+
+        /// <summary>
+        /// A porta do prédio do SCC Builder. O modelo não diz onde ela fica: vale o meio da face virada para a rua.
+        /// </summary>
+        static Lugar PortaDoPredio(DadosPredio d, Vector2 meia, Vector2? rua)
+        {
+            var g = d.giro * Mathf.Deg2Rad;
+            Vector2 frente = new Vector2(Mathf.Sin(g), Mathf.Cos(g)), lado = new Vector2(Mathf.Cos(g), -Mathf.Sin(g));
+            var melhor = frente * meia.y;
+            var normal = frente;
+            if (rua.HasValue)
+            {
+                var perto = float.MaxValue;
+                foreach (var (n, m) in new[] { (frente, meia.y), (-frente, meia.y), (lado, meia.x), (-lado, meia.x) })
+                {
+                    var dist = (rua.Value - d.centro - n * m).sqrMagnitude;
+                    if (dist < perto) { perto = dist; melhor = n * m; normal = n; }
+                }
+            }
+            return new Lugar { centro = d.centro, rumo = Mathf.Atan2(normal.x, normal.y), escala = 1, porta = d.centro + melhor + normal * Porta };
         }
 
         /// <summary>O projeto da casa: o vigente do dono ou, com o kit lido, o pronto do tipo na frente do lote.</summary>
@@ -341,6 +414,9 @@ namespace SmartChainCity.Cidade
             float d1 = X(c, d, a), d2 = X(c, d, b), d3 = X(a, b, c), d4 = X(a, b, d);
             return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
         }
+
+        /// <summary>O lote tem um prédio do SCC Builder? (O modo obra não mexe nele.)</summary>
+        public bool TemModelo(int lote) => lista.Exists(p => p.lote == lote && p.tipo == "modelo");
 
         int escondido = -1;
 
@@ -517,6 +593,11 @@ namespace SmartChainCity.Cidade
         GUIStyle sAviso, sTecla;
         float esc;
 
+        void OnDestroy()
+        {
+            foreach (var f in feitas.Values) f.predio?.Destruir();
+        }
+
         void OnGUI()
         {
             if (!streetView || !streetView.Ativo || Celular.Aberto || InteriorCasa.Dentro || ModoObra.Aberto) return;
@@ -536,9 +617,16 @@ namespace SmartChainCity.Cidade
             GUI.depth = -5;
             var comTecla = Aviso == null;
             var w = (texto.Length * 8.2f + (comTecla ? 70 : 40)) * esc;
-            var r = new Rect(Screen.width / 2f - w / 2, Screen.height - 74 * esc, w, 38 * esc);
+            // Na porta de um prédio, os dois convites ficam lado a lado (acima deles vem o aviso do modo obra).
+            var comUnidades = comTecla && perto.imovel.predio != null;
+            float w2 = 200 * esc, vao = 10 * esc;
+            var r = new Rect(Screen.width / 2f - (comUnidades ? w + vao + w2 : w) / 2, Screen.height - 74 * esc, w, 38 * esc);
             if (GUI.Button(r, (comTecla ? "      " : "") + texto, sAviso) && comTecla && perto != null && !perguntando) StartCoroutine(Visitar(perto));
             if (comTecla) GUI.Label(new Rect(r.x + 10 * esc, r.y + 7 * esc, 24 * esc, 24 * esc), "E", sTecla);
+            if (!comUnidades) return;
+            var ru = new Rect(r.xMax + vao, r.y, w2, r.height);
+            if (GUI.Button(ru, "      Ver as unidades", sAviso)) VerUnidades(perto);
+            GUI.Label(new Rect(ru.x + 10 * esc, ru.y + 7 * esc, 24 * esc, 24 * esc), "U", sTecla);
         }
     }
 }

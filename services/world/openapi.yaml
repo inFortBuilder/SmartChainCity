@@ -46,8 +46,9 @@ paths:
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/districts/{order}/properties:
     get:
-      summary: "GET /v1/world/cities/:code/districts/:order/properties"
+      summary: "O que o mapa desenha num bairro"
       tags: ["cities"]
+      description: "As casas (properties), os prédios do projeto (projects) e os prédios com alvará (buildings: lugar, giro, altura, andares e, com modelo do SCC Builder, model_sha256)"
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"order","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/cities/{code}/lots/{id}:
@@ -353,6 +354,13 @@ paths:
       tags: ["me"]
       security: [{"bearer":[]}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/buildings/{id}/model:
+    get:
+      summary: "O modelo 3D (GLB) do prédio com alvará"
+      tags: ["buildings"]
+      description: "O GLB que o construtor enviou pelo SCC Builder, conferido pelo SHA-256 da validação. O ETag é o hash. Só o prédio com alvará; o prédio do projeto não tem modelo"
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"model/gltf-binary":{"schema":{"type":"string","format":"binary"}}}},"304":{"description":"O cliente já tem o arquivo"},"default":{"description":"Erro (códigos: not_found, model_unavailable, model_mismatch, model_too_large)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/buildings/{id}/units:
     post:
       summary: "Gera as unidades do prédio aprovado"

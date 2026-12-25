@@ -42,6 +42,8 @@ const schema = z.object({
   /** De quanto em quanto tempo relê o catálogo do Strapi. */
   CATALOG_REFRESH_SECONDS: z.coerce.number().int().positive().default(300),
   BUILDER_URL: optional(z.url()),
+  /** Chave de servidor do SCC Builder (`api_keys.world`), para o jogo baixar o modelo dos prédios aprovados. Sem ela, 503. */
+  BUILDER_API_KEY: optional(z.string().min(32, 'BUILDER_API_KEY precisa de pelo menos 32 caracteres')),
   /** Token das ferramentas internas (alvará dos prédios). Sem ele, as rotas /internal respondem 503. */
   INTERNAL_TOKEN: optional(z.string().min(32, 'INTERNAL_TOKEN precisa de pelo menos 32 caracteres')),
   /**

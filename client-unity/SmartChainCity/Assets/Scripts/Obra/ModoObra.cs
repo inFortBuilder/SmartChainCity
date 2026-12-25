@@ -101,7 +101,7 @@ namespace SmartChainCity.Obra
             get
             {
                 var l = LoteDoAvatar();
-                return l >= 0 && minhasCasas.TryGetValue(l, out var t) ? t : null;
+                return l >= 0 && !(imoveis && imoveis.TemModelo(l)) && minhasCasas.TryGetValue(l, out var t) ? t : null;
             }
         }
 

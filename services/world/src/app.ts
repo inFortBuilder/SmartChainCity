@@ -52,6 +52,7 @@ import { CURRENT_KIT, kitDto } from './domain/project-kit.js';
 import { OUTORGA_CENTI_SCITY_PER_M2, ProjectInvalidError, quoteDto, quoteProject } from './domain/projects.js';
 import { PROJECT_PRESETS, ZONE_PRESETS } from './domain/project-presets.js';
 import {
+  isProjectBuilding,
   type ProjectBuildings,
   type ProjectPayments,
   type ProjectStore,
@@ -96,6 +97,7 @@ import {
   reviewBuilding,
   submitBuilding,
 } from './domain/buildings.js';
+import { type BuildingModelSource, BuildingModels, hasModel } from './domain/building-model.js';
 import { type ChainTokens, type SeizureKind, type SeizureSigner, type SeizureStore, issueSeizureVoucher, seizureDto } from './domain/seizures.js';
 import { type GuestStore, type PlaceKind, guestDto, invite, ownedPlace, placeDto, visit } from './domain/visits.js';
 import {
@@ -158,6 +160,8 @@ export async function buildApp(
   buildings: {
     store: BuildingStore;
     builder: BuilderClient | null;
+    /** O modelo 3D dos prédios aprovados, para o jogo desenhar. */
+    models?: BuildingModelSource | null;
     payments: OutorgaPayments | null;
     /** BuildingNFT (E2.11): voucher para levar o prédio aprovado à blockchain. */
     onchain?: { wallets: WalletDirectory; signer: BuildingVoucherSigner; contract: string; chainId: number } | null;
@@ -192,6 +196,7 @@ export async function buildApp(
 ) {
   const sales = sale ?? new MemorySaleStore();
   const projectStore = projects?.store ?? new MemoryProjectStore();
+  const models = new BuildingModels(buildings?.models ?? null);
   const app = Fastify({
     ...serverOptions({ service: 'world', nodeEnv: config.NODE_ENV, logLevel: config.LOG_LEVEL }),
   });
@@ -303,10 +308,23 @@ export async function buildApp(
       lots.map((l) => l.id),
     );
     const designs = new Map(active.map((d) => [d.lotId, d]));
+    const approved = buildings ? await buildings.store.approvedIn(code, lots.map((l) => l.id)) : [];
     const t = now();
     return {
       // Os prédios do projeto (fase 2): lote sem casa, desenhado só pelo projeto.
       projects: active.filter((d) => d.propertyId === null).map((d) => ({ lot_id: d.lotId, version: d.version, data: d.data })),
+      // Os prédios com alvará. Os de `project` já estão em `projects`; os outros são o modelo do SCC Builder.
+      buildings: approved.map((b) => ({
+        id: b.id,
+        lot_id: b.lotId,
+        project: isProjectBuilding(b),
+        position: b.position,
+        rotation_deg: b.rotationDeg,
+        height_m: b.heightM,
+        footprint_m2: b.footprintM2,
+        floors: b.floors,
+        model_sha256: hasModel(b) ? b.modelSha256 : null,
+      })),
       properties: list.map((p) => ({
         project: designs.get(p.lotId) ? { version: designs.get(p.lotId)!.version, data: designs.get(p.lotId)!.data } : null,
         id: p.id,
@@ -1073,6 +1091,24 @@ export async function buildApp(
     const b = await buildingsOn().store.buildingOnLot(code, id);
     if (!b || b.status !== 'approved') throw new AppError('not_found', 'Este lote não tem prédio aprovado.', 404);
     return { building: buildingDto(b) };
+  });
+
+  // Público: o GLB do prédio com alvará, para o jogo desenhar. O hash do arquivo é o ETag: ele nunca muda no mesmo prédio.
+  app.get('/v1/world/buildings/:id/model', async (request, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const b = await models.approved(buildingsOn().store, id);
+    const etag = `"${b.modelSha256}"`;
+    reply.header('etag', etag).header('cache-control', 'public, max-age=86400').header('x-content-type-options', 'nosniff');
+    if (request.headers['if-none-match'] === etag) return reply.status(304).send();
+    let data: Buffer;
+    try {
+      data = await models.read(b, request.id);
+    } catch (error) {
+      // O erro não pode ficar no cache como se fosse o modelo.
+      reply.removeHeader('etag').header('cache-control', 'no-store');
+      throw error;
+    }
+    return reply.type('model/gltf-binary').send(data);
   });
 
   // ---------------------------------------------------------------- projeto paramétrico (ADR-0018, fase 0)

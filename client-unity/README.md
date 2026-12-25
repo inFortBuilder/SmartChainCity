@@ -515,7 +515,25 @@ A aba **Prédios** (E3.11) cuida das [unidades dos prédios](../services/world/R
 | Minhas unidades | Os preços de venda e de aluguel por dia. Em branco, a unidade sai da oferta |
 | À venda na cidade | Os prédios com unidades à venda, os mais baratos primeiro. Tocar num deles abre as unidades, para comprar ou alugar |
 
-A aba Morar lista também os apartamentos para alugar. Comprar, alugar e dividir pedem dois toques. Os prédios ainda não aparecem desenhados no mapa do Unity.
+A aba Morar lista também os apartamentos para alugar. Comprar, alugar e dividir pedem dois toques.
+
+#### Prédios dos jogadores na rua
+
+No street view, o `ImoveisRua` desenha os prédios com alvará do bairro:
+
+| Prédio | Como é desenhado |
+|---|---|
+| Do modo obra | Pelo projeto, como as casas, a até 250 m do avatar |
+| Do SCC Builder | Pelo modelo do construtor (`Cidade/PredioConstrutor.cs`), a até 500 m. O GLB vem do world, que confere se é o do alvará. O lugar, o giro e a altura são os que o Builder validou |
+| Do SCC Builder, sem o arquivo | Um volume simples, com a área, a altura e os andares certos. O jogo tenta o modelo de novo a cada 5 minutos |
+
+- **Porta:** o modelo não diz onde ela fica, então vale o meio da face virada para a rua. Um caminho liga a porta à calçada.
+- **E** entra (o dono e os convidados) e **U** abre as unidades do prédio no app Casa. Os dois avisos também aceitam clique.
+- **Colisor:** a própria malha até 60 mil triângulos (premissa); acima disso, uma caixa.
+- **Modo obra:** o aviso não aparece no lote com prédio do SCC Builder, que não se edita por ali.
+- **Para ver os modelos**, o world precisa de `BUILDER_URL` e `BUILDER_API_KEY` ([como configurar](../services/world/README.md#prédios-de-construtores-e210)).
+
+**Testado no Editor** em 2026-12-25, com o world em memória e uma cópia isolada do SCC Builder real (envio, validação, alvará e download): a posição dos pontos do modelo bate com a conta do validador, a malha de 172 mil triângulos usa a caixa, e a memória é liberada ao sair da área. O interior ainda é o mesmo das casas. Falta testar no build web.
 
 ### App Lazer: parque, academias e galerias
 

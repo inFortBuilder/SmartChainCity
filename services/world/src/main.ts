@@ -12,6 +12,7 @@ import { PostgresProjectStore } from './infra/db/postgres-project-store.js';
 import { LedgerProjectPayments } from './infra/ledger-project-payments.js';
 import { MemoryProjectStore } from './infra/memory-project-store.js';
 import { HttpBuilderClient } from './infra/builder-client.js';
+import { HttpBuilderModels } from './infra/builder-models.js';
 import { PostgresAuctionStore } from './infra/db/postgres-auction-store.js';
 import { PostgresBuildingStore } from './infra/db/postgres-building-store.js';
 import { LedgerOutorgaPayments } from './infra/ledger-outorga-payments.js';
@@ -171,6 +172,7 @@ const app = await buildApp(
     store: buildingStore,
     units: { store: unitStore, payments: unitPayments, fees: { store: unitBillStore, payments: unitBillPayments } },
     builder,
+    models: config.BUILDER_URL && config.BUILDER_API_KEY ? new HttpBuilderModels(config.BUILDER_URL, config.BUILDER_API_KEY) : null,
     payments: outorga,
     // BuildingNFT: mesma chave e mesmo gateway da posse on-chain do lote.
     onchain:
