@@ -639,14 +639,15 @@ paths:
     get:
       summary: "O campeonato do mês"
       tags: ["championships"]
-      description: "O campeonato do mês (times, jogadores por time, bolo, prazo, seed_commit), as regras e o resultado do mês anterior (last)"
+      description: "O campeonato do mês (times, jogadores por time, bolo, prazo, seed_commit), as regras e o resultado do mês anterior (last). Com Bearer, last.result.my_payout é o pagamento do jogador; sem, null"
       security: [{},{"bearer":[]}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/championships/{month}:
     get:
       summary: "Um campeonato"
       tags: ["championships"]
-      description: "Um campeonato (AAAA-MM); disputado, com a semente e o resultado"
+      description: "Um campeonato (AAAA-MM); disputado, com a semente e o resultado (played, ranking, burnCents, poolCents). Com Bearer, result.my_payout {cents, reason} é o pagamento do jogador; sem, null"
+      security: [{},{"bearer":[]}]
       parameters: [{"name":"month","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/championships/current/teams:
