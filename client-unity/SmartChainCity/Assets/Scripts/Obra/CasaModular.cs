@@ -7,6 +7,10 @@
 // Sistema local: o da web com o x trocado de sinal (CidadePittsburg.ParaUnity). O chão do lote fica em y = 0 e o piso do
 // térreo em 0,2 m. A raiz vai para a `planta` da casa, girada −rotacao em y.
 //
+// As plantas (material "folhagem") são recortes de folhas numa malha só, com a normal, a cor e o vento de cada vértice
+// (FolhagemVento.shader, pelo material Resources/CasaModular/Folhagem). A folha não segura ninguém: o corpo de cada planta
+// é uma caixa no tronco ou na cerca.
+//
 // Uma malha por material, com colisor. As folhas das portas são objetos à parte, para abrir por dentro
 // (Cidade/InteriorModular.cs).
 using System;
@@ -107,12 +111,20 @@ namespace SmartChainCity.Obra
         {
             public string material;
             public int inicio, quantos;
+            /// <summary>Onde começam os dados da folhagem do grupo.</summary>
+            public int folhas;
         }
+
+        const string Folhagem = "folhagem";
+        const int BytesDaFolha = 9;
 
         static Dictionary<string, Grupo[]> desenhos;
         static readonly Dictionary<string, (Color cor, string textura, float metros)> tintas = new Dictionary<string, (Color, string, float)>();
         static Vector3[] pontos;
         static Vector2[] uvs;
+        static Vector3[] folhaNormal, folhaVento;
+        static Color32[] folhaCor;
+        static readonly Dictionary<string, Vector3> corpos = new Dictionary<string, Vector3>();
 
         /// <summary>Lê o pecas.bytes uma vez. Falso: o arquivo não está no jogo.</summary>
         public static bool Pronto()
@@ -138,6 +150,23 @@ namespace SmartChainCity.Obra
                 pontos[i] = new Vector3(Curto(p), Curto(p + 2), Curto(p + 4)) / 1000f;
                 uvs[i] = new Vector2(Curto(u), Curto(u + 2)) / 100f;
             }
+            // A folhagem: a normal (com sinal), a cor e o vento, um byte cada.
+            var folhas = (b.Length - u) / BytesDaFolha;
+            folhaNormal = new Vector3[folhas];
+            folhaVento = new Vector3[folhas];
+            folhaCor = new Color32[folhas];
+            for (var i = 0; i < folhas; i++, u += BytesDaFolha)
+            {
+                folhaNormal[i] = new Vector3((sbyte)b[u], (sbyte)b[u + 1], (sbyte)b[u + 2]) / 127f;
+                folhaCor[i] = new Color32(b[u + 3], b[u + 4], b[u + 5], 255);
+                folhaVento[i] = new Vector3(b[u + 6], b[u + 7], b[u + 8]) / 255f;
+            }
+            if (Json.Em(topo, "corpos") is Dictionary<string, object> caixas)
+                foreach (var kv in caixas)
+                {
+                    var t = (List<object>)kv.Value;
+                    corpos[kv.Key] = new Vector3(Convert.ToSingle(t[0]), Convert.ToSingle(t[1]), Convert.ToSingle(t[2]));
+                }
             foreach (var kv in (Dictionary<string, object>)Json.Em(topo, "materiais"))
             {
                 var hex = (int)Json.Numero(kv.Value, "cor");
@@ -150,7 +179,7 @@ namespace SmartChainCity.Obra
                 foreach (var g in Json.Lista(kv.Value, "grupos"))
                 {
                     var t = (List<object>)g;
-                    grupos.Add(new Grupo { material = (string)t[0], inicio = inicio + Convert.ToInt32(t[1]), quantos = Convert.ToInt32(t[2]) });
+                    grupos.Add(new Grupo { material = (string)t[0], inicio = inicio + Convert.ToInt32(t[1]), quantos = Convert.ToInt32(t[2]), folhas = t.Count > 3 ? Convert.ToInt32(t[3]) : 0 });
                 }
                 desenhos[kv.Key] = grupos.ToArray();
             }
@@ -163,6 +192,8 @@ namespace SmartChainCity.Obra
         {
             public readonly List<Vector3> pos = new List<Vector3>(), nor = new List<Vector3>();
             public readonly List<Vector2> uv = new List<Vector2>();
+            public readonly List<Color32> cor = new List<Color32>();
+            public readonly List<Vector3> vento = new List<Vector3>();
 
             /// <summary>
             /// O triângulo (a, b, c) do Three.js, já com o x trocado de sinal: a forma é a mesma, mas o Unity quer a volta contrária.
@@ -175,12 +206,27 @@ namespace SmartChainCity.Obra
                 uv.Add(uvs[de]); uv.Add(uvs[de + 2]); uv.Add(uvs[de + 1]);
             }
 
+            /// <summary>Um vértice da folhagem, com a normal da copa já no plano da casa.</summary>
+            public void Folha(Vector3 p, Vector3 n, int de, int folha)
+            {
+                pos.Add(p);
+                nor.Add(n);
+                uv.Add(uvs[de]);
+                cor.Add(folhaCor[folha]);
+                vento.Add(folhaVento[folha]);
+            }
+
             public Mesh Fechar(string nome)
             {
                 var m = new Mesh { name = nome, indexFormat = pos.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 m.SetVertices(pos);
                 m.SetNormals(nor);
                 m.SetUVs(0, uv);
+                if (cor.Count > 0)
+                {
+                    m.SetColors(cor);
+                    m.SetUVs(1, vento);
+                }
                 var i = new int[pos.Count];
                 for (var k = 0; k < i.Length; k++) i[k] = k;
                 m.SetTriangles(i, 0);
@@ -276,8 +322,19 @@ namespace SmartChainCity.Obra
                         var q = o.Ponto(pontos[i].x, pontos[i].z);
                         return new Vector3(-q.x, pontos[i].y + alto, q.y);
                     }
+                    if (g.material == Folhagem)
+                    {
+                        for (var i = 0; i < g.quantos; i++)
+                        {
+                            var n = folhaNormal[g.folhas + i];
+                            var r = o.Rumo(n.x, n.z);
+                            malha.Folha(V(g.inicio + i), new Vector3(-r.x, n.y, r.y), g.inicio + i, g.folhas + i);
+                        }
+                        continue;
+                    }
                     for (var i = g.inicio; i < g.inicio + g.quantos; i += 3) malha.Tri(V(i), V(i + 1), V(i + 2), i);
                 }
+                if (corpos.TryGetValue(o.id, out var corpo)) NovoCorpo(o, m, corpo, alto);
             }
             yield return null;
             foreach (var kv in malhas)
@@ -290,8 +347,10 @@ namespace SmartChainCity.Obra
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = MaterialDe(kv.Key, casa);
                 if (kv.Key == "vidro") r.shadowCastingMode = ShadowCastingMode.Off;
-                // O tapete e as flores não seguram o avatar.
-                if (kv.Key != "tapete" && kv.Key != "flor" && kv.Key != "luz") go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                // O balanço passa um pouco da caixa da malha: sem a folga, a copa sumiria na borda da tela.
+                if (kv.Key == Folhagem) mesh.bounds = new Bounds(mesh.bounds.center, mesh.bounds.size + Vector3.one);
+                // O tapete e as folhas não seguram o avatar.
+                if (kv.Key != "tapete" && kv.Key != Folhagem && kv.Key != "luz") go.AddComponent<MeshCollider>().sharedMesh = mesh;
                 go.AddComponent<LiberaMalha>().malha = mesh;
                 m.triangulos += kv.Value.pos.Count / 3;
                 yield return null;
@@ -299,6 +358,16 @@ namespace SmartChainCity.Obra
             if (!m.go) yield break;
             m.go.SetActive(true);
             pronto(m);
+        }
+
+        /// <summary>A caixa que segura o avatar no tronco ou na cerca viva, do chão para cima.</summary>
+        static void NovoCorpo(Peca o, Montada m, Vector3 tamanho, float alto)
+        {
+            var go = new GameObject("Corpo " + o.id);
+            go.transform.SetParent(m.go.transform, false);
+            go.transform.localPosition = new Vector3(-o.x, alto - Laje + tamanho.y / 2, o.z);
+            go.transform.localRotation = Quaternion.Euler(0, -o.graus, 0);
+            go.AddComponent<BoxCollider>().size = new Vector3(tamanho.x * o.escala, tamanho.y, tamanho.z);
         }
 
         /// <summary>A malha feita em código não sai da memória sozinha: sai com o objeto dela.</summary>
@@ -372,6 +441,12 @@ namespace SmartChainCity.Obra
         {
             var chave = casa.cores.TryGetValue(nome, out var opcao) && tintas.ContainsKey($"{nome}:{opcao}") ? $"{nome}:{opcao}" : nome;
             if (materiais.TryGetValue(chave, out var m) && m) return m;
+            if (nome == Folhagem)
+            {
+                // Um asset, e não um material feito aqui: é ele que leva o shader do vento para o jogo publicado.
+                m = Resources.Load<Material>("CasaModular/Folhagem");
+                if (m) return materiais[chave] = m;
+            }
             var tinta = tintas.TryGetValue(chave, out var t) ? t : (cor: Color.magenta, textura: null, metros: 1f);
             m = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard")) { name = "casa_" + chave };
             var cor = tinta.cor;
@@ -389,7 +464,7 @@ namespace SmartChainCity.Obra
                     m.mainTextureScale = escala;
                 }
             }
-            m.SetFloat("_Smoothness", nome == "vidro" || nome == "agua" ? 0.9f : nome == "metal" ? 0.6f : 0.15f);
+            m.SetFloat("_Smoothness", nome == "vidro" || nome == "agua" ? 0.9f : nome == "metal" ? 0.6f : nome == "grama" || nome == "terra" ? 0 : 0.15f);
             m.SetFloat("_Metallic", nome == "metal" ? 0.6f : 0);
             if (nome == "vidro")
             {

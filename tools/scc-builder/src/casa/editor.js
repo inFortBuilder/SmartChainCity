@@ -459,7 +459,9 @@ export function abrirEditorDeCasas({
 
   async function exportarGlb() {
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
-    const glb = await new GLTFExporter().parseAsync(montarCasa(estado.casa), { binary: true });
+    const modelo = montarCasa(estado.casa);
+    await texturasProntas(); // sem a imagem carregada, o exportador para com erro
+    const glb = await new GLTFExporter().parseAsync(modelo, { binary: true });
     baixar(`${nomeDeArquivo()}.glb`, new Blob([glb], { type: 'model/gltf-binary' }));
   }
 

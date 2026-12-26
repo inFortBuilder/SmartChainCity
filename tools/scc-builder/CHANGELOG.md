@@ -10,7 +10,7 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 ### Adicionado
 
 - **Casas modulares:** um terceiro modo no mesmo ambiente 3D (`?modo=casa`),
-  para montar uma casa com 61 peças próprias, desenhadas por código e com
+  para montar uma casa com 69 peças próprias, desenhadas por código e com
   texturas CC0: pisos, escada, paredes, telhados, móveis e jardim. Cada peça
   tem preço em THALER, pela mesma tabela das casas do Bairro de Férias, e o
   painel mostra o valor da casa (estrutura, móveis, área externa), a área e o
@@ -27,6 +27,15 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
   recuo ganha contorno (vermelho ou laranja) e impede a compra. "Comprar" mostra o orçamento do world e
   cobra em THALER só depois da confirmação; a casa aparece no lote no jogo, com
   interior. Reformar cobra a diferença mais 100 THALER.
+- **Vegetação realista com vento:** a árvore, o arbusto, a cerca viva, o canteiro
+  e a planta da sala deixaram de ser volumes de cor lisa e são feitos de folhas
+  fotografadas (CC0, Poly Haven). Oito módulos novos na aba Área externa: árvore
+  florida, palmeira, cipreste, hortênsia, capim ornamental, folhagens tropicais,
+  vaso de jardim e gramado. As folhas balançam com o vento no editor (paradas para
+  quem pede menos movimento no sistema) e na cidade, onde o vento aumenta com a
+  chuva. As peças que já existiam mantêm o preço. O chão do lote virou grama, e as
+  casas prontas ganharam jardins com as espécies novas. A imagem das plantas é
+  feita por `bin/folhagem.js`.
 - **"Enviar para a cidade"** no topo do modo Casas: pergunta em qual lote do
   jogador a casa vai ficar (vazio, ou com a casa dele, que é reformada), leva a
   casa e as cercas para lá, mostra o preço e põe a casa no jogo. Sem a entrada do

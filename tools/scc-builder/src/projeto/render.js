@@ -24,13 +24,26 @@ function carregarCeu() {
 }
 
 /** Copia os objetos da cena do editor, sem o que é só da edição (marcas, linhas, luzes de preenchimento). */
-function copiarCena(objetos) {
+export function copiarCena(objetos) {
   const cena = new THREE.Scene();
   for (const o of objetos) {
     const c = o.clone(true);
     const fora = [];
     c.traverse((x) => {
       if (x.userData.semRender || x.isLine || x.isLineLoop || x.isHemisphereLight) fora.push(x);
+      // A folhagem (src/casa/folhagem.js) traz a normal da copa, que o path tracer lê como face de costas e pinta de
+      // preto: aqui a luz é calculada de verdade, e vale a normal da folha. A cópia não toca na do editor.
+      if (x.geometry?.getAttribute('vento')) {
+        x.geometry = x.geometry.clone();
+        x.geometry.computeVertexNormals();
+        // O path tracer junta as malhas com cor de quatro números; com três, os dados se deslocam e parte das plantas
+        // fica com opacidade zero e some.
+        const rgb = x.geometry.getAttribute('color');
+        const rgba = new Float32Array(rgb.count * 4).fill(1);
+        for (let i = 0; i < rgb.count; i++)
+          rgba.set([rgb.getX(i), rgb.getY(i), rgb.getZ(i)], i * 4);
+        x.geometry.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+      }
     });
     for (const x of fora) x.removeFromParent();
     cena.add(c);
@@ -70,6 +83,7 @@ export async function renderizar({ canvas, objetos, camera, noite, aoAvancar }) 
 
   const pt = new WebGLPathTracer(renderer);
   pt.bounces = 6;
+  pt.transmissiveBounces = 20; // recortes vazios que um raio atravessa numa copa
   pt.filteredGlossyFactor = 0.5;
   pt.minSamples = 2;
   pt.fadeDuration = 300;

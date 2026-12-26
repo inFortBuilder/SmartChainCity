@@ -105,7 +105,7 @@ describe('as peças em 3D', () => {
       const g = pecaSolta(p.id, novaCasa().cores).geometry;
       expect(g.getAttribute('position').count, p.id).toBeGreaterThan(0);
       expect(g.getAttribute('position').array.every(Number.isFinite), p.id).toBe(true);
-      if (p.encaixe !== 'livre' || p.id === 'arvore') continue;
+      if (p.encaixe !== 'livre' || /^(arvore|palmeira)/.test(p.id)) continue; // a copa passa do lugar do tronco
       const { min, max } = g.boundingBox;
       expect(max.x - min.x, `${p.id} largura`).toBeLessThanOrEqual(p.medida[0] + 0.21);
       expect(max.z - min.z, `${p.id} fundo`).toBeLessThanOrEqual(p.medida[1] + 0.21);

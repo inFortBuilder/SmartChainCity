@@ -321,7 +321,9 @@ namespace SmartChainCity.Cidade
                 yield return Api.Chamar(Api.World, $"/v1/world/cities/{Api.Cidade}/lots/{p.lote}/house", "GET", null, null, x => r = x);
                 var casa = r != null && r.Ok ? CasaModular.Ler(Json.Em(r.dados, "house.data")) : null;
                 if (casa == null) yield break;
-                yield return CasaModular.Montar(casa, transform, $"{p.rotulo} no lote {p.lote}", y, x => modular = x);
+                // No chão que se vê (10 cm abaixo do nível das ruas, RegiaoCidade.BaseY), e não no nível da calçada: as plantas
+                // e as cercas nascem da grama. O piso de dentro (+20 cm) continua acima do chão em que o avatar pisa.
+                yield return CasaModular.Montar(casa, transform, $"{p.rotulo} no lote {p.lote}", CidadePittsburg.AlturaRuas - 0.09f, x => modular = x);
                 if (modular == null) yield break;
                 tentarDeNovo.Remove(p.id);
                 go = modular.go;
