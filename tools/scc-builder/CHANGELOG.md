@@ -18,8 +18,18 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
   mobiliados em cards, com o valor de compra ou o aluguel por dia, para usar
   como ponto de partida. As paredes viram sozinhas para o lado de fora, e a casa
   aparece inteira ou por andar. Desfazer, JSON `scc.casa/v1`, GLB, render e
-  cópia guardada no navegador. **Ainda não há compra** da casa montada nem
-  construção dela na cidade: os valores são estimativas, e a tela diz isso.
+  cópia guardada no navegador.
+- **Compra da casa montada para um lote:** "Terreno e compra" abre o lote pelo
+  código do jogo (`PIT-005001`) ou pelo número, com as linhas de limite, o recuo
+  e o lado da rua. A casa se acomoda no lote, e o jardim que não cabe muda de
+  lugar ou sai. "Cercar o lote" fecha o terreno com uma passagem na frente, e
+  uma cerca arrastada até a divisa encosta nela. O que está fora do lote ou no
+  recuo ganha contorno (vermelho ou laranja) e impede a compra. "Comprar" mostra o orçamento do world e
+  cobra em THALER só depois da confirmação; a casa aparece no lote no jogo, com
+  interior. Reformar cobra a diferença mais 100 THALER.
+- **Girar em 360° com o mouse** no modo Casas: arraste um lugar vazio, ou ligue o
+  botão "Girar a câmera" (tecla G) para girar com o botão esquerdo em qualquer
+  lugar sem mexer nas peças.
 - **Peças realistas (piloto):** no editor de prédios, a janela dupla e o portão
   de garagem viram persianas de enrolar, a floreira vira uma floreira de madeira,
   e as portas ganham uma luminária ao lado, acesa no modo noite. São modelos CC0

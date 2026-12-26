@@ -2,11 +2,11 @@
  * O modo "Casas modulares" do SCC Builder: montar uma casa com as peças do catálogo, no mesmo ambiente 3D do conversor
  * e do editor de prédios. O valor em THALER acompanha cada peça posta ou tirada.
  *
- * Mouse: o esquerdo põe, escolhe e arrasta; o direito gira a câmera; a roda aproxima. A casa fica guardada neste
- * navegador (localStorage) e vai e volta por arquivo JSON.
+ * Mouse: o esquerdo põe, escolhe e arrasta a peça, e gira a câmera quando começa num lugar vazio; o direito e o do meio
+ * giram sempre; a roda aproxima. Com o botão "Girar a câmera" da barra (tecla G), o esquerdo só gira. A casa fica guardada
+ * neste navegador (localStorage) e vai e volta por arquivo JSON.
  *
- * Ainda não há compra: o valor e o aluguel são estimativas, e a tela diz isso. Comprar a casa montada e vê-la na cidade
- * depende do world e do jogo.
+ * O terreno e a compra ficam em compra.js: com um lote da cidade aberto, as divisas aparecem e a cerca encaixa nelas.
  */
 import * as THREE from 'three';
 
@@ -27,6 +27,8 @@ import {
   resumo,
   tirar,
 } from './casa.js';
+import { abrirCompra } from './compra.js';
+import { ehCerca } from './lote.js';
 import { criarFotografo } from './miniatura.js';
 import { MODELOS } from './modelos.js';
 import {
@@ -48,9 +50,19 @@ const nomeDoAndar = (a) => (a === 0 ? t('Térreo') : t('^1º andar', a));
 
 /**
  * @param {{ renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, orbita: object, raiz: THREE.Group,
- *   ativo: () => boolean, aoMudar: () => void }} ambiente O ambiente 3D do viewer; a cena do editor fica em `raiz`.
+ *   ativo: () => boolean, girando: () => boolean, aoMudar: () => void, aoTrocarLote: (id: number|null) => void }} ambiente
+ *   O ambiente 3D do viewer; a cena do editor fica em `raiz`. `girando`: o botão "Girar a câmera" está ligado.
  */
-export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMudar }) {
+export function abrirEditorDeCasas({
+  renderer,
+  camera,
+  orbita,
+  raiz,
+  ativo,
+  girando,
+  aoMudar,
+  aoTrocarLote,
+}) {
   const tela = renderer.domElement;
 
   // ---------------------------------------------------------------- estado
@@ -85,6 +97,7 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
 
   // As peças nunca mudam por dentro (casa.js cria outras): a foto do antes é rasa.
   const retrato = () => ({ ...estado.casa, cores: { ...estado.casa.cores } });
+  let compra = null; // o painel do terreno; nasce depois da cena
 
   function lembrar(antes) {
     estado.desfazer.push(antes);
@@ -95,6 +108,7 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
   /** Muda a casa, com volta por Ctrl+Z. */
   function mudar(acao) {
     const antes = retrato();
+    estado.casa = { ...estado.casa };
     const r = acao(estado.casa);
     lembrar(antes);
     atualizar();
@@ -210,6 +224,8 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     if (!c) return null;
     const { p, g, virar } = estado.pegando;
     const peca = PECAS.get(p);
+    const divisa = ehCerca(p) && compra.divisa(c.x, c.z);
+    if (divisa) return { p, a: 0, ...divisa };
     if (peca.encaixe === 'parede' && peca.medida === 3) {
       const l = encaixarParede(estado.casa, p, c.x, c.z, estado.andar);
       return { p, a: estado.andar, ...l, g: (l.g + (virar ? 2 : 0)) % 4 };
@@ -218,7 +234,7 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
   }
 
   let gesto = null; // { x, y, tipo: 'por' | 'arrastar' | 'clique', antes, peca, desvio, ultimo }
-  const mesmoPonto = (a, b) => a && b && a.x === b.x && a.z === b.z && a.g === b.g;
+  const mesmoPonto = (a, b) => a && b && a.x === b.x && a.z === b.z && a.g === b.g && a.r === b.r;
 
   function porNaCasa(lugar) {
     const nova = por(estado.casa, lugar);
@@ -227,8 +243,20 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     painelValor();
   }
 
+  // Antes da órbita ver o clique (captura): num lugar vazio, ou com o botão "Girar a câmera", o esquerdo é dela.
+  tela.addEventListener(
+    'pointerdown',
+    (ev) => {
+      if (!ativo() || ev.button !== 0) return;
+      mirar(ev);
+      const gira = girando() || (!estado.pegando && !pecaSob());
+      orbita.mouseButtons.LEFT = gira ? THREE.MOUSE.ROTATE : null;
+    },
+    true
+  );
+
   tela.addEventListener('pointerdown', (ev) => {
-    if (!ativo() || ev.button !== 0) return;
+    if (!ativo() || ev.button !== 0 || girando()) return;
     mirar(ev);
     gesto = { x: ev.clientX, y: ev.clientY, tipo: 'clique', antes: retrato() };
     if (estado.pegando) {
@@ -247,8 +275,13 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
 
   tela.addEventListener('pointermove', (ev) => {
     if (!ativo()) return;
+    if (girando()) {
+      tela.style.cursor = ev.buttons ? 'grabbing' : 'grab';
+      return mostrarFantasma(null);
+    }
     mirar(ev);
     if (estado.pegando) {
+      tela.style.cursor = '';
       const lugar = lugarDaPegando();
       mostrarFantasma(lugar);
       // Com o botão apertado, piso, parede e cerca saem em fileira; o móvel é um por clique.
@@ -270,21 +303,27 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     const c = gesto.tipo === 'arrastar' && gesto.desvio && noPiso(gesto.peca.a);
     if (!c) return;
     const { p, a, g } = gesto.peca;
-    gesto.ultimo = { p, a, g, ...encaixar(p, c.x + gesto.desvio.x, c.z + gesto.desvio.z, g) };
+    const [x, z] = [c.x + gesto.desvio.x, c.z + gesto.desvio.z];
+    const divisa = ehCerca(p) && compra.divisa(x, z);
+    gesto.ultimo = { p, a, g, ...(divisa || encaixar(p, x, z, g)) };
     mostrarFantasma(gesto.ultimo);
   });
 
   function soltar(ev) {
     if (!gesto || ev.button !== 0) return;
-    const { tipo, antes, peca, ultimo } = gesto;
+    const { tipo, antes, peca, ultimo, x: gestoX, y: gestoY } = gesto;
     gesto = null;
     if (tipo === 'por') {
       if (estado.casa.pecas !== antes.pecas) lembrar(antes);
       atualizar();
     } else if (tipo === 'arrastar') {
       mostrarFantasma(null);
-      if (ultimo && !mesmoPonto(ultimo, peca)) moverPeca(peca, ultimo);
-    } else if (ativo()) escolher(peca);
+      // Sem o r e o l de antes: a cerca que sai da divisa volta para a grade.
+      if (ultimo && !mesmoPonto(ultimo, peca))
+        moverPeca(peca, { r: undefined, l: undefined, ...ultimo });
+    } else if (ativo() && (peca || Math.hypot(ev.clientX - gestoX, ev.clientY - gestoY) < 5)) {
+      escolher(peca); // o clique parado num lugar vazio solta a escolha; o arrasto girou a câmera
+    }
   }
   tela.addEventListener('pointerup', soltar);
   tela.addEventListener('pointercancel', () => {
@@ -335,7 +374,8 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
       estado.pegando.g = (estado.pegando.g + 1) % 4;
       estado.pegando.virar = !estado.pegando.virar;
       if (fantasma) mostrarFantasma(lugarDaPegando());
-    } else if (estado.sel) moverPeca(estado.sel, { g: (estado.sel.g + 1) % 4 });
+    } else if (estado.sel && estado.sel.r === undefined)
+      moverPeca(estado.sel, { g: (estado.sel.g + 1) % 4 });
   }
 
   function apagar() {
@@ -366,11 +406,11 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     estado.sel = null;
     estado.pegando = null;
     mostrarFantasma(null);
-    mudar(() => (estado.casa = casa));
+    mudar(() => (estado.casa = compra.adotar(casa)));
     verAndar(0, true);
     painelBiblioteca();
     enquadrar();
-    avisar(aviso);
+    avisar(compra.avisoDoJardim() ?? aviso);
   }
 
   // ---------------------------------------------------------------- arquivos e render
@@ -527,9 +567,9 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
         })
     );
     el('casa-dica').textContent = estado.pegando
-      ? t('Clique na casa para pôr. R gira, Esc solta a peça.')
+      ? t('Clique na casa para pôr. R gira a peça, Esc solta. O botão direito gira a câmera.')
       : t(
-          'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar.'
+          'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar. Arraste um lugar vazio para girar a câmera.'
         );
   }
 
@@ -653,6 +693,7 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     painelPeca();
     painelAndares();
     painelCores();
+    compra.atualizar();
   }
 
   // ---------------------------------------------------------------- câmera
@@ -661,13 +702,21 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     if (caixa.isEmpty()) caixa.set(new THREE.Vector3(-5, 0, -5), new THREE.Vector3(5, 3, 5));
     const meio = caixa.getCenter(new THREE.Vector3());
     const raioDaCaixa = caixa.getSize(new THREE.Vector3()).length() / 2;
-    const longe = (raioDaCaixa * folga) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // Na tela mais alta que larga, quem corta é a largura.
+    const abertura =
+      Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(1, camera.aspect);
+    const longe = (raioDaCaixa * folga) / abertura;
     orbita.target.copy(meio);
     camera.position.set(0.55, 0.6, 1).normalize().multiplyScalar(longe).add(meio);
     camera.lookAt(meio);
   }
 
-  const enquadrar = () => enquadrarCaixa(new THREE.Box3().setFromObject(casa3d), 0.85);
+  function enquadrar() {
+    const caixa = new THREE.Box3().setFromObject(casa3d);
+    const lote = compra.contorno();
+    if (lote) caixa.union(new THREE.Box3().setFromObject(lote));
+    enquadrarCaixa(caixa, 0.85);
+  }
 
   // ---------------------------------------------------------------- ligações
 
@@ -736,6 +785,7 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     }
     if (ev.key === 'Escape') {
       if (!el('render').hidden) return fecharRender();
+      if (!el('casa-compra').hidden) return (el('casa-compra').hidden = true);
       if (!el('casa-modelos').hidden) return fecharModelos();
       if (estado.pegando) return pegar(estado.pegando.p);
       return escolher(null);
@@ -743,7 +793,12 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     if (tecla === 'r') return girarTudo();
     if (ev.key === 'Delete' || ev.key === 'Backspace') return apagar();
     const seta = SETAS[ev.key];
-    if (seta && estado.sel) {
+    // Sem peça escolhida, as setas levam a casa inteira pelo lote.
+    if (seta && !estado.sel && compra.aberto()) {
+      ev.preventDefault();
+      return compra.mover(seta[0] * 3, seta[1] * 3);
+    }
+    if (seta && estado.sel && estado.sel.r === undefined) {
       ev.preventDefault();
       const { encaixe } = PECAS.get(estado.sel.p);
       const passo = encaixe === 'livre' ? PASSO_LIVRE : 3;
@@ -754,6 +809,18 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
     }
   });
 
+  compra = abrirCompra({
+    raiz,
+    casa: () => estado.casa,
+    mudar: (acao) => {
+      estado.sel = null;
+      mudar(acao);
+    },
+    trocar: abrirCasa,
+    enquadrar,
+    avisar,
+    aoTrocarLote,
+  });
   atualizar();
   painelBiblioteca();
   // As texturas chegam depois da primeira foto: tira as fotos de novo com elas.
@@ -766,6 +833,8 @@ export function abrirEditorDeCasas({ renderer, camera, orbita, raiz, ativo, aoMu
   return {
     ceu,
     prontas,
+    abrirLote: compra.abrir,
+    lote: () => (compra.aberto() ? estado.casa.planta.lote : null),
     abrirModelos,
     enquadrar,
     enquadrarSelecao: () => (estado.sel ? enquadrarCaixa(caixaDa(estado.sel), 1.8) : enquadrar()),

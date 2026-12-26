@@ -486,6 +486,9 @@
 
           <div style="width: 1px; height: 24px; background: var(--border-color); margin: 0 4px;"></div>
 
+          <button id="girar-camera" class="so-edicao tool-btn" title="Girar a câmera: arraste com o botão esquerdo (tecla G)" aria-label="Girar a câmera" aria-pressed="false" data-t-title="Girar a câmera: arraste com o botão esquerdo (tecla G)" data-t-aria="Girar a câmera">
+            <i data-lucide="rotate-3d" aria-hidden="true"></i>
+          </button>
           <button id="zoom-out" class="tool-btn" title="Afastar (tecla −)" aria-label="Afastar" data-t-title="Afastar (tecla −)" data-t-aria="Afastar">
             <i data-lucide="zoom-out" aria-hidden="true"></i>
           </button>
@@ -528,9 +531,40 @@
           <h3 data-t="Valor estimado">Valor estimado</h3>
           <p id="casa-total" class="casa-total"></p>
           <ul id="casa-valores" class="casa-valores"></ul>
-          <p class="info fraco" data-t="É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.">
-            É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.
+          <h3 data-t="Terreno e compra">Terreno e compra</h3>
+          <p id="casa-lote-entrar" class="info fraco" data-t="Digite o número de um lote para ver as divisas. Para comprar, abra o SCC Builder pelo celular do jogo.">
+            Digite o número de um lote para ver as divisas. Para comprar, abra o SCC Builder pelo celular do jogo.
           </p>
+          <select id="casa-meus-lotes" aria-label="Meus lotes" data-t-aria="Meus lotes" hidden></select>
+          <div class="linha">
+            <label for="casa-lote-numero" data-t="Lote">Lote</label><input id="casa-lote-numero" type="text" maxlength="12" placeholder="PIT-005001" autocomplete="off" />
+            <button id="casa-lote-abrir" class="btn" type="button" data-t="Abrir">Abrir</button>
+          </div>
+          <div id="casa-lote-aberto" hidden>
+            <p id="casa-lote-info" class="info"></p>
+            <div class="botoes">
+              <button id="casa-lote-esquerda" class="btn" type="button" title="Levar a casa 3 m para a esquerda" data-t-title="Levar a casa 3 m para a esquerda" aria-label="Levar a casa 3 m para a esquerda" data-t-aria="Levar a casa 3 m para a esquerda">←</button>
+              <button id="casa-lote-tras-3" class="btn" type="button" title="Levar a casa 3 m para trás" data-t-title="Levar a casa 3 m para trás" aria-label="Levar a casa 3 m para trás" data-t-aria="Levar a casa 3 m para trás">↑</button>
+              <button id="casa-lote-frente-3" class="btn" type="button" title="Levar a casa 3 m para a frente" data-t-title="Levar a casa 3 m para a frente" aria-label="Levar a casa 3 m para a frente" data-t-aria="Levar a casa 3 m para a frente">↓</button>
+              <button id="casa-lote-direita" class="btn" type="button" title="Levar a casa 3 m para a direita" data-t-title="Levar a casa 3 m para a direita" aria-label="Levar a casa 3 m para a direita" data-t-aria="Levar a casa 3 m para a direita">→</button>
+              <button id="casa-lote-virar" class="btn" type="button" title="Girar a casa 90°" data-t-title="Girar a casa 90°" aria-label="Girar a casa 90°" data-t-aria="Girar a casa 90°">⟳</button>
+              <button id="casa-lote-frente" class="btn" type="button" title="Escolher outro lado do lote como frente" data-t-title="Escolher outro lado do lote como frente" data-t="Trocar a frente">Trocar a frente</button>
+            </div>
+            <div class="linha">
+              <label for="casa-lote-cerca" data-t="Cercas">Cercas</label>
+              <select id="casa-lote-cerca">
+                <option value="cerca" data-t="Cerca branca">Cerca branca</option>
+                <option value="cerca_viva" data-t="Cerca viva">Cerca viva</option>
+              </select>
+            </div>
+            <div class="botoes">
+              <button id="casa-lote-cercar" class="btn" type="button" data-t="Cercar o lote">Cercar o lote</button>
+              <button id="casa-lote-sem-cerca" class="btn" type="button" data-t="Tirar as cercas">Tirar as cercas</button>
+            </div>
+            <ul id="casa-lote-avisos" class="casa-avisos"></ul>
+            <button id="casa-comprar" class="btn btn-primary" type="button" disabled></button>
+          </div>
+          <button id="casa-lote-tirar" class="btn" type="button" data-t="Fechar o lote" hidden>Fechar o lote</button>
           <div id="casa-peca" hidden>
             <h3 data-t="Peça escolhida">Peça escolhida</h3>
             <p id="casa-peca-nome" class="info"></p>
@@ -991,6 +1025,16 @@ echo "Converted GLB URL: " . $result['output_url'];
       </div>
     </div>
 
+    <div id="casa-compra" class="modal casa-modelos" role="dialog" aria-modal="true" aria-labelledby="casa-compra-titulo" hidden>
+      <div class="caixa glass">
+        <h3 id="casa-compra-titulo"></h3>
+        <p id="casa-compra-texto" class="info"></p>
+        <div class="botoes">
+          <button id="casa-compra-sim" class="btn btn-primary" type="button" data-t="Comprar">Comprar</button>
+          <button id="casa-compra-nao" class="btn" type="button" data-t="Cancelar">Cancelar</button>
+        </div>
+      </div>
+    </div>
     <div id="casa-modelos" class="modal casa-modelos" role="dialog" aria-modal="true" aria-labelledby="casa-modelos-titulo" hidden>
       <div class="glass caixa galeria">
         <div class="casa-modelos-topo">
@@ -1000,9 +1044,9 @@ echo "Converted GLB URL: " . $result['output_url'];
             <button id="casa-ver-alugar" class="btn" type="button" data-t="Alugar">Alugar</button>
           </div>
         </div>
-        <p class="info fraco" data-t="Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.">
-          Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do
-          Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.
+        <p class="info fraco" data-t="Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.">
+          Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel
+          por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.
         </p>
         <div id="casa-cards" class="casa-cards"></div>
         <div class="botoes">

@@ -85,7 +85,7 @@ export interface ProjectStore {
   /** Projetos vigentes nestes lotes (o mapa desenha as casas de um bairro). */
   activeIn(city: string, lotIds: number[]): Promise<LotProject[]>;
   /** Galeria (fase 4): os projetos vigentes da cidade, do mais recente; `before` pagina pela data da obra. */
-  listActive(city: string, limit: number, before?: Date): Promise<LotProject[]>;
+  listActive(city: string, limit: number, before?: Date, exceptKit?: string): Promise<LotProject[]>;
   /** Abre a obra com a próxima versão; `work_in_progress` (409) se o lote já tem uma pendente. */
   beginBuild(p: Omit<LotProject, 'version'>): Promise<LotProject>;
   dropPending(id: string): Promise<void>;
@@ -366,13 +366,14 @@ export async function afterSettledProject(
 
 /**
  * Obras pendentes há mais de 1 minuto: cobra de novo (mesmas chaves) e ativa. Devolve quantas resolveu.
- * `onActivated` termina o que vem depois (o prédio do projeto).
+ * `onActivated` termina o que vem depois (o prédio do projeto, a casa modular); `onDropped` desfaz a obra sem THALER.
  */
 export async function settleProjects(
   store: ProjectStore,
   payments: ProjectPayments,
   now: Date,
   onActivated: (p: LotProject) => Promise<void> = async () => {},
+  onDropped: (p: LotProject) => Promise<void> = async () => {},
 ): Promise<number> {
   let n = 0;
   for (const p of await store.stalePending(new Date(now.getTime() - 60_000), 50)) {
@@ -380,7 +381,10 @@ export async function settleProjects(
     if (r.ok) {
       await onActivated(r.project);
       n++;
-    } else if (r.settled) n++;
+    } else if (r.settled) {
+      await onDropped(p);
+      n++;
+    }
   }
   return n;
 }

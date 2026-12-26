@@ -58,11 +58,11 @@ export class PostgresProjectStore implements ProjectStore {
     return rows.map(toProject);
   }
 
-  async listActive(city: string, limit: number, before?: Date) {
+  async listActive(city: string, limit: number, before?: Date, exceptKit?: string) {
     const rows = await this.db
       .select()
       .from(t)
-      .where(and(eq(t.city, city), eq(t.status, 'active'), isNotNull(t.activatedAt), before ? lt(t.activatedAt, before) : undefined))
+      .where(and(eq(t.city, city), eq(t.status, 'active'), isNotNull(t.activatedAt), before ? lt(t.activatedAt, before) : undefined, exceptKit ? ne(t.kit, exceptKit) : undefined))
       .orderBy(desc(t.activatedAt), desc(t.id))
       .limit(limit);
     return rows.map(toProject);

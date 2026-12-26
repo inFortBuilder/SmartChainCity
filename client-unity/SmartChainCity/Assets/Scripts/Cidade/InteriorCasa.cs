@@ -22,7 +22,7 @@
 // (o dono com "(dono)"), andando, parado ou sentado. O painel "Aqui dentro" tem o chat de quem está na casa.
 //
 // O interior dos prédios dos jogadores (saguão, elevador, corredor e apartamentos) é a outra parte desta classe, no
-// InteriorPredio.cs.
+// InteriorPredio.cs. A casa modular, montada pelo dono no SCC Builder, é a do InteriorModular.cs.
 //
 // PREMISSAS (as da web): alturas dos andares tiradas da fachada; a mesma planta para a T1, a T2 e a T3; o alcance do E
 // de 0,8 m (no espaço do modelo).
@@ -154,6 +154,7 @@ namespace SmartChainCity.Cidade
             public Vector2 assento, face;
             public int horas;
             public Unidade unidade; // no prédio: de quem é a porta, a cama, a geladeira (InteriorPredio.cs)
+            public SmartChainCity.Obra.CasaModular.Peca saida; // na casa modular: a porta por onde se sai
             public Func<bool> vale; // o ponto só aparece quando vale (nulo: sempre)
         }
 
@@ -214,11 +215,13 @@ namespace SmartChainCity.Cidade
         /// Entra na casa ou no prédio (depois de o world liberar a visita). `papel`: owner, tenant ou guest. `dados`: o
         /// `building` da visita (os andares e as unidades); nulo na casa.
         /// </summary>
-        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora, int lote, object dados = null)
+        public void Entrar(string papel, string titulo, Vector3 portaFora, float yawFora, int lote, object dados = null,
+            SmartChainCity.Obra.CasaModular.Montada casaModular = null, SmartChainCity.Obra.CasaModular.Peca entrada = null)
         {
             if (!streetView || !streetView.jogador || Dentro) return;
             this.lote = lote;
-            if (dados != null) PrepararPredio(dados);
+            if (casaModular != null) PrepararModular(casaModular, entrada);
+            else if (dados != null) PrepararPredio(dados);
             else PrepararCasa();
             OcuparTela();
             this.papel = papel;
@@ -231,9 +234,11 @@ namespace SmartChainCity.Cidade
             uso = null;
             distAntes = streetView.distancia;
             pitchAntes = streetView.pitch;
-            Teleportar(streetView.jogador, predio != null ? Mundo(0, Niveis[0] + 0.05f, 4.8f) : Mundo(Entrada.x, Niveis[0] + 0.05f, Entrada.y));
-            streetView.jogador.transform.rotation = Quaternion.Euler(0, 180f, 0);
-            streetView.yaw = 180f; // para dentro da casa é o −z do modelo
+            Teleportar(streetView.jogador, modular != null ? JuntoDaPorta(entrada, -1, 0.7f) : predio != null ? Mundo(0, Niveis[0] + 0.05f, 4.8f) : Mundo(Entrada.x, Niveis[0] + 0.05f, Entrada.y));
+            // Para dentro da casa é o −z do modelo; na modular, as costas da porta.
+            var paraDentro = modular != null ? YawDe(entrada.Rumo(0, -1)) : 180f;
+            streetView.jogador.transform.rotation = Quaternion.Euler(0, paraDentro, 0);
+            streetView.yaw = paraDentro;
             streetView.distancia = 3f;
             streetView.pitch = 18f;
             if (predio != null) Avisar(BoasVindas(), 6f);
@@ -289,21 +294,25 @@ namespace SmartChainCity.Cidade
         }
 
         /// <summary>Sai para a porta, do lado de fora, de frente para a rua.</summary>
-        public void Sair()
+        public void Sair() => Sair(true);
+
+        /// <summary>`levar`: põe o avatar na porta. Na casa modular ele pode já estar do lado de fora.</summary>
+        void Sair(bool levar)
         {
             if (!Dentro) return;
             Levantar();
             Dentro = false;
             uso = null;
             PainelAberto = false;
-            if (raiz) raiz.gameObject.SetActive(false);
+            if (raiz && modular == null) raiz.gameObject.SetActive(false);
             if (sala) sala.Sair();
             foreach (var v in visitantes.Values) if (v.avatar) Destroy(v.avatar);
             visitantes.Clear();
             textoChat = "";
             lote = -1;
             DesmontarPredio();
-            if (streetView && streetView.jogador && streetView.Ativo)
+            DesmontarModular();
+            if (levar && streetView && streetView.jogador && streetView.Ativo)
             {
                 Teleportar(streetView.jogador, portaFora + Vector3.up * 0.1f);
                 streetView.jogador.transform.rotation = Quaternion.Euler(0, yawFora, 0);
@@ -331,7 +340,13 @@ namespace SmartChainCity.Cidade
         /// <summary>O andar para a sala: na casa, pela altura; no prédio, o do elevador (só existe um de cada vez).</summary>
         int NivelAqui(float y) => predio != null ? andarPredio : NivelDe(y);
 
-        static int NivelDe(float y) => y >= Niveis[2] - 0.35f ? 2 : y >= Niveis[1] - 0.35f ? 1 : 0;
+        int NivelDe(float y)
+        {
+            var n = Nv;
+            var l = n.Length - 1;
+            while (l > 0 && y < n[l] - 0.35f) l--;
+            return l;
+        }
 
         // ------------------------------------------------------------ a cada quadro
 
@@ -375,8 +390,10 @@ namespace SmartChainCity.Cidade
             var m = new Vector2(-local.x, local.z);
             Andar = NivelAqui(local.y);
             if (predio != null) NoPredioCadaQuadro(m);
+            if (modular != null) NaModularCadaQuadro(m, local.y);
+            if (!Dentro) return;
             perto = null;
-            var melhor = Alcance;
+            var melhor = Alcance * Escala / Esc; // o mesmo alcance em metros nas duas escalas
             foreach (var p in pontos)
             {
                 if (p.nivel != (predio != null ? 0 : Andar) || (p.vale != null && !p.vale())) continue;
@@ -397,7 +414,7 @@ namespace SmartChainCity.Cidade
             if (!Dentro || !raiz || !streetView || !streetView.jogador) return null;
             var j = streetView.jogador;
             var l = raiz.InverseTransformPoint(j.transform.position);
-            var rot = Mathf.Repeat(-j.transform.eulerAngles.y * Mathf.Deg2Rad + Mathf.PI, Mathf.PI * 2) - Mathf.PI;
+            var rot = Mathf.Repeat((Giro - j.transform.eulerAngles.y) * Mathf.Deg2Rad + Mathf.PI, Mathf.PI * 2) - Mathf.PI;
             return new Dictionary<string, object>
             {
                 ["x"] = Math.Round(-l.x, 2), ["z"] = Math.Round(l.z, 2), ["rot"] = Math.Round(rot, 3), ["level"] = NivelAqui(l.y),
@@ -423,7 +440,7 @@ namespace SmartChainCity.Cidade
                 v.alvo = alvo;
                 v.rotAlvo = (float)Json.Numero(p, "rot");
                 v.pose = Json.Texto(p, "pose", "idle");
-                v.nivel = Mathf.Clamp((int)Json.Numero(p, "level"), 0, predio != null ? 255 : Niveis.Length - 1);
+                v.nivel = Mathf.Clamp((int)Json.Numero(p, "level"), 0, predio != null ? 255 : Nv.Length - 1);
             }
             foreach (var id in visitantes.Keys.Where(k => !vivos.Contains(k)).ToList())
             {
@@ -456,14 +473,14 @@ namespace SmartChainCity.Cidade
                 if (!aparece) continue;
                 var nivel = predio != null ? 0 : v.nivel;
                 // O chão: o do andar, ou o degrau da escada (o raio de cima do andar para baixo).
-                var y = Niveis[nivel];
+                var y = Nv[nivel];
                 if (v.pose != "sit")
                 {
-                    var de = Mundo(v.pos.x, Niveis[nivel] + 1.2f, v.pos.y);
-                    if (Physics.Raycast(de, Vector3.down, out var hit, 2.4f * Escala, ~0, QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(raiz))
+                    var de = Mundo(v.pos.x, Nv[nivel] + 1.2f, v.pos.y);
+                    if (Physics.Raycast(de, Vector3.down, out var hit, 2.4f * Esc, ~0, QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(raiz))
                         y = raiz.InverseTransformPoint(hit.point).y;
                 }
-                v.avatar.transform.SetPositionAndRotation(Mundo(v.pos.x, y, v.pos.y), Quaternion.Euler(0, -v.rot * Mathf.Rad2Deg, 0));
+                v.avatar.transform.SetPositionAndRotation(Mundo(v.pos.x, y, v.pos.y), Quaternion.Euler(0, Giro - v.rot * Mathf.Rad2Deg, 0));
                 var clipe = v.pose == "sit" ? "Sitting_Idle_Loop" : v.pose == "run" ? "Jog_Fwd_Loop" : v.pose == "walk" || gap > 0.15f ? "Walk_Loop" : "Idle_Loop";
                 if (v.anim != null && v.clipe != clipe && v.anim[clipe] != null)
                 {
@@ -493,7 +510,7 @@ namespace SmartChainCity.Cidade
             if (gltfAvatar == null || !visitantes.ContainsValue(v) || !raiz) { v.carregando = false; yield break; }
             var go = new GameObject($"Visitante {v.nome}");
             go.transform.SetParent(raiz, true);
-            go.transform.localScale = Vector3.one / Escala; // o avatar no tamanho de verdade, dentro da casa escalada
+            go.transform.localScale = Vector3.one / Esc; // o avatar no tamanho de verdade, dentro da casa escalada
             var inst = gltfAvatar.InstantiateMainSceneAsync(go.transform);
             while (!inst.IsCompleted) yield return null;
             v.carregando = false;
@@ -518,6 +535,11 @@ namespace SmartChainCity.Cidade
             switch (p.acao)
             {
                 case "sair":
+                    if (p.saida != null)
+                    {
+                        portaFora = JuntoDaPorta(p.saida, 1, 1.2f);
+                        yawFora = YawDe(p.saida.Rumo(0, 1));
+                    }
                     Sair();
                     return;
                 case "elevador":
@@ -528,7 +550,7 @@ namespace SmartChainCity.Cidade
                 case "porta":
                     if (p.acao == "unidade" && !PodeAbrir(p.unidade)) return;
                     // A porta não fecha com o avatar no vão.
-                    if (p.porta.aberta && Vector3.Distance(streetView.jogador.transform.position, p.porta.pivo.position) < 0.9f * Escala && NoVao(p.porta))
+                    if (p.porta.aberta && Vector3.Distance(streetView.jogador.transform.position, p.porta.pivo.position) < 1.1f * Esc && NoVao(p.porta))
                     {
                         Avisar("Saia do vão para fechar a porta.");
                         return;
@@ -561,9 +583,9 @@ namespace SmartChainCity.Cidade
             var j = streetView.jogador;
             sentado = p;
             j.Preso = true;
-            Teleportar(j, Mundo(p.assento.x, Niveis[p.nivel], p.assento.y));
+            Teleportar(j, Mundo(p.assento.x, Nv[p.nivel], p.assento.y));
             // Rumo do modelo (fx, fz) → yaw do Unity (o x troca de sinal).
-            j.transform.rotation = Quaternion.Euler(0, Mathf.Atan2(-p.face.x, p.face.y) * Mathf.Rad2Deg, 0);
+            j.transform.rotation = Quaternion.Euler(0, YawDe(p.face), 0);
             j.Tocar("Sitting_Idle_Loop", false, 0.3f);
         }
 
@@ -574,7 +596,7 @@ namespace SmartChainCity.Cidade
             var p = sentado;
             sentado = null;
             if (!j) return;
-            Teleportar(j, Mundo(p.xz.x, Niveis[p.nivel] + 0.05f, p.xz.y));
+            Teleportar(j, Mundo(p.xz.x, Nv[p.nivel] + 0.05f, p.xz.y));
             j.transform.rotation = Quaternion.Euler(0, j.transform.eulerAngles.y, 0);
             j.Preso = false;
             j.Tocar("Idle_Loop");

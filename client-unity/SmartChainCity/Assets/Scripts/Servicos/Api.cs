@@ -19,6 +19,8 @@ namespace SmartChainCity.Servicos
         public static string Realtime = "http://127.0.0.1:8050";
         /// <summary>O site (o mapa web), onde fica a página da carteira no PC (carteira-unity.html).</summary>
         public static string Site = "http://localhost:8081";
+        /// <summary>O SCC Builder, onde o dono do lote monta e compra a casa. Sem parâmetro na URL: o endereço leva a sessão junto.</summary>
+        public static string Construtor = "http://localhost:5173/scc-builder/";
         public const string Cidade = "pittsburg";
 
         static bool lidos;

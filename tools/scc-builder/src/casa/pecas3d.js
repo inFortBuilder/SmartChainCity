@@ -753,6 +753,44 @@ function geometriaDe(id, pontas = null) {
   return geometrias.get(chave);
 }
 
+/** As peças desenhadas, para o bin/casa-kit.js levar ao world e ao jogo. O telhado sai com as quatro combinações de pontas. */
+export function desenhosParaExportar() {
+  const com = (id, pontas) => {
+    const { g, grupos } = geometriaDe(id, pontas);
+    const chave = pontas ? `${id}:${+pontas.esq}${+pontas.dir}` : id;
+    return {
+      id: chave,
+      grupos,
+      pos: [...g.getAttribute('position').array],
+      uv: [...g.getAttribute('uv').array],
+    };
+  };
+  const pontas = [false, true].flatMap((esq) => [false, true].map((dir) => ({ esq, dir })));
+  return [
+    ...[...PECAS.keys()].flatMap((id) =>
+      ehTelhado(id) ? pontas.map((p) => com(id, p)) : [com(id, null)]
+    ),
+    com('quina', null),
+  ];
+}
+
+/** A cor e a textura de cada material, e as opções dos quatro acabamentos. */
+export function materiaisParaExportar() {
+  const de = (o) => ({
+    cor: o.cor,
+    textura: o.textura ?? o.desenho ?? null,
+    metros: o.metros ?? 1,
+  });
+  return {
+    ...Object.fromEntries(
+      Object.entries(CORES).map(([k, cor]) => [k, de({ cor, ...TEXTURAS[k] })])
+    ),
+    ...Object.fromEntries(
+      Object.entries(ACABAMENTOS).flatMap(([k, v]) => v.map((o) => [`${k}:${o.id}`, de(o)]))
+    ),
+  };
+}
+
 const ehTelhado = (id) => id.startsWith('telhado');
 
 /** Uma peça sozinha: a amostra do card e o fantasma que segue o mouse. */
@@ -771,7 +809,8 @@ export const alturaDo = (andar) => LAJE + andar * ANDAR;
 
 export function colocar(o, peca) {
   o.position.set(peca.x, alturaDo(peca.a), peca.z);
-  o.rotation.y = (peca.g * Math.PI) / 2;
+  o.rotation.y = peca.r === undefined ? (peca.g * Math.PI) / 2 : (peca.r * Math.PI) / 180;
+  o.scale.x = peca.l ? peca.l / GRADE : 1;
   return o;
 }
 
@@ -781,6 +820,14 @@ export function girar([x, z], g) {
   if (g === 2) return [-x, -z];
   if (g === 3) return [-z, x];
   return [x, z];
+}
+
+/** O mesmo giro para a cerca da divisa, que tem rumo em graus e comprimento próprio. */
+function girarPeca(ponto, peca, medida = 1) {
+  if (peca.r === undefined) return girar(ponto, peca.g);
+  const [s, c] = [Math.sin((peca.r * Math.PI) / 180), Math.cos((peca.r * Math.PI) / 180)];
+  const x = ponto[0] * medida;
+  return [x * c + ponto[1] * s, ponto[1] * c - x * s];
 }
 
 const lugarDe = (x, z, a) => `${x}/${z}/${a}`;
@@ -852,9 +899,10 @@ export function montarCasa(casa, ate = Infinity) {
     for (const { peca, g, grupo } of pedacos) {
       const [p0, n0, uv0] = ['position', 'normal', 'uv'].map((k) => g.getAttribute(k).array);
       const y = alturaDo(peca.a);
+      const medida = peca.l ? peca.l / GRADE : 1;
       for (let v = grupo.inicio; v < grupo.inicio + grupo.quantos; v++, i++) {
-        const [px, pz] = girar([p0[v * 3], p0[v * 3 + 2]], peca.g);
-        const [nx, nz] = girar([n0[v * 3], n0[v * 3 + 2]], peca.g);
+        const [px, pz] = girarPeca([p0[v * 3], p0[v * 3 + 2]], peca, medida);
+        const [nx, nz] = girarPeca([n0[v * 3], n0[v * 3 + 2]], peca);
         pos.set([px + peca.x, p0[v * 3 + 1] + y, pz + peca.z], i * 3);
         nor.set([nx, n0[v * 3 + 1], nz], i * 3);
         uv.set([uv0[v * 2], uv0[v * 2 + 1]], i * 2);

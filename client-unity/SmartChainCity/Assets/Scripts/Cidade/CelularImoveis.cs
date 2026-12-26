@@ -109,7 +109,7 @@ namespace SmartChainCity.Cidade
             var w = a.width - 28;
             var y = a.y + 10;
 
-            GUI.Label(new Rect(x, y, w - 84, 20), $"{i.rotulo} · nível {i.nivel}", new GUIStyle(negrito) { fontSize = 14 });
+            GUI.Label(new Rect(x, y, w - 84, 20), i.tipo == "modular" ? i.rotulo : $"{i.rotulo} · nível {i.nivel}", new GUIStyle(negrito) { fontSize = 14 });
             var (selo, cor) = i.fase == "building" ? ("EM OBRA", AzulImposto) : !i.Pronto ? ("PAGANDO", LaranjaImposto)
                 : i.alugadaAte != null ? ("ALUGADA", AzulImposto) : i.regular ? ("REGULAR", VerdeImposto) : ("IRREGULAR", LaranjaImposto);
             Pilula(new Rect(a.xMax - 94, y + 1, 80, 18), selo, cor);
@@ -126,8 +126,13 @@ namespace SmartChainCity.Cidade
                 return FimDoCartao(a, i.id, y + 24);
             }
 
-            // A renda por dia: só nas casas (os negócios de lazer e o hotel recebem dos clientes).
-            if (i.casa)
+            if (i.tipo == "modular")
+            {
+                if (Toque(new Rect(x, y, w, 28), "Reformar no SCC Builder", new GUIStyle(botao) { fontSize = 12 })) MontarCasa(i.lote);
+                y += 36;
+            }
+            // A renda por dia: só nas casas (os negócios de lazer e o hotel recebem dos clientes; a modular rende o aluguel).
+            else if (i.casa)
             {
                 GUI.Label(new Rect(x, y, w, 18), i.produz ? $"Rende {Fazenda.Br(i.rendaDia * (decimal)i.fator)} THALER por dia" : "Parada: repare para voltar a render",
                     new GUIStyle(texto) { fontSize = 12, normal = { textColor = i.produz ? Color.white : VermelhoImposto } });
@@ -226,6 +231,17 @@ namespace SmartChainCity.Cidade
             return y + 32;
         }
 
+        /// <summary>
+        /// Abre o SCC Builder no lote, com a sessão do jogo no fragmento da URL (não vai para o servidor nem para o registro
+        /// dele; a página o tira do endereço ao abrir).
+        /// </summary>
+        void MontarCasa(int lote)
+        {
+            if (!sessao || !sessao.Logado) return;
+            if (Sessao.AbrirNavegador) Application.OpenURL($"{Api.Construtor}?modo=casa&lote={lote}#token={UnityEngine.Networking.UnityWebRequest.EscapeURL(sessao.Token)}");
+            imoveis.Mensagem = "O SCC Builder abriu no navegador. Monte a casa, cerque o lote e compre por lá.";
+        }
+
         float CartaoTerreno(Rect a, MeusImoveis.Terreno t, GUIStyle pequeno)
         {
             var g = imoveis;
@@ -237,6 +253,14 @@ namespace SmartChainCity.Cidade
             GUI.Label(new Rect(x, y, w - 84, 18), CodigoLote(t.lote), new GUIStyle(texto) { fontStyle = FontStyle.Bold, fontSize = 13 });
             if (Toque(new Rect(a.xMax - 98, y - 1, 84, 20), "Ver no mapa", new GUIStyle(azul) { fontSize = 11, alignment = TextAnchor.MiddleRight })) VerLoteNoMapa(t.lote);
             y += 24;
+            if (t.zona == "residential" || t.zona == "mixed")
+            {
+                GUI.Label(new Rect(x, y, w, 18), "Casa modular", new GUIStyle(texto) { fontSize = 13 });
+                GUI.Label(new Rect(x, y + 17, w, 16), "você monta peça por peça · pronta na hora", pequeno);
+                y += 36;
+                if (Toque(new Rect(x, y, w, 28), "Montar no SCC Builder", new GUIStyle(botao) { fontSize = 12 })) MontarCasa(t.lote);
+                y += 34;
+            }
             var tipos = g.Cabem(t).ToList();
             if (tipos.Count == 0)
             {

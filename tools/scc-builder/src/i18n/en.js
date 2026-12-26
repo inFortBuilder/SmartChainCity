@@ -914,10 +914,6 @@ export default {
     'It does not fit here: outside the plot or the house is full.',
   'Casa aberta do arquivo.': 'House opened from the file.',
   'Este arquivo não é uma casa do SCC Builder.': 'This file is not an SCC Builder house.',
-  'Clique na casa para pôr. R gira, Esc solta a peça.':
-    'Click the house to place it. R rotates, Esc drops the piece.',
-  'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar.':
-    'Pick a piece and click the house. Click a piece in the house to move, rotate or delete it.',
   Estrutura: 'Structure',
   Móveis: 'Furniture',
   'Área construída': 'Built area',
@@ -955,8 +951,6 @@ export default {
   'Casas modulares': 'Modular houses',
   Peças: 'Pieces',
   'Valor estimado': 'Estimated value',
-  'É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.':
-    'This is an estimate: buying the house you built and placing it in the city are not available yet.',
   'Peça escolhida': 'Selected piece',
   'Girar (R)': 'Rotate (R)',
   Girar: 'Rotate',
@@ -973,7 +967,73 @@ export default {
   'Abrir uma casa (JSON)': 'Open a house (JSON)',
   Comprar: 'Buy',
   Alugar: 'Rent',
-  'Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.':
-    'Pick a house to start from and change anything you like. Values are estimates: for now, only the Vacation District houses can be bought and rented, on the in-game phone.',
   'Começar do zero': 'Start from scratch',
+  'Clique na casa para pôr. R gira a peça, Esc solta. O botão direito gira a câmera.':
+    'Click the house to place it. R turns the piece, Esc drops it. The right button turns the camera.',
+  'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar. Arraste um lugar vazio para girar a câmera.':
+    'Pick a piece and click the house. Click a piece in the house to move, turn or delete it. Drag an empty spot to turn the camera.',
+  'Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
+    'Pick a house to start from and change anything you like. To buy, open a lot of yours in Land and purchase. The daily rent is a suggestion: the owner sets the price on the in-game phone.',
+  'Girar a câmera: arraste com o botão esquerdo (tecla G)':
+    'Turn the camera: drag with the left button (G key)',
+  'Girar a câmera': 'Turn the camera',
+  'Terreno e compra': 'Land and purchase',
+  'Digite o número de um lote para ver as divisas. Para comprar, abra o SCC Builder pelo celular do jogo.':
+    'Type a lot number to see its boundaries. To buy, open the SCC Builder from the in-game phone.',
+  'Meus lotes': 'My lots',
+  'Levar a casa 3 m para a esquerda': 'Move the house 3 m left',
+  'Levar a casa 3 m para trás': 'Move the house 3 m back',
+  'Levar a casa 3 m para a frente': 'Move the house 3 m forward',
+  'Levar a casa 3 m para a direita': 'Move the house 3 m right',
+  Cercas: 'Fences',
+  'Cercar o lote': 'Fence the lot',
+  'Tirar as cercas': 'Remove the fences',
+  'Fechar o lote': 'Close the lot',
+  residencial: 'residential',
+  'uso misto': 'mixed use',
+  comercial: 'commercial',
+  'área rural': 'rural area',
+  'Digite o número do lote.': 'Type the lot number.',
+  'Esta é a casa que já está no lote. Mude e compre a reforma.':
+    'This is the house already on the lot. Change it and buy the renovation.',
+  'Lote ^1 · ^2 · ^3 m² · frente de ^4 m': 'Lot ^1 · ^2 · ^3 m² · ^4 m front',
+  'Reformar a casa': 'Renovate the house',
+  'Comprar esta casa': 'Buy this house',
+  'Peças fora do lote: ^1 (contorno vermelho)': 'Pieces outside the lot: ^1 (red outline)',
+  'Peças da casa no recuo: ^1 (contorno laranja). O recuo é de ^2 m na frente e ^3 m nos outros lados.':
+    'House pieces in the setback: ^1 (orange outline). The setback is ^2 m at the front and ^3 m on the other sides.',
+  'Este lote não é seu: compre o lote no jogo para construir nele.':
+    'This lot is not yours: buy it in the game to build on it.',
+  'Para comprar a casa, abra o SCC Builder pelo celular do jogo, no lote que é seu.':
+    'To buy the house, open the SCC Builder from the in-game phone, on a lot you own.',
+  'Este lote já tem um prédio.': 'This lot already has a building.',
+  'Este lote já tem uma casa do catálogo.': 'This lot already has a catalogue house.',
+  'há peças fora do lote': 'there are pieces outside the lot',
+  'a casa passa do recuo': 'the house goes past the setback',
+  'a casa tem ^1 m e a zona aceita até ^2 m':
+    'the house is ^1 m tall and the zone allows up to ^2 m',
+  'a área construída é de ^1 m² e o lote aceita ^2 m²':
+    'the built area is ^1 m² and the lot allows ^2 m²',
+  'a casa precisa de piso e de uma porta para fora, no térreo':
+    'the house needs a floor and an outside door on the ground floor',
+  'THALER insuficiente para esta casa.': 'Not enough THALER for this house.',
+  'O pagamento está fora do ar. Tente de novo em um minuto.':
+    'Payment is down. Try again in a minute.',
+  'Ainda não dá para construir: ^1.': "It can't be built yet: ^1.",
+  'Reformar a casa do lote ^1?': 'Renovate the house on lot ^1?',
+  'Comprar esta casa para o lote ^1?': 'Buy this house for lot ^1?',
+  'A casa nova vale ^1. A reforma cobra ^2 agora: a diferença mais a taxa de ^3. Se a casa nova valer menos, a diferença não volta.':
+    'The new house is worth ^1. The renovation charges ^2 now: the difference plus the ^3 fee. If the new house is worth less, the difference is not refunded.',
+  'São ^1 peças e ^2 m². O valor sai do seu saldo agora: ^3. A casa fica pronta na hora, com os móveis e as cercas.':
+    '^1 pieces and ^2 m². The amount leaves your balance now: ^3. The house is ready right away, with the furniture and fences.',
+  'Pronto! A casa está no lote ^1. Vá até lá no jogo para entrar.':
+    'Done! The house is on lot ^1. Go there in the game to walk in.',
+  'Sua entrada venceu. Abra o SCC Builder de novo pelo celular do jogo.':
+    'Your sign-in has expired. Open the SCC Builder again from the in-game phone.',
+  'Girar a casa 90°': 'Turn the house 90°',
+  'Escolher outro lado do lote como frente': 'Choose another side of the lot as the front',
+  'Trocar a frente': 'Change the front',
+  '^1 peças do jardim não couberam neste lote e saíram. O resto do jardim foi ajeitado.':
+    '^1 garden pieces did not fit on this lot and were removed. The rest of the garden was rearranged.',
+  Reformar: 'Remodel',
 };

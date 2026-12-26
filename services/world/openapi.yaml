@@ -348,6 +348,35 @@ paths:
       tags: ["projects"]
       parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
       responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/lots/{id}/house/site:
+    get:
+      summary: "O lote para o editor de casas: polígono, recuos, lado da rua e se dá para construir"
+      tags: ["projects"]
+      description: "Público. Com o token do dono, traz também can_build, reason e a casa dele"
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, lot_without_polygon)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/lots/{id}/house:
+    get:
+      summary: "A casa montada do lote (público)"
+      tags: ["projects"]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/lots/{id}/house/quote:
+    post:
+      summary: "Orçamento da casa montada: checagens, medidas e preço em THALER. Não grava nem cobra"
+      tags: ["projects"]
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","description":"A casa montada: scc.casa/v1, com a planta (lote, x, z, rotacao)"}}}}
+      responses: {"200":{"description":"OK","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, not_lot_owner, lot_without_polygon, house_invalid, house_too_large)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
+  /v1/world/cities/{code}/lots/{id}/house/buy:
+    post:
+      summary: "Compra a casa montada para o lote, ou reforma a que está nele"
+      tags: ["projects"]
+      security: [{"bearer":[]}]
+      parameters: [{"name":"code","in":"path","required":true,"schema":{"type":"string"}},{"name":"id","in":"path","required":true,"schema":{"type":"string"}}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","description":"A casa montada: scc.casa/v1, com a planta (lote, x, z, rotacao)"}}}}
+      responses: {"201":{"description":"Criado","content":{"application/json":{"schema":{"type":"object"}}}},"default":{"description":"Erro (códigos: not_found, not_lot_owner, lot_has_property, lot_has_building, zone_not_allowed, work_in_progress, house_invalid, house_too_large)","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}}
   /v1/world/me/buildings:
     get:
       summary: "Prédios do jogador e a situação de cada um"

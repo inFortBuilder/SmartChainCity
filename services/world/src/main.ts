@@ -8,6 +8,7 @@ import { fetchCmsPropertyTypes, mergeCatalog } from './domain/catalog.js';
 import { settleBuildings } from './domain/buildings.js';
 import { setPropertyCatalog, settleProperties } from './domain/properties.js';
 import { afterSettledProject, settleProjects } from './domain/lot-projects.js';
+import { afterSettledHouse, dropOrphanHouses } from './domain/modular-house.js';
 import { PostgresProjectStore } from './infra/db/postgres-project-store.js';
 import { LedgerProjectPayments } from './infra/ledger-project-payments.js';
 import { MemoryProjectStore } from './infra/memory-project-store.js';
@@ -263,10 +264,18 @@ if (payments) {
       if (m) out.push(`${m} obra(s) ou coleta(s)`);
     }
     if (projectPayments) {
-      const r = await settleProjects(projectStore, projectPayments, new Date(), (p) =>
-        afterSettledProject(store, buildingStore, projectStore, p, new Date()),
+      const r = await settleProjects(
+        projectStore,
+        projectPayments,
+        new Date(),
+        async (p) => {
+          await afterSettledProject(store, buildingStore, projectStore, p, new Date());
+          await afterSettledHouse(propertyStore, p, true);
+        },
+        (p) => afterSettledHouse(propertyStore, p, false),
       );
       if (r) out.push(`${r} obra(s) de projeto`);
+      await dropOrphanHouses(propertyStore, projectStore, new Date());
     }
     if (houseRentPayments) {
       const h = await settleHouseLeases(houseRentStore, houseRentPayments, new Date());

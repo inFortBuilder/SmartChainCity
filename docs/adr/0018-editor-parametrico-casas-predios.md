@@ -212,6 +212,10 @@ Texturas, feito em 2026-12-14: uma textura CC0 de 512 px por material, e não um
 
 Peças realistas, piloto feito em 2026-12-15, a pedido do dono do produto: quatro modelos CC0 do Poly Haven (persiana de janela, porta de enrolar, floreira e luminária) entram só no editor web, como aparência da janela dupla, do portão de garagem e da floreira, mais a luminária ao lado das portas. O catálogo do world, o preço e o jogo não mudam. Levá-los ao jogo pede a versão nova do kit, com os triângulos das peças, e o mesmo modelo no `KitObra.cs`.
 
+### Casa montada por peças (2026-12-25)
+
+O modo Casas do SCC Builder ganhou a compra. É um segundo kit (`casa-modular-1`, documento `scc.casa/v1`) na mesma tabela `lot_project`, com um imóvel do tipo `modular` no lote: a casa ganha regularização, água, energia, conservação e aluguel sem código novo e sem migração. O lote abre no editor com as divisas e o recuo; as cercas da divisa guardam o ângulo e o comprimento, porque o lote quase nunca segue a grade. As peças são código próprio com texturas CC0: nada do pacote comprado para o jogo passa pelo editor.
+
 ## Consequências
 
 - **Fica mais fácil.** O jogador constrói sem saber modelar. O servidor sabe o que tem em cada prédio e o preço de cada peça, sem moderação, sem GLB e sem o SCC Builder no caminho. A casa deixa de depender do modelo `.local/` de licença não confirmada, e o download das casas dos outros jogadores cai de MB para KB.

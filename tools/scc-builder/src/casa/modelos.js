@@ -94,7 +94,10 @@ function terrea(P, { frente, fundos, direita = ['parede', 'parede'] }) {
   P('comoda', 5.6, -1.2, 3);
 }
 
-function sobrado(P, { esquerdaFundos = 'parede_janela', esquerdaFrente = 'parede' } = {}) {
+function sobrado(
+  P,
+  { esquerdaFundos = 'parede_janela', esquerdaFrente = 'parede', mesa = -4.9 } = {}
+) {
   // Térreo: jantar, escada e cozinha nos fundos; sala na frente; quarto de hóspedes e banheiro à direita.
   pisos(P, COLUNAS, 0, { semForro: ['-1.5/-1.5'] }); // a escada passa por ali
   fila(
@@ -112,7 +115,7 @@ function sobrado(P, { esquerdaFundos = 'parede_janela', esquerdaFrente = 'parede
   P('interna_porta', 3, 1.5, 1);
   P('interna_porta', 3, -1.5, 1);
   P('interna', 4.5, 0);
-  P('mesa_jantar', -4.4, -1.2, 1);
+  P('mesa_jantar', mesa, -0.9, 1); // encostada à esquerda, deixa a passagem para a escada
   P('escada', -1.5, -2.4, 3);
   P('geladeira', 0.6, -2.5);
   P('pia_cozinha', 1.5, -2.6);
@@ -328,7 +331,7 @@ function sobradoFamilia(P) {
 }
 
 function casarao(P) {
-  sobrado(P, { esquerdaFundos: 'interna_vao', esquerdaFrente: 'interna' });
+  sobrado(P, { mesa: -4.4, esquerdaFundos: 'interna_vao', esquerdaFrente: 'interna' });
   telhado(P, COLUNAS, 2, [-6, 6]);
   garagem(P);
   lajeComMureta(P, [7.5], 1, [[9, 1]]);

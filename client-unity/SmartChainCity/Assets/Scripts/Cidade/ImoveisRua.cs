@@ -14,6 +14,8 @@
 // - Com o SCC Kit do world (ADR-0018), a casa é montada pelo projeto: o do dono (o vigente, que vem na lista do bairro)
 //   ou o pronto do tipo, na frente do lote. O modelo de .local/ só fica para quando o kit não vem. O modo obra
 //   (Obra/ModoObra.cs) edita a casa do dono no lugar.
+// - A casa modular, montada e comprada no SCC Builder, é desenhada peça por peça (Obra/CasaModular.cs) onde o dono a pôs no
+//   lote, com as cercas da divisa. O avatar entra nela mesma (InteriorModular.cs).
 // - Os prédios com alvará vêm na mesma lista: os do projeto são montados como as casas, e os do SCC Builder pelo modelo do
 //   construtor (PredioConstrutor.cs). Perto da porta, o U abre o prédio no celular: as unidades (E3.11) e a denúncia (E3.12).
 //
@@ -41,7 +43,7 @@ namespace SmartChainCity.Cidade
 
         public const float Raio = 250f, RaioPredio = 500f, RepeteModeloS = 300f, RefazS = 60f, Ocupa = 0.8f, Porta = 1.2f, Alcance = 3.5f, Recuo = 4f, Caminho = 2.4f, EscalaModelo = 1.3f;
 
-        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3", ["projeto"] = "Prédio", ["modelo"] = "Prédio" };
+        static readonly Dictionary<string, string> Tipos = new Dictionary<string, string> { ["t1"] = "Casa T1", ["t2"] = "Casa T2", ["t3"] = "Casa T3", ["modular"] = "Casa modular", ["projeto"] = "Prédio", ["modelo"] = "Prédio" };
 
         sealed class Imovel
         {
@@ -58,6 +60,8 @@ namespace SmartChainCity.Cidade
         {
             public Vector2 centro, porta;
             public float rumo, escala;
+            /// <summary>Quantos metros o caminho pula a partir da porta (o dono já fez um caminho no jardim).</summary>
+            public float pula;
         }
 
         sealed class Feita
@@ -65,6 +69,8 @@ namespace SmartChainCity.Cidade
             public Imovel imovel;
             public GameObject go, caminho;
             public PredioConstrutor predio; // o prédio do SCC Builder
+            public CasaModular.Montada modular; // a casa montada no SCC Builder, com a porta da frente dela
+            public CasaModular.Peca entrada;
             public float feitaEm;
             public Lugar lugar;
             public Calcada.Grade gradeDoCaminho; // a calçada com que o caminho foi cortado no meio-fio
@@ -196,7 +202,7 @@ namespace SmartChainCity.Cidade
                     tipo = tipo,
                     rotulo = Json.Texto(p, "label", Tipos.TryGetValue(tipo, out var t) ? t : tipo),
                     fase = Json.Texto(p, "phase", "building"),
-                    versao = (int)Json.Numero(p, "project.version", 0),
+                    versao = (int)Json.Numero(p, tipo == "modular" ? "house_version" : "project.version", 0),
                     projeto = ProjetoCasa.Ler(Json.Em(p, "project.data")),
                 });
             }
@@ -286,6 +292,8 @@ namespace SmartChainCity.Cidade
             GameObject go;
             Lugar lugar;
             PredioConstrutor predio = null;
+            CasaModular.Montada modular = null;
+            CasaModular.Peca entrada = null;
             if (p.fase != "ready" || !tipoConhecido)
             {
                 // Em obra (ou tipo sem modelo): o tapume.
@@ -303,6 +311,27 @@ namespace SmartChainCity.Cidade
                 if (predio == null) yield break;
                 go = predio.go;
                 lugar = PortaDoPredio(p.predio, predio.meia, rua);
+            }
+            else if (p.tipo == "modular")
+            {
+                // A casa montada no SCC Builder: a lista de peças vem à parte, e a planta diz onde ela fica no lote.
+                if (tentarDeNovo.TryGetValue(p.id, out var quando) && Time.time < quando) yield break;
+                tentarDeNovo[p.id] = Time.time + EsperaS;
+                Api.Resposta r = null;
+                yield return Api.Chamar(Api.World, $"/v1/world/cities/{Api.Cidade}/lots/{p.lote}/house", "GET", null, null, x => r = x);
+                var casa = r != null && r.Ok ? CasaModular.Ler(Json.Em(r.dados, "house.data")) : null;
+                if (casa == null) yield break;
+                yield return CasaModular.Montar(casa, transform, $"{p.rotulo} no lote {p.lote}", y, x => modular = x);
+                if (modular == null) yield break;
+                tentarDeNovo.Remove(p.id);
+                go = modular.go;
+                (entrada, lugar) = PortaDaModular(modular, rua);
+                if (casa.pecas.Exists(o => o.id == "caminho"))
+                {
+                    var passo = new Vector2(Mathf.Sin(lugar.rumo), Mathf.Cos(lugar.rumo)) * 0.25f;
+                    var q = lugar.porta;
+                    while (lugar.pula < 30 && DentroDoAnel(anel, q)) { q += passo; lugar.pula += 0.25f; }
+                }
             }
             else if (ProjetoDa(p) is ProjetoCasa proj)
             {
@@ -332,10 +361,34 @@ namespace SmartChainCity.Cidade
                 foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
                     if (mf.sharedMesh) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
             }
-            var f = new Feita { imovel = p, go = go, lugar = lugar, predio = predio, feitaEm = Time.time };
+            var f = new Feita { imovel = p, go = go, lugar = lugar, predio = predio, modular = modular, entrada = entrada, feitaEm = Time.time };
             if (p.fase == "ready" && tipoConhecido) f.caminho = CaminhoDeEntrada(lugar, y);
             if (f.caminho && escondido == p.lote) f.caminho.SetActive(false);
             pronto(f);
+        }
+
+        const float EsperaS = 20f;
+        readonly Dictionary<string, float> tentarDeNovo = new Dictionary<string, float>();
+
+        /// <summary>A porta da frente da casa modular: a porta para fora, no térreo, mais perto da rua.</summary>
+        static (CasaModular.Peca, Lugar) PortaDaModular(CasaModular.Montada m, Vector2? rua)
+        {
+            Vector2 Web(Vector2 q) => CidadePittsburg.ParaWeb(m.go.transform.TransformPoint(new Vector3(-q.x, 0, q.y)));
+            CasaModular.Peca melhor = null;
+            var perto = float.MaxValue;
+            foreach (var o in m.casa.pecas)
+            {
+                if (o.andar != 0 || !CasaModular.PortaDaRua(o.id)) continue;
+                var p = Web(o.Ponto(0, 0));
+                var d = rua.HasValue ? (rua.Value - p).magnitude : -o.z;
+                if (d < perto) { perto = d; melhor = o; }
+            }
+            var centro = Web(Vector2.zero);
+            // O world só vende casa com porta para fora; sem ela, a entrada fica no meio.
+            if (melhor == null) return (null, new Lugar { centro = centro, escala = 1, porta = centro });
+            var fora = Web(melhor.Ponto(0, Porta));
+            var n = fora - Web(melhor.Ponto(0, 0));
+            return (melhor, new Lugar { centro = centro, rumo = Mathf.Atan2(n.x, n.y), escala = 1, porta = fora });
         }
 
         /// <summary>
@@ -417,8 +470,8 @@ namespace SmartChainCity.Cidade
             return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
         }
 
-        /// <summary>O lote tem um prédio do SCC Builder? (O modo obra não mexe nele.)</summary>
-        public bool TemModelo(int lote) => lista.Exists(p => p.lote == lote && p.tipo == "modelo");
+        /// <summary>O lote tem um prédio ou uma casa do SCC Builder? (O modo obra não mexe neles.)</summary>
+        public bool TemModelo(int lote) => lista.Exists(p => p.lote == lote && (p.tipo == "modelo" || p.tipo == "modular"));
 
         int escondido = -1;
 
@@ -502,6 +555,8 @@ namespace SmartChainCity.Cidade
             if (!eixo.HasValue) return null;
             var b = Meiofio(a, eixo.Value);
             var comp = (b.Value - a).magnitude;
+            if (l.pula > 0) a += (b.Value - a) / comp * Mathf.Min(l.pula + Porta, comp);
+            comp = (b.Value - a).magnitude;
             if (comp < 0.5f) return null;
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "Caminho de entrada";
@@ -548,7 +603,8 @@ namespace SmartChainCity.Cidade
                 // Do lado de fora, na porta, de frente para a rua (a volta da visita).
                 var porta = CidadePittsburg.ParaUnity(f.lugar.porta.x, CidadePittsburg.AlturaRuas + Calcada.MeioFio, f.lugar.porta.y);
                 var titulo = $"{f.imovel.rotulo} · lote {f.imovel.lote}" + (papel == "guest" ? " · convidado" : papel == "tenant" ? " · morador" : "");
-                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg, f.imovel.lote, Json.Em(r.dados, "building"));
+                interior.Entrar(papel, titulo, porta, -f.lugar.rumo * Mathf.Rad2Deg, f.imovel.lote, Json.Em(r.dados, "building"),
+                    f.entrada != null && f.go ? f.modular : null, f.entrada);
                 yield break;
             }
             Avisar(r.erroCodigo switch

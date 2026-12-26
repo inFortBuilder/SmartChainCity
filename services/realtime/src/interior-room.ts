@@ -63,8 +63,8 @@ export interface InteriorDeps {
   shard?: { index: number; count: number } | null;
 }
 
-/** A casa tem 12 × 9 m, com folga para a calçada da porta; o andar do prédio (`office`) tem até 51 × 15 m. */
-const MAX_COORD = { home: 20, office: 30 };
+/** A casa modular vai até 30 m do meio dela (a T1 tem 12 × 9 m); o andar do prédio (`office`) tem até 51 × 15 m. */
+const MAX_COORD = { home: 32, office: 30 };
 const POSES = new Set(['idle', 'walk', 'run', 'sit', 'interact', 'talk', 'lie']);
 const SKINS = new Set(['man', 'woman']);
 /** Nome antigo do manequim feminino, de clientes que ainda não atualizaram. */
