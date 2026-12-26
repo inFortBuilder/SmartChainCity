@@ -1,0 +1,147 @@
+/*
+ * Modo "Casas modulares": o body ganha .modo-casa e só os painéis .so-casa ficam na tela. Reaproveita os cartões da
+ * biblioteca do editor de prédios (projeto.css) e as variáveis do style.css.
+ */
+body.modo-casa .so-conversor:not(#btn-modo-projeto),
+body:not(.modo-casa) .so-casa,
+body:not(.modo-casa):not(.modo-projeto) #btn-modo-conversor,
+body.modo-casa #btn-modo-casa {
+  display: none !important;
+}
+
+.casa-abas,
+.casa-andares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.casa-abas .btn,
+.casa-andares .btn {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.casa-abas .btn.ativa,
+.casa-andares .btn.ativa,
+.casa-troca .btn.ativa {
+  outline: 2px solid var(--accent-cyan);
+}
+
+.casa-pecas.biblioteca-lista {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 0.6rem;
+  overflow: visible;
+}
+
+.casa-pecas.biblioteca-lista .item {
+  align-content: start;
+  font-size: 0.75rem;
+}
+
+.casa-pecas strong {
+  color: var(--accent-emerald);
+}
+
+.casa-andares {
+  position: absolute;
+  top: 4.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  justify-content: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-lg);
+}
+
+/* Acima do HUD de vértices e triângulos. */
+#casa-aviso {
+  bottom: 4.2rem;
+}
+
+.casa-total {
+  margin: 0.2rem 0 0.4rem;
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.casa-valores {
+  padding: 0;
+  list-style: none;
+}
+
+.casa-valores li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.25rem 0;
+}
+
+.casa-valores strong {
+  white-space: nowrap;
+}
+
+.painel summary {
+  margin-top: 0.8rem;
+  cursor: pointer;
+  color: var(--accent-cyan);
+}
+
+.casa-modelos .caixa.galeria {
+  max-width: min(68rem, 94vw);
+}
+
+.casa-modelos {
+  z-index: 15;
+}
+
+.casa-modelos-topo,
+.casa-troca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.casa-modelos-topo {
+  justify-content: space-between;
+}
+
+.casa-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.9rem;
+  margin: 0.9rem 0;
+}
+
+.casa-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem;
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.casa-card img {
+  width: 100%;
+  aspect-ratio: 10 / 7;
+  border-radius: calc(var(--radius-lg) / 2);
+  background: #bfdcee;
+}
+
+.casa-card .info {
+  margin: 0;
+}
+
+.casa-card-preco {
+  margin-top: auto;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+}
+
+.casa-card .btn {
+  justify-content: center;
+}
