@@ -162,6 +162,7 @@ O `CidadePittsburg.cs` carrega o `monstera.glb` e desenha as 40 plantas mais per
 As árvores do street view são o plátano comprado (SpeedTree 8, em `Assets/_ThirdParty/CGTrader/Vegetacao/Arvore-2`, fora do git), aqui e na web, nos mesmos pontos do `placeFurniture`.
 
 - **No Unity:** o `RuaViva.cs` põe o próprio `Plane_Tree_Green_New.st`, com 3 LODs (14.575, 8.230 e 4.104 triângulos), o shader SpeedTree8 do URP e as sombras das folhas.
+- **Vento:** o `CeuCidade.cs` cria a `WindZone` que balança os plátanos da rua, do parque e do campo. A direção é a mesma das folhas dos jardins (`FolhagemVento.shader`), e a força cresce com a chuva. Os coqueiros do parque e as árvores low-poly (sem os modelos comprados) ficam parados.
   - O modelo vem com 18,8 m; na calçada, a árvore fica com 10 m vezes a escala sorteada (0,85 a 1,2).
   - As árvores são reaproveitadas a cada montagem da rua. O `MontarPittsburg.cs` liga o modelo quando ele está no projeto; sem ele, ficam as árvores procedurais.
 - **Na web:** o menu **SmartChainCity → Exportar árvore da calçada** (`Assets/Editor/Exportacao/ExportarArvore.cs`) faz o seguinte:
