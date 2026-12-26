@@ -349,8 +349,8 @@ document
 // 5. ESTATÍSTICAS HUD
 // ============================================================
 function refreshStats() {
-  // No modo Projeto, o HUD mede o prédio montado pelo editor.
-  const s = viewer.modo ? viewer.getStats({ object: editorProjeto.predio() }) : viewer.getStats();
+  // No modo Projeto ou Casa, o HUD mede o que o editor montou.
+  const s = viewer.modo ? viewer.getStats({ object: viewer.modo.objeto() }) : viewer.getStats();
 
   if (statVerts) statVerts.textContent = formatCount(s.vertices);
   if (statTris) statTris.textContent = formatCount(s.triangles);
@@ -2981,6 +2981,7 @@ document.getElementById('btn-dividir-bloco')?.addEventListener('click', () => {
 let editorCarregado = null;
 
 async function entrarModoProjeto() {
+  document.body.classList.remove('modo-casa');
   document.body.classList.add('modo-projeto');
   if (!ambiente.raiz) {
     Object.assign(ambiente, {
@@ -2989,7 +2990,7 @@ async function entrarModoProjeto() {
       camera: viewer.camera,
       orbita: viewer.orbit,
       raiz: new THREE.Group(),
-      ativo: () => viewer.modo !== null,
+      ativo: () => viewer.modo?.raiz === ambiente.raiz,
       aoMudar: () => refreshStats(),
     });
     ambiente.raiz.name = 'SccBuilder_Projeto';
@@ -3001,21 +3002,68 @@ async function entrarModoProjeto() {
     enquadrar: () => editorProjeto.enquadrar(),
     enquadrarSelecao: () => editorProjeto.enquadrarSelecao(),
     aCadaQuadro: () => editorProjeto.aCadaQuadro(),
+    objeto: () => editorProjeto.predio(),
   });
   editorCarregado ??= import('./projeto/editor.js');
   await editorCarregado;
   editorProjeto.enquadrar();
   refreshStats();
-  const busca = new URLSearchParams(location.search);
-  if (busca.get('modo') !== 'projeto') {
-    busca.set('modo', 'projeto');
-    window.history.replaceState(null, '', `?${busca}${location.hash}`);
-  }
+  modoNoEndereco('projeto');
 }
 
-function sairModoProjeto() {
-  viewer.desativarModo();
+function modoNoEndereco(modo) {
+  const busca = new URLSearchParams(location.search);
+  if (busca.get('modo') === modo) return;
+  busca.set('modo', modo);
+  if (modo !== 'projeto') busca.delete('lote');
+  window.history.replaceState(null, '', `?${busca}${location.hash}`);
+}
+
+// ============================================================
+// CASAS MODULARES: o mesmo ambiente 3D, em modo Casa (src/casa/)
+// ============================================================
+let casas = null;
+
+async function entrarModoCasa() {
   document.body.classList.remove('modo-projeto');
+  document.body.classList.add('modo-casa');
+  const primeira = !casas;
+  if (primeira) {
+    const raiz = new THREE.Group();
+    raiz.name = 'SccBuilder_Casa';
+    casas = { raiz, editor: null };
+  }
+  viewer.ativarModo({
+    raiz: casas.raiz,
+    // Esquerdo põe, escolhe e arrasta a peça; direito gira a câmera; roda aproxima.
+    botoes: { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    enquadrar: () => casas.editor?.enquadrar(),
+    enquadrarSelecao: () => casas.editor?.enquadrarSelecao(),
+    objeto: () => casas.editor?.objeto() ?? null,
+  });
+  if (primeira) {
+    const { abrirEditorDeCasas } = await import('./casa/editor.js');
+    casas.editor = abrirEditorDeCasas({
+      renderer: viewer.renderer,
+      camera: viewer.camera,
+      orbita: viewer.orbit,
+      raiz: casas.raiz,
+      ativo: () => viewer.modo?.raiz === casas.raiz,
+      aoMudar: () => viewer.modo?.raiz === casas.raiz && refreshStats(),
+    });
+  }
+  // Quem clicou rápido em outro modo enquanto o editor carregava já saiu daqui.
+  if (!casas.editor || viewer.modo?.raiz !== casas.raiz) return;
+  viewer.scene.background = casas.editor.ceu;
+  casas.editor.enquadrar();
+  refreshStats();
+  modoNoEndereco('casa');
+  if (primeira) casas.editor.abrirModelos();
+}
+
+function sairDoModo() {
+  viewer.desativarModo();
+  document.body.classList.remove('modo-projeto', 'modo-casa');
   const busca = new URLSearchParams(location.search);
   busca.delete('modo');
   busca.delete('lote');
@@ -3025,9 +3073,11 @@ function sairModoProjeto() {
 }
 
 document.getElementById('btn-modo-projeto')?.addEventListener('click', entrarModoProjeto);
-document.getElementById('btn-modo-conversor')?.addEventListener('click', sairModoProjeto);
+document.getElementById('btn-modo-conversor')?.addEventListener('click', sairDoModo);
+document.getElementById('btn-modo-casa')?.addEventListener('click', entrarModoCasa);
 
 {
   const busca = new URLSearchParams(location.search);
   if (busca.get('modo') === 'projeto' || busca.has('lote')) entrarModoProjeto();
+  else if (busca.get('modo') === 'casa') entrarModoCasa();
 }

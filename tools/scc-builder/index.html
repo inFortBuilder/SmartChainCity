@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./src/style.css">
   <!-- Lucide Icons -->
   <link rel="stylesheet" href="./src/projeto/projeto.css">
+  <link rel="stylesheet" href="./src/casa/casa.css">
 </head>
 <body>
   <div id="app">
@@ -89,10 +90,20 @@
         <button id="btn-realistas" class="btn ativo" aria-pressed="true" data-t-title="Modelos CC0 do Poly Haven no lugar das peças desenhadas por código (só a aparência: o preço não muda)" title="Modelos CC0 do Poly Haven no lugar das peças desenhadas por código (só a aparência: o preço não muda)" data-t="Peças realistas">Peças realistas</button>
       </div>
         </div>
+        <!-- Casas modulares: montar uma casa com peças prontas, no mesmo ambiente 3D (src/casa/). -->
+        <div class="so-casa topo-acoes">
+          <button id="casa-desfazer" class="btn" disabled title="Desfazer (Ctrl+Z)" data-t-title="Desfazer (Ctrl+Z)" data-t="Desfazer">Desfazer</button>
+          <button id="casa-refazer" class="btn" disabled title="Refazer (Ctrl+Y)" data-t-title="Refazer (Ctrl+Y)" data-t="Refazer">Refazer</button>
+          <button id="casa-btn-modelos" class="btn btn-primary" data-t="Casas prontas">Casas prontas</button>
+          <button id="casa-render" class="btn" data-t="Renderizar">Renderizar</button>
+        </div>
+        <button id="btn-modo-casa" class="btn">
+          <i data-lucide="house"></i> <span data-t="Casas modulares">Casas modulares</span>
+        </button>
         <button id="btn-modo-projeto" class="btn so-conversor">
           <i data-lucide="building-2"></i> <span data-t="Editor de prédios">Editor de prédios</span>
         </button>
-        <button id="btn-modo-conversor" class="btn so-projeto">
+        <button id="btn-modo-conversor" class="btn">
           <i data-lucide="box"></i> <span data-t="Conversor de modelos">Conversor de modelos</span>
         </button>
 
@@ -126,6 +137,12 @@
     <div class="workspace">
       <!-- Left Sidebar: Upload & Quick Convert -->
       <aside class="sidebar sidebar-left glass">
+        <div class="so-casa painel">
+          <h3 data-t="Peças">Peças</h3>
+          <div id="casa-abas" class="casa-abas"></div>
+          <p id="casa-dica" class="info fraco"></p>
+          <div id="casa-pecas" class="biblioteca-lista casa-pecas"></div>
+        </div>
         <div class="so-projeto painel">
         <p id="lote-info" class="info"></p>
         <p id="login" class="info fraco"></p>
@@ -420,6 +437,10 @@
       <main class="viewport-container">
         <!-- 3D Canvas -->
         <div id="canvas-container"></div>
+        <div class="so-casa">
+          <div id="casa-andares" class="casa-andares glass"></div>
+          <div id="casa-aviso" class="aviso" role="status" hidden></div>
+        </div>
         <div class="so-projeto">
         <div id="aviso" class="aviso" hidden></div>
         <div id="rotulo-sel" class="rotulo-sel" hidden></div>
@@ -503,6 +524,51 @@
 
       <!-- Right Inspector Sidebar -->
       <aside class="sidebar sidebar-right glass">
+        <div class="so-casa painel">
+          <h3 data-t="Valor estimado">Valor estimado</h3>
+          <p id="casa-total" class="casa-total"></p>
+          <ul id="casa-valores" class="casa-valores"></ul>
+          <p class="info fraco" data-t="É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.">
+            É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.
+          </p>
+          <div id="casa-peca" hidden>
+            <h3 data-t="Peça escolhida">Peça escolhida</h3>
+            <p id="casa-peca-nome" class="info"></p>
+            <div class="botoes">
+              <button id="casa-girar" class="btn" title="Girar (R)" data-t-title="Girar (R)" data-t="Girar">Girar</button>
+              <button id="casa-duplicar" class="btn" title="Duplicar (Ctrl+D)" data-t-title="Duplicar (Ctrl+D)" data-t="Duplicar">Duplicar</button>
+              <button id="casa-apagar" class="btn" title="Apagar (Delete)" data-t-title="Apagar (Delete)" data-t="Apagar">Apagar</button>
+            </div>
+          </div>
+          <h3 data-t="Acabamento">Acabamento</h3>
+          <div class="linha">
+            <label for="casa-nome" data-t="Nome">Nome</label><input id="casa-nome" type="text" maxlength="40" />
+          </div>
+          <div class="linha">
+            <label for="casa-cor-parede" data-t="Paredes">Paredes</label><select id="casa-cor-parede"></select>
+          </div>
+          <div class="linha">
+            <label for="casa-cor-telha" data-t="Telhado">Telhado</label><select id="casa-cor-telha"></select>
+          </div>
+          <div class="linha">
+            <label for="casa-cor-moldura" data-t="Molduras">Molduras</label><select id="casa-cor-moldura"></select>
+          </div>
+          <div class="linha">
+            <label for="casa-cor-porta" data-t="Porta">Porta</label><select id="casa-cor-porta"></select>
+          </div>
+          <details>
+            <summary data-t="Lista de peças">Lista de peças</summary>
+            <ul id="casa-lista" class="casa-valores"></ul>
+          </details>
+          <h3 data-t="Arquivos">Arquivos</h3>
+          <div class="botoes coluna">
+            <button id="casa-glb" class="btn" data-t="Exportar GLB">Exportar GLB</button>
+            <button id="casa-json" class="btn" data-t="Baixar a casa (JSON)">Baixar a casa (JSON)</button>
+            <label class="btn arquivo"
+              ><span data-t="Abrir uma casa (JSON)">Abrir uma casa (JSON)</span><input id="casa-arquivo" type="file" accept=".json,application/json"
+            /></label>
+          </div>
+        </div>
         <div class="so-projeto painel">
         <h3 data-t="Hierarquia do prédio">Hierarquia do prédio</h3>
         <div id="projeto-arvore" class="arvore"></div>
@@ -922,6 +988,27 @@ echo "Converted GLB URL: " . $result['output_url'];
           Baixar imagem (PNG)
         </button>
         <button id="btn-render-fechar" class="btn" data-t="Fechar">Fechar</button>
+      </div>
+    </div>
+
+    <div id="casa-modelos" class="modal casa-modelos" role="dialog" aria-modal="true" aria-labelledby="casa-modelos-titulo" hidden>
+      <div class="glass caixa galeria">
+        <div class="casa-modelos-topo">
+          <h3 id="casa-modelos-titulo" data-t="Casas prontas">Casas prontas</h3>
+          <div class="casa-troca">
+            <button id="casa-ver-comprar" class="btn ativa" type="button" data-t="Comprar">Comprar</button>
+            <button id="casa-ver-alugar" class="btn" type="button" data-t="Alugar">Alugar</button>
+          </div>
+        </div>
+        <p class="info fraco" data-t="Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.">
+          Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do
+          Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.
+        </p>
+        <div id="casa-cards" class="casa-cards"></div>
+        <div class="botoes">
+          <button id="casa-do-zero" class="btn" data-t="Começar do zero">Começar do zero</button>
+          <button id="casa-modelos-fechar" class="btn" data-t="Fechar">Fechar</button>
+        </div>
       </div>
     </div>
 

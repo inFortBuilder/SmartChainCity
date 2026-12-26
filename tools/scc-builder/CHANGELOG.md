@@ -9,6 +9,17 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Casas modulares:** um terceiro modo no mesmo ambiente 3D (`?modo=casa`),
+  para montar uma casa com 61 peças próprias, desenhadas por código e com
+  texturas CC0: pisos, escada, paredes, telhados, móveis e jardim. Cada peça
+  tem preço em THALER, pela mesma tabela das casas do Bairro de Férias, e o
+  painel mostra o valor da casa (estrutura, móveis, área externa), a área e o
+  aluguel sugerido (0,3% do valor por dia). "Casas prontas" abre seis modelos
+  mobiliados em cards, com o valor de compra ou o aluguel por dia, para usar
+  como ponto de partida. As paredes viram sozinhas para o lado de fora, e a casa
+  aparece inteira ou por andar. Desfazer, JSON `scc.casa/v1`, GLB, render e
+  cópia guardada no navegador. **Ainda não há compra** da casa montada nem
+  construção dela na cidade: os valores são estimativas, e a tela diz isso.
 - **Peças realistas (piloto):** no editor de prédios, a janela dupla e o portão
   de garagem viram persianas de enrolar, a floreira vira uma floreira de madeira,
   e as portas ganham uma luminária ao lado, acesa no modo noite. São modelos CC0
