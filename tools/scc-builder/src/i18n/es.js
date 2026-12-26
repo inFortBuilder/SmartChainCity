@@ -962,7 +962,6 @@ export default {
   'Casas modulares': 'Casas modulares',
   Peças: 'Piezas',
   'Valor estimado': 'Valor estimado',
-  'Peça escolhida': 'Pieza elegida',
   'Girar (R)': 'Girar (R)',
   Girar: 'Girar',
   'Duplicar (Ctrl+D)': 'Duplicar (Ctrl+D)',
@@ -983,8 +982,6 @@ export default {
     'Haz clic en la casa para ponerla. R gira la pieza, Esc la suelta. El botón derecho gira la cámara.',
   'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar. Arraste um lugar vazio para girar a câmera.':
     'Elige una pieza y haz clic en la casa. Haz clic en una pieza de la casa para moverla, girarla o borrarla. Arrastra un lugar vacío para girar la cámara.',
-  'Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
-    'Elige una casa para empezar y cambia lo que quieras. Para comprar, abre un lote tuyo en Terreno y compra. El alquiler por día es una sugerencia: el precio lo pone el dueño, en el celular del juego.',
   'Girar a câmera: arraste com o botão esquerdo (tecla G)':
     'Girar la cámara: arrastra con el botón izquierdo (tecla G)',
   'Girar a câmera': 'Girar la cámara',
@@ -1008,8 +1005,6 @@ export default {
   'Esta é a casa que já está no lote. Mude e compre a reforma.':
     'Esta es la casa que ya está en el lote. Cámbiala y compra la reforma.',
   'Lote ^1 · ^2 · ^3 m² · frente de ^4 m': 'Lote ^1 · ^2 · ^3 m² · frente de ^4 m',
-  'Reformar a casa': 'Reformar la casa',
-  'Comprar esta casa': 'Comprar esta casa',
   'Peças fora do lote: ^1 (contorno vermelho)': 'Piezas fuera del lote: ^1 (contorno rojo)',
   'Peças da casa no recuo: ^1 (contorno laranja). O recuo é de ^2 m na frente e ^3 m nos outros lados.':
     'Piezas de la casa en el retiro: ^1 (contorno naranja). El retiro es de ^2 m al frente y ^3 m en los otros lados.',
@@ -1036,8 +1031,6 @@ export default {
     'La casa nueva vale ^1. La reforma cobra ^2 ahora: la diferencia más la tasa de ^3. Si la casa nueva vale menos, la diferencia no vuelve.',
   'São ^1 peças e ^2 m². O valor sai do seu saldo agora: ^3. A casa fica pronta na hora, com os móveis e as cercas.':
     'Son ^1 piezas y ^2 m². El valor sale de tu saldo ahora: ^3. La casa queda lista en el acto, con los muebles y las cercas.',
-  'Pronto! A casa está no lote ^1. Vá até lá no jogo para entrar.':
-    '¡Listo! La casa está en el lote ^1. Ve hasta allí en el juego para entrar.',
   'Sua entrada venceu. Abra o SCC Builder de novo pelo celular do jogo.':
     'Tu entrada venció. Abre el SCC Builder otra vez desde el celular del juego.',
   'Girar a casa 90°': 'Girar la casa 90°',
@@ -1045,5 +1038,33 @@ export default {
   'Trocar a frente': 'Cambiar el frente',
   '^1 peças do jardim não couberam neste lote e saíram. O resto do jardim foi ajeitado.':
     '^1 piezas del jardín no cupieron en este lote y salieron. El resto del jardín se reacomodó.',
-  Reformar: 'Reformar',
+  'Enviar para a cidade': 'Enviar a la ciudad',
+  'Pôr esta casa num lote seu, no jogo': 'Poner esta casa en un lote tuyo, en el juego',
+  'Enviar a reforma para a cidade': 'Enviar la reforma a la ciudad',
+  'Comprar e enviar para a cidade': 'Comprar y enviar a la ciudad',
+  'Enviar a casa para a cidade': 'Enviar la casa a la ciudad',
+  'Falta a entrada do jogo. No jogo, aperte C, abra o app Casa, aba Imóveis, e clique no botão do SCC Builder no cartão do seu lote. O editor abre com a sua conta, e este botão passa a funcionar.':
+    'Falta la entrada del juego. En el juego, pulsa C, abre la app Casa, pestaña Inmuebles, y haz clic en el botón del SCC Builder en la tarjeta de tu lote. El editor se abre con tu cuenta, y este botón pasa a funcionar.',
+  'Você ainda não tem um lote residencial ou de uso misto. Compre um no mapa do jogo e volte aqui.':
+    'Todavía no tienes un lote residencial o de uso mixto. Compra uno en el mapa del juego y vuelve aquí.',
+  vazio: 'vacío',
+  'já tem a sua casa: reforma': 'ya tiene tu casa: reforma',
+  'já tem uma casa do jogo': 'ya tiene una casa del juego',
+  'Em qual lote seu esta casa vai ficar? O preço aparece antes de cobrar.':
+    '¿En qué lote tuyo quedará esta casa? El precio aparece antes de cobrar.',
+  Continuar: 'Continuar',
+  'A casa ainda não pode ir para o lote ^1': 'La casa todavía no puede ir al lote ^1',
+  'Reformar e enviar': 'Reformar y enviar',
+  'Comprar e enviar': 'Comprar y enviar',
+  'Pronto! A casa está no lote ^1.': '¡Listo! La casa está en el lote ^1.',
+  'No jogo, abra o app Casa, aba Imóveis, e clique em "Ver no mapa" no cartão deste lote. A casa aparece em até 1 minuto. Na porta, aperte E para entrar.':
+    'En el juego, abre la app Casa, pestaña Inmuebles, y haz clic en "Ver en el mapa" en la tarjeta de este lote. La casa aparece en hasta 1 minuto. En la puerta, pulsa E para entrar.',
+  'Escolha uma casa para começar e mude o que quiser. Para pôr a casa no seu lote, use "Enviar para a cidade". O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
+    'Elige una casa para empezar y cambia lo que quieras. Para ponerla en tu lote, usa "Enviar a la ciudad". El alquiler por día es una sugerencia: el precio lo pone el dueño, en el celular del juego.',
+  'Selecionar peças': 'Seleccionar piezas',
+  'Selecionar uma peça para mover, girar ou apagar (tecla V)':
+    'Seleccionar una pieza para mover, girar o borrar (tecla V)',
+  'Arraste a peça para mover': 'Arrastra la pieza para moverla',
+  'Clique numa peça da casa para escolher e arraste para mover. Para os móveis, abra antes o andar deles.':
+    'Haz clic en una pieza de la casa para elegirla y arrástrala para moverla. Para los muebles, abre antes su piso.',
 };

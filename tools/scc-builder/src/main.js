@@ -2995,6 +2995,7 @@ function girarCamera(ligado) {
   btnGirarCamera?.setAttribute('aria-pressed', String(ligado));
   viewer.renderer.domElement.style.cursor = ligado ? 'grab' : '';
   Object.assign(viewer.orbit.mouseButtons, botoesDaEdicao());
+  if (casas?.editor) casas.editor.ferramenta();
 }
 btnGirarCamera?.addEventListener('click', () => girarCamera(!girandoCamera));
 window.addEventListener('keydown', (event) => {
@@ -3081,6 +3082,7 @@ async function entrarModoCasa(lote = null) {
       raiz: casas.raiz,
       ativo: () => viewer.modo?.raiz === casas.raiz,
       girando: () => girandoCamera,
+      pararGiro: () => girarCamera(false),
       aoMudar: () => viewer.modo?.raiz === casas.raiz && refreshStats(),
       aoTrocarLote: loteNoEndereco,
     });

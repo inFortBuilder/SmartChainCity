@@ -94,8 +94,9 @@
         <div class="so-casa topo-acoes">
           <button id="casa-desfazer" class="btn" disabled title="Desfazer (Ctrl+Z)" data-t-title="Desfazer (Ctrl+Z)" data-t="Desfazer">Desfazer</button>
           <button id="casa-refazer" class="btn" disabled title="Refazer (Ctrl+Y)" data-t-title="Refazer (Ctrl+Y)" data-t="Refazer">Refazer</button>
-          <button id="casa-btn-modelos" class="btn btn-primary" data-t="Casas prontas">Casas prontas</button>
+          <button id="casa-btn-modelos" class="btn" data-t="Casas prontas">Casas prontas</button>
           <button id="casa-render" class="btn" data-t="Renderizar">Renderizar</button>
+          <button id="casa-enviar" class="btn btn-primary" title="Pôr esta casa num lote seu, no jogo" data-t-title="Pôr esta casa num lote seu, no jogo" data-t="Enviar para a cidade">Enviar para a cidade</button>
         </div>
         <button id="btn-modo-casa" class="btn">
           <i data-lucide="house"></i> <span data-t="Casas modulares">Casas modulares</span>
@@ -439,6 +440,13 @@
         <div id="canvas-container"></div>
         <div class="so-casa">
           <div id="casa-andares" class="casa-andares glass"></div>
+          <div id="casa-peca" class="casa-peca glass" hidden>
+            <span id="casa-peca-nome"></span>
+            <button id="casa-girar" class="btn" type="button" title="Girar (R)" data-t-title="Girar (R)" data-t="Girar">Girar</button>
+            <button id="casa-duplicar" class="btn" type="button" title="Duplicar (Ctrl+D)" data-t-title="Duplicar (Ctrl+D)" data-t="Duplicar">Duplicar</button>
+            <button id="casa-apagar" class="btn" type="button" title="Apagar (Delete)" data-t-title="Apagar (Delete)" data-t="Apagar">Apagar</button>
+            <small data-t="Arraste a peça para mover">Arraste a peça para mover</small>
+          </div>
           <div id="casa-aviso" class="aviso" role="status" hidden></div>
         </div>
         <div class="so-projeto">
@@ -486,6 +494,9 @@
 
           <div style="width: 1px; height: 24px; background: var(--border-color); margin: 0 4px;"></div>
 
+          <button id="selecionar-peca" class="so-casa tool-btn active" title="Selecionar uma peça para mover, girar ou apagar (tecla V)" aria-label="Selecionar peças" aria-pressed="true" data-t-title="Selecionar uma peça para mover, girar ou apagar (tecla V)" data-t-aria="Selecionar peças">
+            <i data-lucide="mouse-pointer" aria-hidden="true"></i>
+          </button>
           <button id="girar-camera" class="so-edicao tool-btn" title="Girar a câmera: arraste com o botão esquerdo (tecla G)" aria-label="Girar a câmera" aria-pressed="false" data-t-title="Girar a câmera: arraste com o botão esquerdo (tecla G)" data-t-aria="Girar a câmera">
             <i data-lucide="rotate-3d" aria-hidden="true"></i>
           </button>
@@ -565,15 +576,6 @@
             <button id="casa-comprar" class="btn btn-primary" type="button" disabled></button>
           </div>
           <button id="casa-lote-tirar" class="btn" type="button" data-t="Fechar o lote" hidden>Fechar o lote</button>
-          <div id="casa-peca" hidden>
-            <h3 data-t="Peça escolhida">Peça escolhida</h3>
-            <p id="casa-peca-nome" class="info"></p>
-            <div class="botoes">
-              <button id="casa-girar" class="btn" title="Girar (R)" data-t-title="Girar (R)" data-t="Girar">Girar</button>
-              <button id="casa-duplicar" class="btn" title="Duplicar (Ctrl+D)" data-t-title="Duplicar (Ctrl+D)" data-t="Duplicar">Duplicar</button>
-              <button id="casa-apagar" class="btn" title="Apagar (Delete)" data-t-title="Apagar (Delete)" data-t="Apagar">Apagar</button>
-            </div>
-          </div>
           <h3 data-t="Acabamento">Acabamento</h3>
           <div class="linha">
             <label for="casa-nome" data-t="Nome">Nome</label><input id="casa-nome" type="text" maxlength="40" />
@@ -1029,9 +1031,10 @@ echo "Converted GLB URL: " . $result['output_url'];
       <div class="caixa glass">
         <h3 id="casa-compra-titulo"></h3>
         <p id="casa-compra-texto" class="info"></p>
+        <select id="casa-compra-lote" aria-label="Lote" data-t-aria="Lote" hidden></select>
         <div class="botoes">
-          <button id="casa-compra-sim" class="btn btn-primary" type="button" data-t="Comprar">Comprar</button>
-          <button id="casa-compra-nao" class="btn" type="button" data-t="Cancelar">Cancelar</button>
+          <button id="casa-compra-sim" class="btn btn-primary" type="button"></button>
+          <button id="casa-compra-nao" class="btn" type="button"></button>
         </div>
       </div>
     </div>
@@ -1044,9 +1047,8 @@ echo "Converted GLB URL: " . $result['output_url'];
             <button id="casa-ver-alugar" class="btn" type="button" data-t="Alugar">Alugar</button>
           </div>
         </div>
-        <p class="info fraco" data-t="Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.">
-          Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel
-          por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.
+        <p class="info fraco" data-t="Escolha uma casa para começar e mude o que quiser. Para pôr a casa no seu lote, use &quot;Enviar para a cidade&quot;. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.">
+          Escolha uma casa para começar e mude o que quiser. Para pôr a casa no seu lote, use "Enviar para a cidade". O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.
         </p>
         <div id="casa-cards" class="casa-cards"></div>
         <div class="botoes">

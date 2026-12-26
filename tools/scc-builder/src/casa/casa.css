@@ -77,6 +77,28 @@ body:not(.modo-casa):not(.modo-projeto) .so-edicao {
   border-radius: var(--radius-lg);
 }
 
+/* A peça escolhida, no topo da cena: perto de onde se clica, e não no fim do painel. */
+.casa-peca {
+  position: absolute;
+  top: 10.5rem;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: 92%;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-lg);
+  transform: translateX(-50%);
+}
+
+.casa-peca[hidden] {
+  display: none;
+}
+
 /* Acima do HUD de vértices e triângulos. */
 #casa-aviso {
   bottom: 4.2rem;
@@ -167,6 +189,11 @@ body:not(.modo-casa):not(.modo-projeto) .so-edicao {
 
 .casa-card .btn {
   justify-content: center;
+}
+
+#casa-compra select {
+  width: 100%;
+  margin-top: 10px;
 }
 
 #casa-compra .botoes {

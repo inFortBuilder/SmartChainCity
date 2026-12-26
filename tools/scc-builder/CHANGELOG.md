@@ -27,6 +27,13 @@ versionamento conforme [SemVer](https://semver.org/lang/pt-BR/).
   recuo ganha contorno (vermelho ou laranja) e impede a compra. "Comprar" mostra o orçamento do world e
   cobra em THALER só depois da confirmação; a casa aparece no lote no jogo, com
   interior. Reformar cobra a diferença mais 100 THALER.
+- **"Enviar para a cidade"** no topo do modo Casas: pergunta em qual lote do
+  jogador a casa vai ficar (vazio, ou com a casa dele, que é reformada), leva a
+  casa e as cercas para lá, mostra o preço e põe a casa no jogo. Sem a entrada do
+  jogo, diz como entrar; se a casa não cabe, diz por quê.
+- **"Selecionar peças"** na barra do modo Casas (tecla V): larga a peça da
+  biblioteca e o giro da câmera, e o clique volta a escolher as peças da casa. A
+  peça escolhida mostra Girar, Duplicar e Apagar no alto da cena.
 - **Girar em 360° com o mouse** no modo Casas: arraste um lugar vazio, ou ligue o
   botão "Girar a câmera" (tecla G) para girar com o botão esquerdo em qualquer
   lugar sem mexer nas peças.

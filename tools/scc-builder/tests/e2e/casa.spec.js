@@ -86,7 +86,8 @@ test('abre um lote, cerca as divisas e compra a casa', async ({ page }) => {
   await page.locator('#casa-comprar').click();
   await expect(page.locator('#casa-compra')).toBeVisible();
   await page.locator('#casa-compra-sim').click();
-  await expect(page.locator('#casa-comprar')).toHaveText('Reformar a casa');
+  await expect(page.locator('#casa-comprar')).toHaveText('Enviar a reforma para a cidade');
+  await expect(page.locator('#casa-compra-titulo')).toContainText('PIT-000008');
   expect(pedidos.map((p) => p.caminho.split('/').at(-1))).toEqual(['quote', 'buy']);
   expect(pedidos[1].corpo.planta.lote).toBe(7);
   expect(pedidos[1].corpo.pecas.some((o) => o.r !== undefined)).toBe(true);
@@ -109,4 +110,84 @@ test('o botão do giro liga e desliga, e arrastar gira sem mexer na casa', async
   expect(await valor(page)).toBe(antes);
   await page.keyboard.press('g');
   await expect(botao).toHaveAttribute('aria-pressed', 'false');
+
+  // "Selecionar peças" larga a peça da biblioteca e o giro; o clique na casa mostra as ações da peça.
+  const selecionar = page.locator('#selecionar-peca');
+  await expect(selecionar).toHaveAttribute('aria-pressed', 'true');
+  await botao.click();
+  await page.locator('[data-peca="piso"]').click();
+  await expect(selecionar).toHaveAttribute('aria-pressed', 'false');
+  await selecionar.click();
+  await expect(selecionar).toHaveAttribute('aria-pressed', 'true');
+  await expect(botao).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.click(x, y);
+  await expect(page.locator('#casa-peca')).toBeVisible();
+  await page.locator('#casa-apagar').click();
+  expect(await valor(page)).toBeLessThan(antes);
+});
+
+test('"Enviar para a cidade" pede a entrada do jogo e, com ela, o lote', async ({ page }) => {
+  const poligono = [[0, 0], [16, 0], [16, 32], [0, 32]]; // prettier-ignore
+  const compras = [];
+  // Sem entrada ou com a entrada vencida (um VITE_SCC_TOKEN local), a resposta é a mesma.
+  let entrou = false;
+  await page.route('**/v1/world/**', async (rota) => {
+    const caminho = new URL(rota.request().url()).pathname;
+    if (!entrou)
+      return rota.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: '' } } });
+    if (caminho.endsWith('/me/lots'))
+      return rota.fulfill({
+        json: {
+          lots: [
+            { id: 7, zone: 'residential', area_m2: 512 },
+            { id: 8, zone: 'residential', area_m2: 512 },
+            { id: 9, zone: 'rural', area_m2: 50000 },
+          ],
+        },
+      });
+    if (caminho.endsWith('/me/properties'))
+      return rota.fulfill({ json: { properties: [{ lot_id: 7, type: 'modular' }] } });
+    const id = Number(/lots\/(\d+)/.exec(caminho)?.[1]);
+    if (caminho.endsWith('/house/site'))
+      return rota.fulfill({
+        json: {
+          lot: { id, zone: 'residential', area_m2: 512, polygon: poligono, mine: true },
+          rules: { front_m: 4, side_m: 1.5, max_height_m: 15, far: 1.4 },
+          street: [0, 1],
+          can_build: true,
+          reason: null,
+          house: null,
+        },
+      });
+    const conta = { total_cents: 100_000, charge_cents: 100_000, fee_cents: 0 };
+    if (caminho.endsWith('/house/quote'))
+      return rota.fulfill({
+        json: { valid: true, checks: [], reform: false, pieces: 1, area_m2: 54, ...conta },
+      });
+    compras.push(id);
+    const house = { lot_id: id, version: 1, total_cents: 100_000, data: {} };
+    return rota.fulfill({ status: 201, json: { house, quote: conta } });
+  });
+
+  await page.goto('/scc-builder/?modo=casa');
+  await page.locator('.casa-card button').first().click();
+  await page.locator('#casa-enviar').click();
+  await expect(page.locator('#casa-compra-texto')).toContainText('Falta a entrada do jogo');
+  await expect(page.locator('#casa-compra-sim')).toBeHidden();
+  await page.locator('#casa-compra-nao').click();
+
+  // Outra página: só o fragmento novo não recarrega. A casa montada continua guardada.
+  entrou = true;
+  await page.goto('about:blank');
+  await page.goto('/scc-builder/?modo=casa#token=teste');
+  if (await page.locator('#casa-modelos').isVisible())
+    await page.locator('#casa-modelos-fechar').click();
+  await page.locator('#casa-enviar').click();
+  await expect(page.locator('#casa-compra-lote option')).toHaveCount(2);
+  await expect(page.locator('#casa-compra-lote')).toHaveValue('8'); // o vazio
+  await page.locator('#casa-compra-sim').click();
+  await expect(page.locator('#casa-compra-titulo')).toContainText('PIT-000009');
+  await page.locator('#casa-compra-sim').click();
+  await expect(page.locator('#casa-compra-titulo')).toContainText('Pronto!');
+  expect(compras).toEqual([8]);
 });
