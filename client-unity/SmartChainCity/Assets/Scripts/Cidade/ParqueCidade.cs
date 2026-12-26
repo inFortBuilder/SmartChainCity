@@ -445,7 +445,10 @@ namespace SmartChainCity.Cidade
             matTerra = Cor("Terra do canteiro", new Color(0.24f, 0.17f, 0.11f), 0.05f);
             matEscultura = Cor("Escultura", new Color(0.12f, 0.12f, 0.13f), 0.55f, 0.6f);
             matCoqueiroTronco = Cor("Tronco do coqueiro", new Color(0.47f, 0.37f, 0.27f), 0.1f, 0, false);
-            matCoqueiroFolha = Cor("Folha do coqueiro", new Color(0.22f, 0.45f, 0.16f), 0.15f);
+            // A folha usa o material das plantas dos jardins (a imagem e o shader com o vento), que vem do Resources e por
+            // isso entra no build. Lá a uv é em metros; aqui, de 0 a 1.
+            matCoqueiroFolha = new Material(Resources.Load<Material>("CasaModular/Folhagem")) { name = "Folha do coqueiro", enableInstancing = true };
+            matCoqueiroFolha.SetTextureScale("_BaseMap", Vector2.one);
             matLuz = Cor("Luz do poste", new Color(1f, 0.95f, 0.8f), 0.6f);
             matLuz.EnableKeyword("_EMISSION");
             matLuz.SetColor("_EmissionColor", new Color(1f, 0.9f, 0.7f) * 1.6f);
@@ -675,7 +678,7 @@ namespace SmartChainCity.Cidade
             if (instCoqueiros.Count > 0) Coqueiro();
         }
 
-        /// <summary>O coqueiro: o tronco curvo em anéis e nove folhas compridas que caem em arco, com os folíolos.</summary>
+        /// <summary>O coqueiro: o tronco curvo em anéis e as palmas que caem em arco.</summary>
         void Coqueiro()
         {
             var tronco = new Malha();
@@ -688,27 +691,73 @@ namespace SmartChainCity.Cidade
                 tronco.Cilindro(Eixo(t0), Eixo(t1), Mathf.Lerp(0.24f, 0.15f, t0), 7);
             }
             malhaCoqueiroTronco = tronco.Fazer("Coqueiro (tronco)");
-            var folha = new Malha();
-            var topo = Eixo(1);
-            for (var f = 0; f < 9; f++)
+            malhaCoqueiroFolha = FolhasDoCoqueiro(Eixo(1));
+        }
+
+        /// <summary>
+        /// As folhas: três rodas de palmas (as de baixo caem, as de cima sobem) com o recorte da palma da imagem dos jardins
+        /// (tools/scc-builder/src/casa/folhagem.js, RECORTES.palma). Cada vértice leva o que o FolhagemVento.shader lê: a
+        /// normal da copa, igual dos dois lados, a sombra perto do tronco e o vento, que cresce até a ponta.
+        /// </summary>
+        static Mesh FolhasDoCoqueiro(Vector3 topo)
+        {
+            var pos = new List<Vector3>();
+            var nor = new List<Vector3>();
+            var cor = new List<Color>();
+            var uv = new List<Vector2>();
+            var vento = new List<Vector3>();
+            var tri = new List<int>();
+            var rnd = new System.Random(17);
+            float Sorteio(float de, float ate) => de + (float)rnd.NextDouble() * (ate - de);
+            const int partes = 6;
+
+            void Roda(int quantas, float volta, float comprimento, float largura, float ergueDe, float ergueAte, float cai)
             {
-                var a = f * Mathf.PI * 2 / 9 + (f % 2) * 0.2f;
-                var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var lado = new Vector3(-d.z, 0, d.x);
-                const int seg = 8;
-                const float comp = 3.6f;
-                for (var s = 0; s < seg; s++)
+                for (var f = 0; f < quantas; f++)
                 {
-                    float u0 = (float)s / seg, u1 = (float)(s + 1) / seg;
-                    // O arco da folha: sobe um pouco e cai na ponta.
-                    Vector3 P(float u) => topo + d * (u * comp) + Vector3.up * (Mathf.Sin(u * Mathf.PI * 0.8f) * 0.7f - u * u * 1.6f);
-                    float l0 = Mathf.Sin(u0 * Mathf.PI) * 0.55f + 0.05f, l1 = Mathf.Sin(u1 * Mathf.PI) * 0.55f + 0.05f;
-                    // Os folíolos, um pouco caídos para os dois lados (a folha tem volume, não é uma lâmina reta).
-                    folha.Quad(P(u0), P(u1), P(u1) + lado * l1 - Vector3.up * 0.18f, P(u0) + lado * l0 - Vector3.up * 0.18f);
-                    folha.Quad(P(u0) - lado * l0 - Vector3.up * 0.18f, P(u1) - lado * l1 - Vector3.up * 0.18f, P(u1), P(u0));
+                    var a = (f + volta + Sorteio(-0.15f, 0.15f)) * Mathf.PI * 2 / quantas;
+                    var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    var lado = new Vector3(-d.z, 0, d.x) * (largura / 2);
+                    var ergue = Sorteio(ergueDe, ergueAte);
+                    var comp = comprimento * Sorteio(0.9f, 1.05f);
+                    var fase = Sorteio(0f, 1f);
+                    var claro = Sorteio(0.85f, 1.05f);
+                    var primeiro = pos.Count;
+                    for (var k = 0; k <= partes; k++)
+                    {
+                        var u = (float)k / partes;
+                        var meio = topo + d * (u * comp * Mathf.Cos(ergue)) + Vector3.up * (comp * (u * Mathf.Sin(ergue) - cai * u * u));
+                        // A nervura no meio e os dois lados um pouco caídos: a palma tem volume, não é uma lâmina reta.
+                        for (var b = -1; b <= 1; b++)
+                        {
+                            pos.Add(meio + lado * b - Vector3.up * (Mathf.Abs(b) * largura * 0.16f));
+                            nor.Add((Vector3.up + d * (0.5f * u) + lado.normalized * (0.35f * b)).normalized);
+                            cor.Add(Color.white * (claro * Mathf.Lerp(0.6f, 1f, u)));
+                            uv.Add(new Vector2(0.5625f + 0.0615f * b, 0.002f + 0.496f * u));
+                            vento.Add(new Vector3(u * u, u, fase));
+                        }
+                    }
+                    for (var k = 0; k < partes; k++)
+                        for (var b = 0; b < 2; b++)
+                        {
+                            var q = primeiro + k * 3 + b;
+                            tri.AddRange(new[] { q, q + 3, q + 1, q + 1, q + 3, q + 4 });
+                        }
                 }
             }
-            malhaCoqueiroFolha = folha.Fazer("Coqueiro (folhas)");
+            Roda(9, 0f, 3.7f, 1.25f, 0.1f, 0.4f, 0.65f);
+            Roda(8, 0.4f, 3.4f, 1.2f, 0.65f, 1f, 0.55f);
+            Roda(4, 0.2f, 2.3f, 0.9f, 1.1f, 1.35f, 0.25f);
+
+            var m = new Mesh { name = "Coqueiro (folhas)" };
+            m.SetVertices(pos);
+            m.SetNormals(nor);
+            m.SetColors(cor);
+            m.SetUVs(0, uv);
+            m.SetUVs(1, vento);
+            m.SetTriangles(tri, 0);
+            m.RecalculateBounds();
+            return m;
         }
 
         // ------------------------------------------------------------ plantas, pedras e mobiliário
