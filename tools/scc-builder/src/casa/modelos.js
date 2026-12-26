@@ -183,13 +183,16 @@ function sobrado(
   P('pia_banheiro', 4.6, -0.4, 2, 1);
 }
 
-/** A cerca da frente, com a passagem do caminho, a caixa de correio e as árvores. */
-function jardim(P, { xs, entrada, z = 10.5, cerca = 'cerca', passagens = [entrada] }) {
+/** A cerca da frente, com a passagem do caminho, a caixa de correio, uma árvore na frente e outra nos fundos. */
+function jardim(
+  P,
+  { xs, entrada, z = 10.5, cerca = 'cerca', passagens = [entrada], arvores = ['arvore', 'arvore'] }
+) {
   const linha = z - 1.5 + 3;
   for (const x of xs) if (!passagens.includes(x)) P(cerca, x, linha);
   P('correio', entrada + 1.3, linha - 0.6);
-  P('arvore', xs[0] + 0.5, linha - 3);
-  P('arvore', xs.at(-1) - 0.5, -6);
+  P(arvores[0], xs[0] + 0.5, linha - 3);
+  P(arvores[1], xs.at(-1) - 0.5, -6);
 }
 
 function compacta(P) {
@@ -248,8 +251,12 @@ function comVaranda(P) {
   P('deck', 1.5, -4.5);
   P('guarda_sol', 1.5, -7.5);
   P('churrasqueira', 5, -7);
-  for (const x of [-4.5, 1.5, 4.5]) P('arbusto', x, 6.8);
-  jardim(P, { xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5], entrada: -1.5 });
+  for (const x of [-4.5, 1.5, 4.5]) P('arbusto_florido', x, 6.8);
+  jardim(P, {
+    xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5],
+    entrada: -1.5,
+    arvores: ['arvore_florida', 'arvore'],
+  });
 }
 
 /** A garagem de 3 × 6 m, encostada à direita da casa. */
@@ -281,6 +288,7 @@ function comGaragem(P) {
   P('deck', 1.5, -4.5);
   P('piscina', 0, -7.5);
   P('guarda_sol', 5.5, -7.5);
+  P('folhagens', -4.2, -7.5);
   jardim(P, {
     xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5],
     entrada: -1.5,
@@ -306,12 +314,14 @@ function moderna(P) {
   P('caminho', -1.5, 10.5);
   P('guarda_sol', -4.5, 7.4);
   P('churrasqueira', 4.5, -5);
-  P('planta', 5.5, 5.5);
-  P('planta', -5.5, 5.5);
+  P('vaso_jardim', 5.5, 5.5);
+  P('vaso_jardim', -5.5, 5.5);
+  for (const x of [1.2, 2.6, 4]) P('capim', x, 10.6);
   jardim(P, {
     xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5],
     entrada: -1.5,
     cerca: 'cerca_viva',
+    arvores: ['palmeira', 'palmeira'],
   });
 }
 
@@ -326,8 +336,13 @@ function sobradoFamilia(P) {
   P('caminho', -1.5, 10.5);
   P('deck', -4.5, -4.5);
   P('guarda_sol', -4.5, -7.5);
-  for (const x of [-5.4, -3.9, 3.9, 5.4]) P('arbusto', x, 3.8);
-  jardim(P, { xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5], entrada: -1.5 });
+  for (const x of [-5.4, 5.4]) P('arbusto', x, 3.8);
+  for (const x of [-3.9, 3.9]) P('arbusto_florido', x, 3.8);
+  jardim(P, {
+    xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5],
+    entrada: -1.5,
+    arvores: ['arvore', 'arvore_florida'],
+  });
 }
 
 function casarao(P) {
@@ -365,7 +380,9 @@ function casarao(P) {
   P('piscina', -9, -7.5);
   P('guarda_sol', -3.8, -7.5);
   P('churrasqueira', 0, -5);
-  P('arvore', 10.5, 8);
+  P('arvore_florida', 10.5, 8);
+  for (const x of [-3.6, 0.6]) P('cipreste', x, 10.6);
+  P('folhagens', -11.4, -5.4);
   jardim(P, {
     xs: [-13.5, -10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5],
     entrada: -1.5,

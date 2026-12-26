@@ -1,5 +1,6 @@
 /**
- * O desenho das peças da casa modular, por código (caixas, cilindros e prismas) e com as texturas CC0 do kit.
+ * O desenho das peças da casa modular, por código (caixas, cilindros e prismas) e com as texturas CC0 do kit. As plantas
+ * são de folhagem.js: recortes de folhas, com a luz da copa e o vento.
  *
  * Cada peça é desenhada em volta da origem, no piso do andar (y = 0), com a frente para +z; a parede corre no eixo x.
  * Uma geometria por peça, dividida em grupos de material, serve para todas as cópias dela; montarCasa junta tudo por
@@ -12,6 +13,7 @@ import * as THREE from 'three';
 
 import { MalhaObra } from '../projeto/montador.js';
 import { ACABAMENTOS, ANDAR, GRADE, LAJE, PECAS } from './catalogo.js';
+import { aplicarVento, FOLHAGEM, MalhaFolhagem, METROS_DO_ATLAS, PLANTAS } from './folhagem.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const M = GRADE / 2;
@@ -42,10 +44,11 @@ const CORES = {
   manta: 0x9c4f4a,
   tapete: 0xb98f73,
   livros: 0x7a4b3a,
-  folha: 0x4f7a3a,
   folha_escura: 0x3a5f2e,
-  flor: 0xd9708a,
-  terra: 0x5a4331,
+  folhagem: 0xffffff,
+  grama: 0xffffff,
+  terra: 0xffffff,
+  barro: 0xa4603f,
   tronco: 0x6b4c34,
   agua: 0x3aa6c9,
   brasa: 0xe07b32,
@@ -57,6 +60,9 @@ const TEXTURAS = {
   concreto: { textura: 'concreto', metros: 3 },
   pedra: { textura: 'concreto', metros: 1.5 },
   tijolo: { textura: 'tijolo', metros: 1.5 },
+  grama: { textura: 'grama', metros: 1.5 },
+  terra: { textura: 'terra', metros: 1 },
+  [FOLHAGEM]: { textura: 'folhagem', metros: METROS_DO_ATLAS },
 };
 
 const imagens = new Map();
@@ -68,7 +74,7 @@ function textura(arquivo, metros) {
   if (!imagens.has(chave)) {
     let tx = null;
     if (typeof document !== 'undefined') {
-      const url = `${import.meta.env.BASE_URL}kit/texturas/${arquivo}.jpg`;
+      const url = `${import.meta.env.BASE_URL}kit/texturas/${arquivo}.${arquivo === FOLHAGEM ? 'webp' : 'jpg'}`;
       esperas.push(
         new Promise(
           (pronto) => (tx = new THREE.TextureLoader().load(url, pronto, undefined, pronto))
@@ -115,20 +121,23 @@ function materialDe(nome, cores) {
   if (!materiais.has(chave)) {
     const o = acabamento ?? TEXTURAS[nome] ?? {};
     const vidro = nome === 'vidro';
-    materiais.set(
-      chave,
-      new THREE.MeshStandardMaterial({
-        name: chave,
-        color: acabamento?.cor ?? CORES[nome] ?? 0xff00ff,
-        map: o.desenho ? desenhoTabua() : o.textura ? textura(o.textura, o.metros) : null,
-        roughness: vidro || nome === 'agua' ? 0.1 : nome === 'metal' ? 0.4 : 0.85,
-        metalness: nome === 'metal' ? 0.6 : 0,
-        transparent: vidro,
-        opacity: vidro ? 0.45 : 1,
-        emissive: nome === 'luz' || nome === 'brasa' ? CORES[nome] : 0x000000,
-        emissiveIntensity: 0.5,
-      })
-    );
+    const planta = nome === FOLHAGEM;
+    const m = new THREE.MeshStandardMaterial({
+      name: chave,
+      color: acabamento?.cor ?? CORES[nome] ?? 0xff00ff,
+      map: o.desenho ? desenhoTabua() : o.textura ? textura(o.textura, o.metros) : null,
+      roughness: vidro || nome === 'agua' ? 0.1 : nome === 'metal' ? 0.4 : 0.85,
+      metalness: nome === 'metal' ? 0.6 : 0,
+      transparent: vidro,
+      opacity: vidro ? 0.45 : 1,
+      emissive: nome === 'luz' || nome === 'brasa' ? CORES[nome] : 0x000000,
+      emissiveIntensity: 0.5,
+      // O recorte da folha: o que é transparente na imagem não se desenha nem faz sombra.
+      alphaTest: planta ? 0.4 : 0,
+      side: planta ? THREE.DoubleSide : THREE.FrontSide,
+      vertexColors: planta,
+    });
+    materiais.set(chave, planta ? aplicarVento(m) : m);
   }
   return materiais.get(chave);
 }
@@ -168,18 +177,11 @@ class Desenho {
     return this;
   }
 
-  /** Copa de árvore ou arbusto: um poliedro achatado, centrado em y. */
-  copa(mat, x, y, z, r, achatar = 0.85) {
-    const g = new THREE.IcosahedronGeometry(r, 1);
-    const p = g.getAttribute('position');
-    const m = this.em(mat);
-    const P = (i) => {
-      // Irregular, mas sempre igual: o mesmo vértice cai no mesmo lugar em todas as faces.
-      const f = 1 + 0.12 * Math.sin(p.getX(i) * 9 + p.getY(i) * 7 + p.getZ(i) * 5);
-      return V(x + p.getX(i) * f, y + p.getY(i) * f * achatar, z + p.getZ(i) * f);
-    };
-    for (let i = 0; i < p.count; i += 3) m.tri(P(i), P(i + 1), P(i + 2));
-    g.dispose();
+  /** A folhagem da peça (folhagem.js). */
+  planta(id) {
+    const m = new MalhaFolhagem();
+    PLANTAS[id](m);
+    this.por.set(FOLHAGEM, m);
     return this;
   }
 
@@ -519,8 +521,7 @@ const DESENHOS = {
   planta(d) {
     d.cilindro('manta', 0, 0, 0, 0.16, 0.35, 0.21);
     d.cilindro('terra', 0, 0.33, 0, 0.18, 0.03);
-    d.cilindro('tronco', 0, 0.35, 0, 0.02, 0.4, 0.02, 6);
-    d.copa('folha', 0, 0.95, 0, 0.32, 1.2);
+    d.planta('planta');
   },
   escrivaninha(d) {
     d.caixa('madeira', 0, 0.72, -0.22, 1.4, 0.05, 0.62);
@@ -654,9 +655,7 @@ const DESENHOS = {
     for (const s of [-1, 1]) d.caixa('branco', s * M, BASE, 0, 0.1, 1.05, 0.1);
   },
   cerca_viva(d) {
-    d.caixa('folha_escura', 0, BASE, 0, GRADE, 1.3, 0.6);
-    for (let i = 0; i < 6; i++)
-      d.copa('folha', -M + 0.25 + i * 0.5, 1, i % 2 ? 0.08 : -0.08, 0.38, 0.6);
+    d.planta('cerca_viva');
   },
   caminho(d) {
     for (let i = 0; i < 4; i++)
@@ -672,24 +671,43 @@ const DESENHOS = {
         );
   },
   arvore(d) {
-    d.cilindro('tronco', 0, BASE, 0, 0.2, 2.6, 0.13, 8);
-    d.copa('folha', 0, 3.7, 0, 1.6);
-    d.copa('folha_escura', 0.9, 3.1, 0.4, 1);
-    d.copa('folha', -0.8, 3.2, -0.5, 1.05);
+    d.planta('arvore');
+  },
+  arvore_florida(d) {
+    d.planta('arvore_florida');
+  },
+  palmeira(d) {
+    d.planta('palmeira');
+  },
+  cipreste(d) {
+    d.planta('cipreste');
   },
   arbusto(d) {
-    d.copa('folha', 0, 0.1, 0, 0.42);
-    d.copa('folha_escura', 0.22, 0, 0.15, 0.3);
+    d.planta('arbusto');
+  },
+  arbusto_florido(d) {
+    d.planta('arbusto_florido');
+  },
+  capim(d) {
+    d.planta('capim');
+  },
+  folhagens(d) {
+    d.planta('folhagens');
+  },
+  gramado(d) {
+    d.caixa('grama', 0, BASE, 0, GRADE, 0.03, GRADE);
+    d.planta('gramado');
+  },
+  vaso_jardim(d) {
+    d.cilindro('barro', 0, BASE, 0, 0.19, 0.46, 0.27, 16);
+    d.cilindro('barro', 0, BASE + 0.46, 0, 0.3, 0.07, 0.3, 16);
+    d.cilindro('terra', 0, BASE + 0.5, 0, 0.26, 0.035, 0.26, 16);
+    d.planta('vaso_jardim');
   },
   canteiro(d) {
     d.caixa('madeira', 0, BASE, 0, 2, 0.25, 0.6);
     d.caixa('terra', 0, 0.05, 0, 1.9, 0.02, 0.5);
-    for (let i = 0; i < 9; i++) {
-      const x = -0.85 + i * 0.21;
-      const z = i % 2 ? 0.1 : -0.1;
-      d.copa('folha', x, 0.15, z, 0.13);
-      d.copa(i % 3 ? 'flor' : 'branco', x, 0.3, z, 0.06);
-    }
+    d.planta('canteiro');
   },
   correio(d) {
     d.caixa('madeira', 0, BASE, 0, 0.09, 1.1, 0.09);
@@ -741,12 +759,27 @@ function geometriaDe(id, pontas = null) {
     else DESENHOS[id](d);
     const junta = new MalhaObra();
     const grupos = [];
+    let planta = null;
     for (const [material, m] of d.por) {
-      grupos.push({ material, inicio: junta.pos.length / 3, quantos: m.pos.length / 3 });
+      const inicio = junta.pos.length / 3;
+      grupos.push({ material, inicio, quantos: m.pos.length / 3 });
+      if (material === FOLHAGEM) planta = { m, inicio };
       junta.pos = junta.pos.concat(m.pos);
       junta.uv = junta.uv.concat(m.uv);
     }
     const g = junta.geometria();
+    if (planta) {
+      // A normal, a cor e o vento da folhagem no lugar dela; nas outras partes da peça, branco e parado.
+      const n = junta.pos.length;
+      const nor = g.getAttribute('normal');
+      nor.array.set(planta.m.nor, planta.inicio * 3);
+      const cor = new Float32Array(n).fill(1);
+      cor.set(planta.m.cor, planta.inicio * 3);
+      const vento = new Float32Array(n);
+      vento.set(planta.m.vento, planta.inicio * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+      g.setAttribute('vento', new THREE.BufferAttribute(vento, 3));
+    }
     grupos.forEach((x, i) => g.addGroup(x.inicio, x.quantos, i));
     geometrias.set(chave, { g, grupos });
   }
@@ -763,6 +796,9 @@ export function desenhosParaExportar() {
       grupos,
       pos: [...g.getAttribute('position').array],
       uv: [...g.getAttribute('uv').array],
+      nor: [...g.getAttribute('normal').array],
+      cor: [...(g.getAttribute('color')?.array ?? [])],
+      vento: [...(g.getAttribute('vento')?.array ?? [])],
     };
   };
   const pontas = [false, true].flatMap((esq) => [false, true].map((dir) => ({ esq, dir })));
@@ -803,6 +839,9 @@ export function pecaSolta(id, cores) {
   o.castShadow = o.receiveShadow = true;
   return o;
 }
+
+/** O material da grama do terreno, o mesmo da peça de gramado: a uv dele é em metros. */
+export const chaoDeGrama = () => materialDe('grama', {});
 
 /** A altura do piso de um andar, no mundo. */
 export const alturaDo = (andar) => LAJE + andar * ANDAR;
@@ -894,10 +933,18 @@ export function montarCasa(casa, ate = Infinity) {
     const pos = new Float32Array(n * 3);
     const nor = new Float32Array(n * 3);
     const uv = new Float32Array(n * 2);
+    const folhas = material === FOLHAGEM;
+    const cor = folhas && new Float32Array(n * 3);
+    const vento = folhas && new Float32Array(n * 3);
     const faixas = [];
     let i = 0;
     for (const { peca, g, grupo } of pedacos) {
       const [p0, n0, uv0] = ['position', 'normal', 'uv'].map((k) => g.getAttribute(k).array);
+      if (folhas) {
+        const [de, ate] = [grupo.inicio * 3, (grupo.inicio + grupo.quantos) * 3];
+        cor.set(g.getAttribute('color').array.subarray(de, ate), i * 3);
+        vento.set(g.getAttribute('vento').array.subarray(de, ate), i * 3);
+      }
       const y = alturaDo(peca.a);
       const medida = peca.l ? peca.l / GRADE : 1;
       for (let v = grupo.inicio; v < grupo.inicio + grupo.quantos; v++, i++) {
@@ -913,6 +960,10 @@ export function montarCasa(casa, ate = Infinity) {
     geometria.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geometria.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geometria.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (folhas) {
+      geometria.setAttribute('color', new THREE.BufferAttribute(cor, 3));
+      geometria.setAttribute('vento', new THREE.BufferAttribute(vento, 3));
+    }
     const malha = new THREE.Mesh(geometria, materialDe(material, casa.cores));
     malha.name = material;
     malha.castShadow = material !== 'vidro';

@@ -186,6 +186,7 @@ namespace SmartChainCity.Cidade
             // A chuva só cai com o céu já fechado, e para antes de abrir.
             var querChuva = alvo.chuva > 0 && cobertura > 0.9f ? 1f : 0f;
             chuvaAtual = Mathf.MoveTowards(chuvaAtual, querChuva, Time.deltaTime / 8f);
+            Shader.SetGlobalFloat("_ForcaVento", 1f + 1.2f * chuvaAtual); // as folhas (FolhagemVento.shader) balançam mais na chuva
             var velocidade = 0.006f + 0.014f * escuridao;
             vento += new Vector2(0.8f, 0.45f) * velocidade * Time.deltaTime;
             if (vento.x > 512f) vento -= new Vector2(512f, 512f * 0.5625f);

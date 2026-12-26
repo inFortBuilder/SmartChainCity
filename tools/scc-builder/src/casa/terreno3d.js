@@ -5,14 +5,13 @@
 import * as THREE from 'three';
 
 import { ocupa } from './lote.js';
-import { alturaDo } from './pecas3d.js';
+import { alturaDo, chaoDeGrama } from './pecas3d.js';
 
 const CORES = {
   frente: 0x00a8c8,
   divisa: 0xff7a1a,
   recuo: 0xffffff,
   fora: 0xe02424,
-  chao: 0x86a863,
 };
 const material = (cor, mais = {}) => new THREE.MeshBasicMaterial({ color: cor, ...mais });
 
@@ -53,12 +52,10 @@ export function desenharLote(ls, frente, regras) {
   const grupo = new THREE.Group();
   grupo.name = 'Lote';
   const forma = new THREE.Shape(ls.map(({ a }) => new THREE.Vector2(a[0], -a[1])));
-  const chao = new THREE.Mesh(
-    new THREE.ShapeGeometry(forma).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: CORES.chao, roughness: 1 })
-  );
+  const chao = new THREE.Mesh(new THREE.ShapeGeometry(forma).rotateX(-Math.PI / 2), chaoDeGrama());
   chao.position.y = 0.01;
   chao.receiveShadow = true;
+  chao.userData.materialDoKit = true;
   grupo.add(chao, recuo(ls, frente, regras));
   ls.forEach((l, i) => {
     grupo.add(faixa(l.a, l.b, 0.16, 0.03, i === frente ? CORES.frente : CORES.divisa));
@@ -102,6 +99,6 @@ export function descartar(grupo) {
   grupo?.removeFromParent();
   grupo?.traverse((o) => {
     o.geometry?.dispose();
-    o.material?.dispose();
+    if (!o.userData.materialDoKit) o.material?.dispose();
   });
 }

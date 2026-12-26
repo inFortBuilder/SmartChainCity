@@ -10,7 +10,9 @@
  * (tests/casa-kit.test.js falha quando o arquivo do world não acompanha o catálogo.)
  *
  * O binário: "SCCP", o tamanho do cabeçalho JSON (uint32), o cabeçalho, as posições (int16, milímetros, x y z) e as
- * uvs (int16, centímetros, u v), um ponto por vértice, três vértices por triângulo, no sistema do Three.js.
+ * uvs (int16, centímetros, u v), um ponto por vértice, três vértices por triângulo, no sistema do Three.js. No fim, 9
+ * bytes por vértice da folhagem, na ordem das peças: a normal (int8 x y z), a cor (uint8 r g b) e o vento (uint8:
+ * balanço, tremor e fase).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -18,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ACABAMENTOS, ANDAR, GRADE, LAJE, PECAS } from '../src/casa/catalogo.js';
 import { MAX_ANDAR, MAX_PECAS } from '../src/casa/casa.js';
+import { CORPOS, FOLHAGEM } from '../src/casa/folhagem.js';
 import { recua } from '../src/casa/lote.js';
 import { desenhosParaExportar, materiaisParaExportar } from '../src/casa/pecas3d.js';
 
@@ -90,15 +93,39 @@ export function pecasDoJogo() {
   const desenhos = desenhosParaExportar();
   let inicio = 0;
   const pecas = {};
+  const folhas = [];
   for (const d of desenhos) {
-    pecas[d.id] = { inicio, grupos: d.grupos.map((g) => [g.material, g.inicio, g.quantos]) };
+    pecas[d.id] = {
+      inicio,
+      // A folhagem diz também onde começam os dados dela, no fim do arquivo.
+      grupos: d.grupos.map((g) => [
+        g.material,
+        g.inicio,
+        g.quantos,
+        ...(g.material === FOLHAGEM ? [folhas.length / 9] : []),
+      ]),
+    };
+    for (const g of d.grupos) {
+      if (g.material !== FOLHAGEM) continue;
+      for (let v = g.inicio * 3; v < (g.inicio + g.quantos) * 3; v += 3)
+        folhas.push(
+          ...d.nor.slice(v, v + 3).map((x) => Math.round(x * 127) & 255),
+          ...[...d.cor.slice(v, v + 3), ...d.vento.slice(v, v + 3)].map((x) => Math.round(x * 255))
+        );
+    }
     inicio += d.pos.length / 3;
   }
   const jogo = {};
   for (const p of PECAS.values())
     jogo[p.id] = { nome: p.nome, encaixe: p.encaixe, medida: [p.medida].flat() };
   const cabecalho = Buffer.from(
-    JSON.stringify({ vertices: inicio, pecas, catalogo: jogo, materiais: materiaisParaExportar() })
+    JSON.stringify({
+      vertices: inicio,
+      pecas,
+      catalogo: jogo,
+      corpos: CORPOS,
+      materiais: materiaisParaExportar(),
+    })
   );
   const pos = Int16Array.from(desenhos.flatMap((d) => d.pos.map((v) => Math.round(v * 1000))));
   const uv = Int16Array.from(desenhos.flatMap((d) => d.uv.map((v) => Math.round(v * 100))));
@@ -110,6 +137,7 @@ export function pecasDoJogo() {
     cabecalho,
     Buffer.from(pos.buffer),
     Buffer.from(uv.buffer),
+    Buffer.from(folhas),
   ]);
 }
 
