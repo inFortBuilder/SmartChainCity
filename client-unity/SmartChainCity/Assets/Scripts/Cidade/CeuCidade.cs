@@ -10,6 +10,8 @@
 //   carregadas, sol com 25% da força, névoa de 300 m a 4 km e chuva de até 2.500 gotas por segundo.
 // - No automático, o tempo muda a cada 3 a 8 horas de jogo: 50% sol, 30% nublado e 20% chuva.
 // - As trocas de tempo são suaves (uns 20 s).
+// - O vento é um só: a direção é a das folhas dos jardins (FolhagemVento.shader) e das nuvens, e a força cresce com a
+//   chuva. Os plátanos (SpeedTree) só se mexem com uma WindZone na cena; é ela que os balança, na rua e no parque.
 using System;
 using SmartChainCity.Quarteirao;
 using UnityEngine;
@@ -46,6 +48,7 @@ namespace SmartChainCity.Cidade
         Vector2 vento;
         Material ceuInst;
         ParticleSystem gotas;
+        WindZone zonaDeVento;
         bool aplicado, aberto;
         GUIStyle item, itemAtual, nota;
 
@@ -71,6 +74,22 @@ namespace SmartChainCity.Cidade
             cobertura = alvo.cobertura;
             escuridao = alvo.escuridao;
             CriarChuva();
+            var zona = new GameObject("Vento (plátanos)");
+            zona.transform.SetParent(transform, false);
+            zona.transform.rotation = Quaternion.LookRotation(new Vector3(0.8f, 0, 0.6f));
+            zonaDeVento = zona.AddComponent<WindZone>();
+            zonaDeVento.mode = WindZoneMode.Directional;
+            Ventar();
+        }
+
+        /// <summary>A força do vento de agora, nas folhas dos jardins e nos plátanos.</summary>
+        void Ventar()
+        {
+            Shader.SetGlobalFloat("_ForcaVento", 1f + 1.2f * chuvaAtual); // as folhas (FolhagemVento.shader) balançam mais na chuva
+            zonaDeVento.windMain = 0.35f + 0.45f * chuvaAtual;
+            zonaDeVento.windTurbulence = 0.4f + 0.4f * chuvaAtual;
+            zonaDeVento.windPulseMagnitude = 0.4f;
+            zonaDeVento.windPulseFrequency = 0.15f;
         }
 
         public void Escolher(int i)
@@ -186,7 +205,7 @@ namespace SmartChainCity.Cidade
             // A chuva só cai com o céu já fechado, e para antes de abrir.
             var querChuva = alvo.chuva > 0 && cobertura > 0.9f ? 1f : 0f;
             chuvaAtual = Mathf.MoveTowards(chuvaAtual, querChuva, Time.deltaTime / 8f);
-            Shader.SetGlobalFloat("_ForcaVento", 1f + 1.2f * chuvaAtual); // as folhas (FolhagemVento.shader) balançam mais na chuva
+            Ventar();
             var velocidade = 0.006f + 0.014f * escuridao;
             vento += new Vector2(0.8f, 0.45f) * velocidade * Time.deltaTime;
             if (vento.x > 512f) vento -= new Vector2(512f, 512f * 0.5625f);
