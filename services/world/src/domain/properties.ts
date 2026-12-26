@@ -169,7 +169,23 @@ export const DEFAULT_PROPERTY_TYPES: PropertyType[] = [
     provisional: ['preço da obra e dos níveis', 'quartos: 10, 20 e 40 por nível', 'zonas comercial e mista'],
     lodging: { roomsByLevel: { 1: 10, 2: 20, 3: 40 } },
   },
+  // Casa modular: o preço é a soma das peças (fica no imóvel, não aqui), e a renda é só o aluguel.
+  {
+    code: 'modular',
+    label: 'Casa modular',
+    zones: ['residential', 'mixed'],
+    use: 'residencial',
+    priceCents: 0,
+    buildMinutes: 0,
+    levels: [{ level: 1, incomeCentsPerDay: 0 }],
+    provisional: ['preço de cada peça', 'sem renda do pool P2E'],
+    available: false,
+    unavailableReason: 'Monte a casa peça por peça no SCC Builder.',
+  },
 ];
+
+/** A casa montada no SCC Builder (modular-house.ts): cada uma tem o próprio preço, e a compra é pelo editor. */
+export const MODULAR_TYPE = 'modular';
 
 let catalog: PropertyType[] = DEFAULT_PROPERTY_TYPES;
 /** O catálogo em uso: o do Strapi, se carregou, ou o de partida. */
@@ -322,6 +338,9 @@ export interface PropertyWork {
   status: WorkStatus;
   createdAt: Date;
 }
+
+/** O preço que serve de base para o reparo e a regularização: o do tipo ou, na casa modular, o que ela custou. */
+const basePrice = (p: Property, type: PropertyType) => (p.type === MODULAR_TYPE ? p.priceCents : type.priceCents);
 
 export const typeOf = (code: string) => catalog.find((t) => t.code === code);
 /** Constrói-se direto: disponível e sem tipo de origem (T2 e T3 vêm por troca). */
@@ -561,6 +580,7 @@ export async function settleProperties(
   const olderThan = new Date(now.getTime() - 30_000);
   let n = 0;
   for (const p of await store.pendingProperties(olderThan)) {
+    if (p.type === MODULAR_TYPE) continue; // a cobrança é a do projeto (modular-house.ts), e quem termina é o job dele
     try {
       await payments.chargeBuild(p);
       await store.activateProperty(p.id);
@@ -603,12 +623,12 @@ export function repairCostCents(p: Property, at: Date): number {
   const type = typeOf(p.type);
   if (!type) return 0;
   const lost = 100 - wearAt(p, at);
-  return lost < 0.5 ? 0 : Math.ceil(type.priceCents * REPAIR_SHARE_PER_POINT * lost);
+  return lost < 0.5 ? 0 : Math.ceil(basePrice(p, type) * REPAIR_SHARE_PER_POINT * lost);
 }
 
 export function regularizationCostCents(p: Property): number {
   const type = typeOf(p.type);
-  return type ? Math.ceil(type.priceCents * REGULARIZATION_SHARE) : 0;
+  return type ? Math.ceil(basePrice(p, type) * REGULARIZATION_SHARE) : 0;
 }
 
 /**

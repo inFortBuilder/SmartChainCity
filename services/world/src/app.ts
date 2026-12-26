@@ -74,6 +74,7 @@ import {
   lotProjectDto,
   saveDraft,
 } from './domain/lot-projects.js';
+import { MODULAR_KIT, buyHouse, houseDto, houseSite, isModularProject, quoteHouse } from './domain/modular-house.js';
 import { MemoryProjectStore } from './infra/memory-project-store.js';
 import {
   type UnitPayments,
@@ -350,7 +351,9 @@ export async function buildApp(
       code,
       lots.map((l) => l.id),
     );
-    const designs = new Map(active.map((d) => [d.lotId, d]));
+    const designs = new Map(active.filter((d) => !isModularProject(d)).map((d) => [d.lotId, d]));
+    // A casa modular vai só com a versão: a lista de peças é grande, e o jogo lê uma vez por casa (GET .../house).
+    const houses = new Map(active.filter(isModularProject).map((d) => [d.lotId, d.version]));
     const approved = buildings ? await buildings.store.approvedIn(code, lots.map((l) => l.id)) : [];
     const t = now();
     return {
@@ -370,6 +373,7 @@ export async function buildApp(
       })),
       properties: list.map((p) => ({
         project: designs.get(p.lotId) ? { version: designs.get(p.lotId)!.version, data: designs.get(p.lotId)!.data } : null,
+        house_version: houses.get(p.lotId) ?? null,
         id: p.id,
         lot_id: p.lotId,
         type: p.type,
@@ -1264,7 +1268,7 @@ export async function buildApp(
     const q = z
       .object({ limit: z.coerce.number().int().min(1).max(50).default(24), before: z.iso.datetime().optional() })
       .parse(request.query);
-    const list = await projectStore.listActive(code, q.limit, q.before ? new Date(q.before) : undefined);
+    const list = await projectStore.listActive(code, q.limit, q.before ? new Date(q.before) : undefined, MODULAR_KIT);
     return {
       projects: list.map(galleryDto),
       next_before: list.length === q.limit ? (list.at(-1)!.activatedAt?.toISOString() ?? null) : null,
@@ -1275,8 +1279,44 @@ export async function buildApp(
   app.get('/v1/world/cities/:code/lots/:id/project', async (request) => {
     const { code, id } = lotParams.parse(request.params);
     const p = await projectStore.activeOf(code, id);
-    if (!p) throw new AppError('not_found', 'Este lote não tem projeto.', 404);
+    if (!p || isModularProject(p)) throw new AppError('not_found', 'Este lote não tem projeto.', 404);
     return { project: lotProjectDto(p) };
+  });
+
+  // ---------------------------------------------------------------- casa modular (SCC Builder, modo Casa)
+
+  const houseDeps = () => ({ lots: store, properties: propertiesOn().store, buildings: buildings?.store ?? null, projects: projectStore });
+
+  // Público: o terreno (as divisas, os recuos e o lado da rua). Com token, diz se o lote é seu e traz a casa dele.
+  app.get('/v1/world/cities/:code/lots/:id/house/site', async (request) => {
+    const { code, id } = lotParams.parse(request.params);
+    return houseSite(houseDeps(), { city: await cityOr404(code), lotId: id, accountId: await maybePlayer(request) });
+  });
+
+  // Público: a casa modular do lote, para o jogo desenhar.
+  app.get('/v1/world/cities/:code/lots/:id/house', async (request) => {
+    const { code, id } = lotParams.parse(request.params);
+    const p = await projectStore.activeOf(code, id);
+    if (!p || !isModularProject(p)) throw new AppError('not_found', 'Este lote não tem casa modular.', 404);
+    return { house: houseDto(p) };
+  });
+
+  // Orçamento: o valor das peças e as checagens no lote. Não grava nem cobra nada.
+  app.post('/v1/world/cities/:code/lots/:id/house/quote', async (request) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    return quoteHouse(houseDeps(), { city: await cityOr404(code), lotId: id, accountId: me, body: request.body });
+  });
+
+  // Compra (ou reforma): cobra em THALER e põe a casa no lote.
+  app.post('/v1/world/cities/:code/lots/:id/house/buy', async (request, reply) => {
+    const me = await player(request);
+    const { code, id } = lotParams.parse(request.params);
+    if (!projects?.payments) throw new AppError('ledger_unavailable', 'A compra da casa está desligada.', 503);
+    const c = await cityOr404(code);
+    await assertNotInDefault(taxes?.store ?? null, code, id, now());
+    const out = await buyHouse(houseDeps(), projects.payments, { city: c, lotId: id, accountId: me, body: request.body, requestId: request.id }, now);
+    return reply.status(201).send(out);
   });
 
   // ---------------------------------------------------------------- unidades (E3.11, doc 13 §4)

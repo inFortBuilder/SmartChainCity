@@ -925,10 +925,6 @@ export default {
   'Não cabe aqui: fora do terreno ou casa cheia.': 'No cabe aquí: fuera del terreno o casa llena.',
   'Casa aberta do arquivo.': 'Casa abierta desde el archivo.',
   'Este arquivo não é uma casa do SCC Builder.': 'Este archivo no es una casa de SCC Builder.',
-  'Clique na casa para pôr. R gira, Esc solta a peça.':
-    'Haz clic en la casa para ponerla. R gira, Esc suelta la pieza.',
-  'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar.':
-    'Elige una pieza y haz clic en la casa. Haz clic en una pieza de la casa para moverla, girarla o borrarla.',
   Estrutura: 'Estructura',
   Móveis: 'Muebles',
   'Área construída': 'Área construida',
@@ -966,8 +962,6 @@ export default {
   'Casas modulares': 'Casas modulares',
   Peças: 'Piezas',
   'Valor estimado': 'Valor estimado',
-  'É uma estimativa: a compra da casa montada e a construção dela na cidade ainda não existem.':
-    'Es una estimación: comprar la casa armada y construirla en la ciudad todavía no es posible.',
   'Peça escolhida': 'Pieza elegida',
   'Girar (R)': 'Girar (R)',
   Girar: 'Girar',
@@ -984,7 +978,72 @@ export default {
   'Abrir uma casa (JSON)': 'Abrir una casa (JSON)',
   Comprar: 'Comprar',
   Alugar: 'Alquilar',
-  'Escolha uma casa para começar e mude o que quiser. Os valores são estimativas: por enquanto, só as casas do Bairro de Férias podem ser compradas e alugadas, pelo celular do jogo.':
-    'Elige una casa para empezar y cambia lo que quieras. Los valores son estimaciones: por ahora, solo las casas del Barrio de Vacaciones se pueden comprar y alquilar, desde el celular del juego.',
   'Começar do zero': 'Empezar de cero',
+  'Clique na casa para pôr. R gira a peça, Esc solta. O botão direito gira a câmera.':
+    'Haz clic en la casa para ponerla. R gira la pieza, Esc la suelta. El botón derecho gira la cámara.',
+  'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar. Arraste um lugar vazio para girar a câmera.':
+    'Elige una pieza y haz clic en la casa. Haz clic en una pieza de la casa para moverla, girarla o borrarla. Arrastra un lugar vacío para girar la cámara.',
+  'Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
+    'Elige una casa para empezar y cambia lo que quieras. Para comprar, abre un lote tuyo en Terreno y compra. El alquiler por día es una sugerencia: el precio lo pone el dueño, en el celular del juego.',
+  'Girar a câmera: arraste com o botão esquerdo (tecla G)':
+    'Girar la cámara: arrastra con el botón izquierdo (tecla G)',
+  'Girar a câmera': 'Girar la cámara',
+  'Terreno e compra': 'Terreno y compra',
+  'Digite o número de um lote para ver as divisas. Para comprar, abra o SCC Builder pelo celular do jogo.':
+    'Escribe el número de un lote para ver los linderos. Para comprar, abre el SCC Builder desde el celular del juego.',
+  'Meus lotes': 'Mis lotes',
+  'Levar a casa 3 m para a esquerda': 'Llevar la casa 3 m a la izquierda',
+  'Levar a casa 3 m para trás': 'Llevar la casa 3 m hacia atrás',
+  'Levar a casa 3 m para a frente': 'Llevar la casa 3 m hacia adelante',
+  'Levar a casa 3 m para a direita': 'Llevar la casa 3 m a la derecha',
+  Cercas: 'Cercas',
+  'Cercar o lote': 'Cercar el lote',
+  'Tirar as cercas': 'Quitar las cercas',
+  'Fechar o lote': 'Cerrar el lote',
+  residencial: 'residencial',
+  'uso misto': 'uso mixto',
+  comercial: 'comercial',
+  'área rural': 'área rural',
+  'Digite o número do lote.': 'Escribe el número del lote.',
+  'Esta é a casa que já está no lote. Mude e compre a reforma.':
+    'Esta es la casa que ya está en el lote. Cámbiala y compra la reforma.',
+  'Lote ^1 · ^2 · ^3 m² · frente de ^4 m': 'Lote ^1 · ^2 · ^3 m² · frente de ^4 m',
+  'Reformar a casa': 'Reformar la casa',
+  'Comprar esta casa': 'Comprar esta casa',
+  'Peças fora do lote: ^1 (contorno vermelho)': 'Piezas fuera del lote: ^1 (contorno rojo)',
+  'Peças da casa no recuo: ^1 (contorno laranja). O recuo é de ^2 m na frente e ^3 m nos outros lados.':
+    'Piezas de la casa en el retiro: ^1 (contorno naranja). El retiro es de ^2 m al frente y ^3 m en los otros lados.',
+  'Este lote não é seu: compre o lote no jogo para construir nele.':
+    'Este lote no es tuyo: compra el lote en el juego para construir en él.',
+  'Para comprar a casa, abra o SCC Builder pelo celular do jogo, no lote que é seu.':
+    'Para comprar la casa, abre el SCC Builder desde el celular del juego, en un lote tuyo.',
+  'Este lote já tem um prédio.': 'Este lote ya tiene un edificio.',
+  'Este lote já tem uma casa do catálogo.': 'Este lote ya tiene una casa del catálogo.',
+  'há peças fora do lote': 'hay piezas fuera del lote',
+  'a casa passa do recuo': 'la casa sobrepasa el retiro',
+  'a casa tem ^1 m e a zona aceita até ^2 m': 'la casa tiene ^1 m y la zona acepta hasta ^2 m',
+  'a área construída é de ^1 m² e o lote aceita ^2 m²':
+    'el área construida es de ^1 m² y el lote acepta ^2 m²',
+  'a casa precisa de piso e de uma porta para fora, no térreo':
+    'la casa necesita piso y una puerta exterior en la planta baja',
+  'THALER insuficiente para esta casa.': 'THALER insuficiente para esta casa.',
+  'O pagamento está fora do ar. Tente de novo em um minuto.':
+    'El pago está fuera de servicio. Inténtalo de nuevo en un minuto.',
+  'Ainda não dá para construir: ^1.': 'Todavía no se puede construir: ^1.',
+  'Reformar a casa do lote ^1?': '¿Reformar la casa del lote ^1?',
+  'Comprar esta casa para o lote ^1?': '¿Comprar esta casa para el lote ^1?',
+  'A casa nova vale ^1. A reforma cobra ^2 agora: a diferença mais a taxa de ^3. Se a casa nova valer menos, a diferença não volta.':
+    'La casa nueva vale ^1. La reforma cobra ^2 ahora: la diferencia más la tasa de ^3. Si la casa nueva vale menos, la diferencia no vuelve.',
+  'São ^1 peças e ^2 m². O valor sai do seu saldo agora: ^3. A casa fica pronta na hora, com os móveis e as cercas.':
+    'Son ^1 piezas y ^2 m². El valor sale de tu saldo ahora: ^3. La casa queda lista en el acto, con los muebles y las cercas.',
+  'Pronto! A casa está no lote ^1. Vá até lá no jogo para entrar.':
+    '¡Listo! La casa está en el lote ^1. Ve hasta allí en el juego para entrar.',
+  'Sua entrada venceu. Abra o SCC Builder de novo pelo celular do jogo.':
+    'Tu entrada venció. Abre el SCC Builder otra vez desde el celular del juego.',
+  'Girar a casa 90°': 'Girar la casa 90°',
+  'Escolher outro lado do lote como frente': 'Elegir otro lado del lote como frente',
+  'Trocar a frente': 'Cambiar el frente',
+  '^1 peças do jardim não couberam neste lote e saíram. O resto do jardim foi ajeitado.':
+    '^1 piezas del jardín no cupieron en este lote y salieron. El resto del jardín se reacomodó.',
+  Reformar: 'Reformar',
 };

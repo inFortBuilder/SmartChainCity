@@ -300,6 +300,7 @@ export class StudioViewer {
       ambiente: this.scene.environment,
       toneMapping: this.renderer.toneMapping,
       botoes: { ...this.orbit.mouseButtons },
+      inclinacao: this.orbit.maxPolarAngle,
       modelo: this.currentModel?.visible,
     };
     this.modo = modo;
@@ -312,6 +313,8 @@ export class StudioViewer {
     this.renderer.toneMapping = THREE.NoToneMapping;
     if (this.currentModel) this.currentModel.visible = false;
     if (modo.botoes) Object.assign(this.orbit.mouseButtons, modo.botoes);
+    // Nos editores o chão é o terreno: a câmera dá a volta inteira, mas não entra embaixo dele.
+    this.orbit.maxPolarAngle = Math.PI / 2;
     this.scene.add(modo.raiz);
     modo.raiz.visible = true;
   }
@@ -327,6 +330,7 @@ export class StudioViewer {
     this.scene.environment = a.ambiente;
     this.renderer.toneMapping = a.toneMapping;
     Object.assign(this.orbit.mouseButtons, a.botoes);
+    this.orbit.maxPolarAngle = a.inclinacao;
     if (this.currentModel) this.currentModel.visible = a.modelo ?? true;
     this.modo = null;
     this.antesDoModo = null;

@@ -4,6 +4,9 @@
  *
  * Coordenadas em metros, com a origem no meio do terreno: x para a direita, z para a frente (a rua fica no +z).
  * `a` é o andar (0: térreo; o telhado de uma casa térrea fica no 1) e `g` são os quartos de volta (0 a 3).
+ *
+ * A cerca em cima da divisa de um lote (lote.js) sai da grade: `r` é o rumo dela em graus e `l` o comprimento. A
+ * `planta` diz em que lote e em que ponto dele a casa está.
  */
 import { ACABAMENTOS, GRADE, PECAS } from './catalogo.js';
 
@@ -12,6 +15,8 @@ export const MAX_PECAS = 1000;
 export const MAX_ANDAR = 4;
 /** Até onde a casa e o jardim vão, a partir do meio do terreno. */
 export const LIMITE = 30;
+/** A cerca da divisa vai até o fim do lote; os da área rural passam de 200 m. */
+const LIMITE_DIVISA = 400;
 export const PASSO_LIVRE = 0.1;
 const MAX_NOME = 40;
 
@@ -23,6 +28,7 @@ export const novaCasa = () => ({
   nome: '',
   cores: Object.fromEntries(Object.entries(ACABAMENTOS).map(([k, v]) => [k, v[0].id])),
   pecas: [],
+  planta: null,
 });
 
 const multiplo = (v, passo, desvio = 0) => Math.round((v - desvio) / passo) * passo + desvio;
@@ -66,7 +72,8 @@ export function encaixarParede(casa, id, x, z, andar) {
   return { ...lugar, g: (deLado ? 1 : 0) + (aFrente && !atras ? 2 : 0) };
 }
 
-const dentro = (v) => Math.abs(v) <= LIMITE;
+const naDivisa = (o) => o.r !== undefined;
+const dentro = (v, limite) => Math.abs(v) <= limite;
 
 /** Duas peças que não podem dividir o lugar: a mesma camada, no mesmo ponto e no mesmo sentido. */
 function mesmoLugar(a, b) {
@@ -74,7 +81,7 @@ function mesmoLugar(a, b) {
   const pb = PECAS.get(b.p);
   if (a.a !== b.a || a.x !== b.x || a.z !== b.z) return false;
   if (!pa.camada || pa.camada !== pb.camada) return a.p === b.p && a.g === b.g;
-  return pa.encaixe !== 'parede' || a.g % 2 === b.g % 2;
+  return pa.encaixe !== 'parede' || naDivisa(a) || naDivisa(b) || a.g % 2 === b.g % 2;
 }
 
 /**
@@ -82,9 +89,11 @@ function mesmoLugar(a, b) {
  * terreno, andar demais ou casa cheia).
  */
 export function por(casa, peca) {
-  if (!PECAS.has(peca.p) || !dentro(peca.x) || !dentro(peca.z)) return null;
+  const limite = naDivisa(peca) ? LIMITE_DIVISA : LIMITE;
+  if (!PECAS.has(peca.p) || !dentro(peca.x, limite) || !dentro(peca.z, limite)) return null;
   if (!Number.isInteger(peca.a) || peca.a < 0 || peca.a > MAX_ANDAR) return null;
   const nova = { p: peca.p, x: peca.x, z: peca.z, a: peca.a, g: ((peca.g % 4) + 4) % 4 };
+  if (naDivisa(peca)) Object.assign(nova, { r: peca.r, l: peca.l });
   const resto = casa.pecas.filter((o) => !mesmoLugar(o, nova));
   if (resto.length >= MAX_PECAS) return null;
   casa.pecas = [...resto, nova];
@@ -100,7 +109,8 @@ export function mover(casa, peca, mudanca) {
   const antes = casa.pecas;
   casa.pecas = antes.filter((o) => o !== peca);
   const alvo = { ...peca, ...mudanca };
-  const nova = por(casa, { ...alvo, ...encaixar(peca.p, alvo.x, alvo.z, alvo.g) });
+  const lugar = naDivisa(alvo) ? {} : encaixar(peca.p, alvo.x, alvo.z, alvo.g);
+  const nova = por(casa, { ...alvo, ...lugar });
   if (!nova) casa.pecas = antes;
   return nova;
 }
@@ -152,7 +162,10 @@ export const escreverCasa = (casa) => ({
   formato: FORMATO,
   nome: casa.nome,
   cores: { ...casa.cores },
-  pecas: casa.pecas.map(({ p, x, z, a, g }) => ({ p, x, z, a, g })),
+  ...(casa.planta ? { planta: { ...casa.planta } } : {}),
+  pecas: casa.pecas.map(({ p, x, z, a, g, r, l }) =>
+    r === undefined ? { p, x, z, a, g } : { p, x, z, a, g, r, l }
+  ),
 });
 
 /** Lê um arquivo. Devolve null se não for uma casa; a peça que não existe ou não cabe fica de fora. */
@@ -162,8 +175,14 @@ export function lerCasa(j) {
   if (typeof j.nome === 'string') casa.nome = j.nome.slice(0, MAX_NOME);
   for (const [k, opcoes] of Object.entries(ACABAMENTOS))
     if (opcoes.some((o) => o.id === j.cores?.[k])) casa.cores[k] = j.cores[k];
+  const { lote, x, z, rotacao } = j.planta ?? {};
+  if ([lote, x, z, rotacao].every(Number.isFinite)) casa.planta = { lote, x, z, rotacao };
   for (const o of j.pecas.slice(0, MAX_PECAS)) {
     if (!PECAS.has(o?.p) || ![o.x, o.z, o.a, o.g].every(Number.isFinite)) continue;
+    if (PECAS.get(o.p).camada === 'cerca' && Number.isFinite(o.r) && o.l > 0 && o.l <= GRADE) {
+      por(casa, { p: o.p, a: o.a, g: 0, x: o.x, z: o.z, r: o.r, l: o.l });
+      continue;
+    }
     const g = Math.round(o.g) & 3;
     por(casa, { p: o.p, a: o.a, g, ...encaixar(o.p, o.x, o.z, g) });
   }

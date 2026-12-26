@@ -152,13 +152,13 @@ function segmentsCross(a: P, b: P, c: P, d: P): boolean {
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 
-function segmentDistance(a: P, b: P, c: P, d: P): number {
+export function segmentDistance(a: P, b: P, c: P, d: P): number {
   if (segmentsCross(a, b, c, d)) return 0;
   return Math.min(pointSegment(a, c, d), pointSegment(b, c, d), pointSegment(c, a, b), pointSegment(d, a, b));
 }
 
 /** Os cantos ficam dentro do polígono e nenhuma divisa cruza a borda? Vale para lote côncavo. */
-function insidePolygon(corners: P[], polygon: Polygon): boolean {
+export function insidePolygon(corners: P[], polygon: Polygon): boolean {
   for (let i = 0; i < corners.length; i++)
     for (let j = 0; j < polygon.length; j++)
       if (segmentsCross(corners[i]!, corners[(i + 1) % corners.length]!, polygon[j] as P, polygon[(j + 1) % polygon.length] as P))

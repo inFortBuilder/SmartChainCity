@@ -2980,6 +2980,29 @@ document.getElementById('btn-dividir-bloco')?.addEventListener('click', () => {
 // window.history: neste arquivo, `history` é a pilha de desfazer do conversor.
 let editorCarregado = null;
 
+// O botão "Girar a câmera" da barra, nos modos Casa e Projeto: ligado, o esquerdo do mouse só gira o ambiente.
+let girandoCamera = false;
+const btnGirarCamera = document.getElementById('girar-camera');
+const botoesDaEdicao = () => ({
+  LEFT: girandoCamera ? THREE.MOUSE.ROTATE : null,
+  MIDDLE: THREE.MOUSE.ROTATE,
+  RIGHT: THREE.MOUSE.ROTATE,
+});
+function girarCamera(ligado) {
+  if (!viewer.modo) return;
+  girandoCamera = ligado;
+  btnGirarCamera?.classList.toggle('active', ligado);
+  btnGirarCamera?.setAttribute('aria-pressed', String(ligado));
+  viewer.renderer.domElement.style.cursor = ligado ? 'grab' : '';
+  Object.assign(viewer.orbit.mouseButtons, botoesDaEdicao());
+}
+btnGirarCamera?.addEventListener('click', () => girarCamera(!girandoCamera));
+window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'g' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+  girarCamera(!girandoCamera);
+});
+
 async function entrarModoProjeto() {
   document.body.classList.remove('modo-casa');
   document.body.classList.add('modo-projeto');
@@ -2997,8 +3020,8 @@ async function entrarModoProjeto() {
   }
   viewer.ativarModo({
     raiz: ambiente.raiz,
-    // Esquerdo escolhe a célula; direito gira; roda aproxima (como no editor desde a fase 1).
-    botoes: { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    // Esquerdo escolhe a célula; direito e o do meio giram; roda aproxima.
+    botoes: botoesDaEdicao(),
     enquadrar: () => editorProjeto.enquadrar(),
     enquadrarSelecao: () => editorProjeto.enquadrarSelecao(),
     aCadaQuadro: () => editorProjeto.aCadaQuadro(),
@@ -3019,12 +3042,20 @@ function modoNoEndereco(modo) {
   window.history.replaceState(null, '', `?${busca}${location.hash}`);
 }
 
+function loteNoEndereco(id) {
+  const busca = new URLSearchParams(location.search);
+  if (id === null) busca.delete('lote');
+  else busca.set('lote', id);
+  window.history.replaceState(null, '', `?${busca}${location.hash}`);
+}
+
 // ============================================================
 // CASAS MODULARES: o mesmo ambiente 3D, em modo Casa (src/casa/)
 // ============================================================
 let casas = null;
 
-async function entrarModoCasa() {
+/** @param {number|null} lote O lote do link do jogo (?modo=casa&lote=N), que abre com as divisas. */
+async function entrarModoCasa(lote = null) {
   document.body.classList.remove('modo-projeto');
   document.body.classList.add('modo-casa');
   const primeira = !casas;
@@ -3035,8 +3066,8 @@ async function entrarModoCasa() {
   }
   viewer.ativarModo({
     raiz: casas.raiz,
-    // Esquerdo põe, escolhe e arrasta a peça; direito gira a câmera; roda aproxima.
-    botoes: { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    // Esquerdo põe, escolhe e arrasta a peça (num lugar vazio, gira); direito e o do meio giram; roda aproxima.
+    botoes: botoesDaEdicao(),
     enquadrar: () => casas.editor?.enquadrar(),
     enquadrarSelecao: () => casas.editor?.enquadrarSelecao(),
     objeto: () => casas.editor?.objeto() ?? null,
@@ -3049,7 +3080,9 @@ async function entrarModoCasa() {
       orbita: viewer.orbit,
       raiz: casas.raiz,
       ativo: () => viewer.modo?.raiz === casas.raiz,
+      girando: () => girandoCamera,
       aoMudar: () => viewer.modo?.raiz === casas.raiz && refreshStats(),
+      aoTrocarLote: loteNoEndereco,
     });
   }
   // Quem clicou rápido em outro modo enquanto o editor carregava já saiu daqui.
@@ -3058,10 +3091,14 @@ async function entrarModoCasa() {
   casas.editor.enquadrar();
   refreshStats();
   modoNoEndereco('casa');
-  if (primeira) casas.editor.abrirModelos();
+  const aberto = lote ?? casas.editor.lote();
+  if (lote !== null) await casas.editor.abrirLote(lote);
+  else if (aberto !== null) loteNoEndereco(aberto);
+  if (primeira && lote === null) casas.editor.abrirModelos();
 }
 
 function sairDoModo() {
+  girarCamera(false);
   viewer.desativarModo();
   document.body.classList.remove('modo-projeto', 'modo-casa');
   const busca = new URLSearchParams(location.search);
@@ -3074,10 +3111,11 @@ function sairDoModo() {
 
 document.getElementById('btn-modo-projeto')?.addEventListener('click', entrarModoProjeto);
 document.getElementById('btn-modo-conversor')?.addEventListener('click', sairDoModo);
-document.getElementById('btn-modo-casa')?.addEventListener('click', entrarModoCasa);
+document.getElementById('btn-modo-casa')?.addEventListener('click', () => entrarModoCasa());
 
 {
   const busca = new URLSearchParams(location.search);
-  if (busca.get('modo') === 'projeto' || busca.has('lote')) entrarModoProjeto();
-  else if (busca.get('modo') === 'casa') entrarModoCasa();
+  const lote = busca.get('lote');
+  if (busca.get('modo') === 'casa') entrarModoCasa(/^\d+$/.test(lote ?? '') ? Number(lote) : null);
+  else if (busca.get('modo') === 'projeto' || busca.has('lote')) entrarModoProjeto();
 }

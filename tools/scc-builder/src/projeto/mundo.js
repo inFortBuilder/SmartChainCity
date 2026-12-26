@@ -61,6 +61,10 @@ export function criarMundo({
     salvarRascunho: (id, projeto) => chamar(`${lote(id)}/project/draft`, 'PUT', projeto),
     orcar: (id, projeto) => chamar(`${lote(id)}/project/quote`, 'POST', projeto),
     construir: (id, projeto) => chamar(`${lote(id)}/project/build`, 'POST', projeto),
+    // A casa modular (modo Casa): o terreno com as divisas, o orçamento e a compra.
+    terreno: (id) => chamar(`${lote(id)}/house/site`),
+    orcarCasa: (id, casa) => chamar(`${lote(id)}/house/quote`, 'POST', casa),
+    comprarCasa: (id, casa) => chamar(`${lote(id)}/house/buy`, 'POST', casa),
     // Fase 4: a galeria pública, os projetos vigentes da cidade (do mais recente; `antes` pagina).
     galeria: (antes) =>
       chamar(
