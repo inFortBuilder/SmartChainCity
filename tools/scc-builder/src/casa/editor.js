@@ -50,8 +50,9 @@ const nomeDoAndar = (a) => (a === 0 ? t('Térreo') : t('^1º andar', a));
 
 /**
  * @param {{ renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, orbita: object, raiz: THREE.Group,
- *   ativo: () => boolean, girando: () => boolean, aoMudar: () => void, aoTrocarLote: (id: number|null) => void }} ambiente
- *   O ambiente 3D do viewer; a cena do editor fica em `raiz`. `girando`: o botão "Girar a câmera" está ligado.
+ *   ativo: () => boolean, girando: () => boolean, pararGiro: () => void, aoMudar: () => void, aoTrocarLote: (id: number|null) => void }} ambiente
+ *   O ambiente 3D do viewer; a cena do editor fica em `raiz`. `girando`: o botão "Girar a câmera" está ligado;
+ *   `pararGiro` o desliga.
  */
 export function abrirEditorDeCasas({
   renderer,
@@ -60,6 +61,7 @@ export function abrirEditorDeCasas({
   raiz,
   ativo,
   girando,
+  pararGiro,
   aoMudar,
   aoTrocarLote,
 }) {
@@ -352,6 +354,26 @@ export function abrirEditorDeCasas({
     }
     mostrarFantasma(null);
     painelBiblioteca();
+    ferramenta();
+  }
+
+  /** O botão "Selecionar peças": larga a peça da biblioteca e o giro, e o clique volta a escolher as da casa. */
+  function selecionar() {
+    if (estado.pegando) pegar(estado.pegando.p);
+    pararGiro();
+    ferramenta();
+    avisar(
+      t(
+        'Clique numa peça da casa para escolher e arraste para mover. Para os móveis, abra antes o andar deles.'
+      )
+    );
+  }
+
+  /** O botão fica aceso enquanto o clique escolhe peças. */
+  function ferramenta() {
+    const ligado = !estado.pegando && !girando();
+    el('selecionar-peca').classList.toggle('active', ligado);
+    el('selecionar-peca').setAttribute('aria-pressed', String(ligado));
   }
 
   const andarDoTelhado = () =>
@@ -723,6 +745,7 @@ export function abrirEditorDeCasas({
   const aoClicar = {
     'casa-desfazer': () => voltar(estado.desfazer, estado.refazer),
     'casa-refazer': () => voltar(estado.refazer, estado.desfazer),
+    'selecionar-peca': selecionar,
     'casa-girar': girarTudo,
     'casa-duplicar': duplicar,
     'casa-apagar': apagar,
@@ -790,6 +813,7 @@ export function abrirEditorDeCasas({
       if (estado.pegando) return pegar(estado.pegando.p);
       return escolher(null);
     }
+    if (tecla === 'v') return selecionar();
     if (tecla === 'r') return girarTudo();
     if (ev.key === 'Delete' || ev.key === 'Backspace') return apagar();
     const seta = SETAS[ev.key];
@@ -836,6 +860,7 @@ export function abrirEditorDeCasas({
     abrirLote: compra.abrir,
     lote: () => (compra.aberto() ? estado.casa.planta.lote : null),
     abrirModelos,
+    ferramenta,
     enquadrar,
     enquadrarSelecao: () => (estado.sel ? enquadrarCaixa(caixaDa(estado.sel), 1.8) : enquadrar()),
     objeto: () => casa3d,

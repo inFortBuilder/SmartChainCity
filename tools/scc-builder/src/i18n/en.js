@@ -951,7 +951,6 @@ export default {
   'Casas modulares': 'Modular houses',
   Peças: 'Pieces',
   'Valor estimado': 'Estimated value',
-  'Peça escolhida': 'Selected piece',
   'Girar (R)': 'Rotate (R)',
   Girar: 'Rotate',
   'Duplicar (Ctrl+D)': 'Duplicate (Ctrl+D)',
@@ -972,8 +971,6 @@ export default {
     'Click the house to place it. R turns the piece, Esc drops it. The right button turns the camera.',
   'Escolha uma peça e clique na casa. Clique numa peça da casa para mover, girar ou apagar. Arraste um lugar vazio para girar a câmera.':
     'Pick a piece and click the house. Click a piece in the house to move, turn or delete it. Drag an empty spot to turn the camera.',
-  'Escolha uma casa para começar e mude o que quiser. Para comprar, abra um lote seu em Terreno e compra. O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
-    'Pick a house to start from and change anything you like. To buy, open a lot of yours in Land and purchase. The daily rent is a suggestion: the owner sets the price on the in-game phone.',
   'Girar a câmera: arraste com o botão esquerdo (tecla G)':
     'Turn the camera: drag with the left button (G key)',
   'Girar a câmera': 'Turn the camera',
@@ -997,8 +994,6 @@ export default {
   'Esta é a casa que já está no lote. Mude e compre a reforma.':
     'This is the house already on the lot. Change it and buy the renovation.',
   'Lote ^1 · ^2 · ^3 m² · frente de ^4 m': 'Lot ^1 · ^2 · ^3 m² · ^4 m front',
-  'Reformar a casa': 'Renovate the house',
-  'Comprar esta casa': 'Buy this house',
   'Peças fora do lote: ^1 (contorno vermelho)': 'Pieces outside the lot: ^1 (red outline)',
   'Peças da casa no recuo: ^1 (contorno laranja). O recuo é de ^2 m na frente e ^3 m nos outros lados.':
     'House pieces in the setback: ^1 (orange outline). The setback is ^2 m at the front and ^3 m on the other sides.',
@@ -1026,8 +1021,6 @@ export default {
     'The new house is worth ^1. The renovation charges ^2 now: the difference plus the ^3 fee. If the new house is worth less, the difference is not refunded.',
   'São ^1 peças e ^2 m². O valor sai do seu saldo agora: ^3. A casa fica pronta na hora, com os móveis e as cercas.':
     '^1 pieces and ^2 m². The amount leaves your balance now: ^3. The house is ready right away, with the furniture and fences.',
-  'Pronto! A casa está no lote ^1. Vá até lá no jogo para entrar.':
-    'Done! The house is on lot ^1. Go there in the game to walk in.',
   'Sua entrada venceu. Abra o SCC Builder de novo pelo celular do jogo.':
     'Your sign-in has expired. Open the SCC Builder again from the in-game phone.',
   'Girar a casa 90°': 'Turn the house 90°',
@@ -1035,5 +1028,33 @@ export default {
   'Trocar a frente': 'Change the front',
   '^1 peças do jardim não couberam neste lote e saíram. O resto do jardim foi ajeitado.':
     '^1 garden pieces did not fit on this lot and were removed. The rest of the garden was rearranged.',
-  Reformar: 'Remodel',
+  'Enviar para a cidade': 'Send to the city',
+  'Pôr esta casa num lote seu, no jogo': 'Place this house on a lot of yours, in the game',
+  'Enviar a reforma para a cidade': 'Send the renovation to the city',
+  'Comprar e enviar para a cidade': 'Buy and send to the city',
+  'Enviar a casa para a cidade': 'Send the house to the city',
+  'Falta a entrada do jogo. No jogo, aperte C, abra o app Casa, aba Imóveis, e clique no botão do SCC Builder no cartão do seu lote. O editor abre com a sua conta, e este botão passa a funcionar.':
+    'You are not signed in. In the game, press C, open the Home app, Properties tab, and click the SCC Builder button on your lot card. The editor opens with your account, and this button starts working.',
+  'Você ainda não tem um lote residencial ou de uso misto. Compre um no mapa do jogo e volte aqui.':
+    'You do not own a residential or mixed-use lot yet. Buy one on the game map and come back.',
+  vazio: 'empty',
+  'já tem a sua casa: reforma': 'already has your house: renovation',
+  'já tem uma casa do jogo': 'already has a game house',
+  'Em qual lote seu esta casa vai ficar? O preço aparece antes de cobrar.':
+    'Which of your lots will this house go on? You see the price before paying.',
+  Continuar: 'Continue',
+  'A casa ainda não pode ir para o lote ^1': 'The house cannot go on lot ^1 yet',
+  'Reformar e enviar': 'Renovate and send',
+  'Comprar e enviar': 'Buy and send',
+  'Pronto! A casa está no lote ^1.': 'Done! The house is on lot ^1.',
+  'No jogo, abra o app Casa, aba Imóveis, e clique em "Ver no mapa" no cartão deste lote. A casa aparece em até 1 minuto. Na porta, aperte E para entrar.':
+    'In the game, open the Home app, Properties tab, and click "See on map" on this lot card. The house appears within 1 minute. At the door, press E to walk in.',
+  'Escolha uma casa para começar e mude o que quiser. Para pôr a casa no seu lote, use "Enviar para a cidade". O aluguel por dia é uma sugestão: o preço quem põe é o dono, no celular do jogo.':
+    'Pick a house to start from and change anything you like. To place it on your lot, use "Send to the city". The daily rent is a suggestion: the owner sets the price on the in-game phone.',
+  'Selecionar peças': 'Select pieces',
+  'Selecionar uma peça para mover, girar ou apagar (tecla V)':
+    'Select a piece to move, rotate or delete (V key)',
+  'Arraste a peça para mover': 'Drag the piece to move it',
+  'Clique numa peça da casa para escolher e arraste para mover. Para os móveis, abra antes o andar deles.':
+    'Click a piece of the house to pick it and drag to move it. For furniture, open its floor first.',
 };
